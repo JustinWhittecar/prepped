@@ -52,6 +52,7 @@ Buffs.lua
 Tooltip.lua
 Loot.lua
 Sync.lua
+Setups.lua
 Core.lua
 ItemTooltip.lua
 BagArrows.lua

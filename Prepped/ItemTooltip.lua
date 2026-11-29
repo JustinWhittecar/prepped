@@ -1,5 +1,6 @@
 -- ItemTooltip: hooks the game's item tooltips and adds Prepped's one line (Tooltip.lua works it out).
--- The active spec always; the other talent group's spec while Shift is held.
+-- The active spec always; while Shift is held, your other setups (Setups.lua), or with none the other
+-- talent group's spec. A line is scored for a spec and a weight choice (nil: the spec's current one).
 local _, ns = ...
 local Core, TT = ns.Core, ns.Tooltip
 local IT = {}
@@ -7,15 +8,18 @@ ns.ItemTooltip = IT
 
 local UNSCORED, SKIP = "unscored", "skip"
 
--- Per spec: its context, and each item's result. Every recompute (gear, bags, talents, settings,
--- Core.changed(true)) starts both again, since worn gear moves the gain.
+-- Per spec and weight choice: its context, and each item's result. Every recompute (gear, bags,
+-- talents, settings, Core.changed(true)) starts both again, since worn gear moves the gain.
 local contexts, results = {}, {}
 function IT.reset() contexts, results = {}, {} end
 table.insert(Core.listeners, IT.reset)
 
-local function context(spec)
-  if contexts[spec] == nil then contexts[spec] = Core.specContext(spec) or false end
-  return contexts[spec] or nil
+local function keyOf(spec, choice) return spec .. ":" .. (choice or Core.weightChoice(spec)) end
+
+local function context(spec, choice)
+  local k = keyOf(spec, choice)
+  if contexts[k] == nil then contexts[k] = Core.specContext(spec, choice) or false end
+  return contexts[k] or nil
 end
 
 -- Set bonus points gained or lost by putting item `id` in `inv` (both hands for a two-hander),
@@ -60,8 +64,8 @@ end
 
 -- An item's result for a spec: Tooltip.evaluate's table, UNSCORED, or SKIP (not gear for this spec).
 -- lines: the tooltip's left texts, for its class restriction.
-function IT.evaluate(spec, id, link, lines)
-  local ctx = context(spec)
+function IT.evaluate(spec, id, link, lines, choice)
+  local ctx = context(spec, choice)
   if not ctx then return UNSCORED end
   local _, _, _, loc, _, classID, subclassID = C_Item.GetItemInfoInstant(link or id)
   local places = TT.placesFor(loc, ctx.dualWield)
@@ -83,13 +87,14 @@ end
 
 -- An item's result for a spec, kept until the next recompute. Bag icons ask without the tooltip's
 -- lines (no class restriction to read), so their results are kept apart.
-local function result(spec, id, link, lines)
-  local bySpec = results[spec] or {}
-  results[spec] = bySpec
+local function result(spec, id, link, lines, choice)
+  local k = keyOf(spec, choice)
+  local bySpec = results[k] or {}
+  results[k] = bySpec
   local key = (link and ns.Stats.linkSuffix(link)) and link or id
   if not lines then key = "bag:" .. key end
   if bySpec[key] == nil then
-    local ok, r = pcall(IT.evaluate, spec, id, link, lines)
+    local ok, r = pcall(IT.evaluate, spec, id, link, lines, choice)
     if not ok then Core.lastError = r; r = SKIP end
     bySpec[key] = r
   end
@@ -107,8 +112,8 @@ function IT.arrow(size)
 end
 
 -- The line for a spec, or nil for none (an upgrade's line starts with the arrow). label: nil for the active spec.
-function IT.lineFor(spec, id, link, label, lines)
-  local r = result(spec, id, link, lines or {})
+function IT.lineFor(spec, id, link, label, lines, choice)
+  local r = result(spec, id, link, lines or {}, choice)
   if r == SKIP then return nil end
   return TT.line(label, r ~= UNSCORED and r or nil, IT.arrow() .. " "), r == UNSCORED
 end
@@ -128,13 +133,35 @@ function IT.otherSpec(active)
   if other and other ~= active then return other end
 end
 
+-- What Shift adds beside the active line: { spec, choice, label } each, and the active line's label.
+-- With setups: every setup but the worn one, leaving out any that scores exactly what the active line
+-- does. Without: the other talent group's spec.
+function IT.others(active)
+  local setups = ns.cdb and ns.cdb.setups
+  if setups and #setups > 0 then
+    local current = Core.activeSetup()
+    local out = {}
+    for _, s in ipairs(ns.Setups.others(setups, current)) do
+      local choice = Core.setupChoice(s)
+      if not (s.spec == active and choice == Core.weightChoice(active)) then
+        out[#out + 1] = { spec = s.spec, choice = choice, label = s.name }
+      end
+    end
+    return out, current and current.name
+  end
+  local other = IT.otherSpec(active)
+  return other and { { spec = other, label = ns.Spec.SHORT[other] or other } } or {}, nil
+end
+
 -- On a tier 0.5 hand-in (a Wildheart Kilt...): the quest that takes it and the BiS pieces it leads to,
 -- for this spec and the other talent group's. nil when it isn't one, or its quest is done.
 function IT.handInLine(id)
   local spec = Core.view and Core.view.spec
   if not spec then return nil end
-  local q, targets = Core.handIn(id, { spec, IT.otherSpec(spec) }, function(s)
-    local ctx = context(s)
+  local profiles = { { spec = spec } }
+  for _, o in ipairs((IT.others(spec))) do profiles[#profiles + 1] = o end
+  local q, targets = Core.handIn(id, profiles, function(p)
+    local ctx = context(p.spec, p.choice)
     return ctx and ctx.bisIDs
   end)
   return q and ns.TradeIns.tooltipLine(q, targets) or nil
@@ -172,12 +199,14 @@ local function addLines(tooltip, data)
   for _, l in ipairs(type(data.lines) == "table" and data.lines or {}) do
     if type(l.leftText) == "string" and not secret(l.leftText) then lines[#lines + 1] = l.leftText end
   end
-  local other = IT.otherSpec(spec)
+  local others, activeName = IT.others(spec)
   local shift = IsShiftKeyDown and IsShiftKeyDown()
-  -- With Shift held both lines carry their spec's name, so they can't be mixed up.
-  local short = ns.Spec.SHORT
-  add(IT.lineFor(spec, id, link, (shift and other) and (short[spec] or spec) or nil, lines))
-  if shift and other then add(IT.lineFor(other, id, link, short[other] or other, lines)) end
+  -- With Shift held every line carries its setup's (or spec's) name, so they can't be mixed up.
+  local labelled = shift and #others > 0
+  add(IT.lineFor(spec, id, link, labelled and (activeName or ns.Spec.SHORT[spec] or spec) or nil, lines))
+  if labelled then
+    for _, o in ipairs(others) do add(IT.lineFor(o.spec, id, link, o.label, lines, o.choice)) end
+  end
   add(IT.handInLine(id))
   local src = IT.sourceLine(id)
   if src then tooltip:AddLine(src, 0.8, 0.8, 0.8, true) end

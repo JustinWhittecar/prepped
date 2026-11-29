@@ -50,6 +50,7 @@ local function initDB()
   for spec, choice in pairs(ns.cdb.weights) do ns.cdb.weights[spec] = ns.Weights.migrate(choice) end
   ns.cdb.customWeights = ns.cdb.customWeights or {} -- [spec] = { [stat] = AP units }
   ns.cdb.picks = ns.cdb.picks or {} -- [spec][inventory slot] = item ID: your pick in place of Prepped's BiS
+  ns.cdb.setups = ns.cdb.setups or {} -- { name = equipment set, spec, weights }: Setups.lua
   ns.cdb.importedRaidReady = nil -- left by the Raid Ready import (gone)
 end
 
@@ -211,9 +212,42 @@ local function talentPoints()
   return ns.Spec.pointsFromNodes(nodes, classToken())
 end
 
+-- Whether the equipment set of that name (any case) is fully worn.
+local function equipSetWorn(name)
+  if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then return false end
+  for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+    local setName, _, _, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(id)
+    if setName and setName:lower() == name:lower() then return isEquipped == true end
+  end
+  return false
+end
+
+-- The setup whose equipment set you wear (Setups.lua), or nil: it decides the spec and weights scored.
+function Core.activeSetup() return ns.Setups.active(ns.cdb.setups, equipSetWorn) end
+
+-- The weight choice a setup scores with: its own, or its spec's when it names none.
+function Core.setupChoice(s) return s.weights or ns.cdb.weights[s.spec] or "simgear" end
+
+-- The weight choice a spec is scored with: the active setup's when it's that spec's, else the spec's own.
+function Core.weightChoice(spec)
+  local s = Core.activeSetup()
+  if s and s.spec == spec then return Core.setupChoice(s) end
+  return ns.cdb.weights[spec] or "simgear"
+end
+
+-- Sets the weight choice where Core.weightChoice reads it: a worn setup that names its own weights,
+-- else the spec's own (which a setup naming none follows).
+function Core.setWeightChoice(spec, id)
+  local s = Core.activeSetup()
+  if s and s.spec == spec and s.weights then s.weights = id else ns.cdb.weights[spec] = id ~= "simgear" and id or nil end
+end
+
 -- The spec scored now, and the choices to offer when talents don't settle it (nil when they do).
--- A tree with two roles (Feral: Cat and Bear) always asks once per talent group.
+-- A worn setup's equipment set decides first. A tree with two roles (Feral: Cat and Bear) always asks
+-- once per talent group.
 function Core.spec()
+  local setup = Core.activeSetup()
+  if setup then return setup.spec, nil, "setup" end
   local chosen = ns.cdb.groupSpec[Core.talentGroup()]
   if chosen then return chosen, nil, "chosen" end
   return Core.detectedSpec()
@@ -256,14 +290,15 @@ local function setKey(spec, token)
 end
 
 -- SimGear's level-60 weight set for a spec, with its simmed item effects layered on without
--- writing into SimGear's tables (a proxy whose `effects` merges both).
+-- writing into SimGear's tables (a proxy whose `effects` merges both). choice: a weight choice id,
+-- by default Core.weightChoice(spec).
 local setCache = {}
-local function weightSet(spec)
+local function weightSet(spec, choice)
   local d = Core.data()
   if not d then return nil end
   local token = classToken()
   local key = setKey(spec, token)
-  local choice = ns.cdb.weights[spec] or "simgear"
+  choice = choice or Core.weightChoice(spec)
   local id = key .. ":" .. choice
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
@@ -738,9 +773,9 @@ end
 -- Item tooltips (ItemTooltip.lua) ----------------------------------------------------------------------
 -- A spec's BiS and worn points per slot, its readiness total and a scorer for any item, built the way
 -- Core.compute builds the score. nil when the spec has no weights.
-function Core.specContext(spec)
+function Core.specContext(spec, choice)
   local d = Core.data()
-  local set = d and spec and weightSet(spec)
+  local set = d and spec and weightSet(spec, choice)
   if not set then return nil end
   local token = classToken()
   local gear, _, _, worn = gearPart(spec, set)
@@ -943,7 +978,7 @@ ev:SetScript("OnEvent", function(self, event, arg1)
     initDB()
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED",
       "BANKFRAME_CLOSED", "QUEST_TURNED_IN", "ACTIVE_TALENT_GROUP_CHANGED", "TRAIT_CONFIG_UPDATED", "PLAYER_LEVEL_UP",
-      "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED" }) do
+      "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "EQUIPMENT_SETS_CHANGED" }) do
       pcall(self.RegisterEvent, self, e)
     end
     pcall(self.RegisterUnitEvent, self, "UNIT_AURA", "player")

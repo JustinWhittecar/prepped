@@ -311,7 +311,7 @@ local function weightState()
   local set = spec and Core.weightSetFor(spec)
   local simgear = set and set.raw and set.raw.weights
   if not simgear then return nil end
-  local choice = ns.cdb.weights[spec] or "simgear"
+  local choice = Core.weightChoice(spec)
   local custom = ns.Weights.resolve("custom", spec, ns.WeightPresets, ns.cdb.customWeights, simgear).weights
   return { spec = spec, simgear = simgear, choice = choice, custom = custom }
 end
@@ -319,7 +319,7 @@ end
 local function choose(id)
   local spec = Core.spec()
   if not spec then return end
-  ns.cdb.weights[spec] = id ~= "simgear" and id or nil
+  Core.setWeightChoice(spec, id)
   Core.settingsChanged()
 end
 
@@ -334,7 +334,7 @@ function UI.weightsDropdown(parent, x, y)
       local spec = Core.spec()
       local choices = spec and ns.Weights.choices(spec, ns.WeightPresets) or {}
       menu:SetupMenu(function(_, root)
-        local function isCurrent(id) return (spec and ns.cdb.weights[spec] or "simgear") == id end
+        local function isCurrent(id) return (spec and Core.weightChoice(spec) or "simgear") == id end
         for _, c in ipairs(choices) do root:CreateRadio(c.name, isCurrent, choose, c.id) end
       end)
     end
@@ -355,7 +355,7 @@ function UI.weightsDropdown(parent, x, y)
   local function fill()
     local spec = Core.spec()
     local choices = spec and ns.Weights.choices(spec, ns.WeightPresets) or {}
-    local current = spec and ns.cdb.weights[spec] or "simgear"
+    local current = spec and Core.weightChoice(spec) or "simgear"
     for i, c in ipairs(choices) do
       local b = list.items[i]
       if not b then
@@ -381,7 +381,7 @@ function UI.weightsDropdown(parent, x, y)
     local spec = Core.spec()
     local name = ns.Weights.SIMGEAR
     for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets) or {}) do
-      if c.id == (ns.cdb.weights[spec] or "simgear") then name = c.name end
+      if c.id == (spec and Core.weightChoice(spec) or "simgear") then name = c.name end
     end
     dd:SetText(name .. "  v")
     list:Hide()
@@ -567,7 +567,8 @@ local function buildOptions()
     specMenu:SetWidth(260)
     add({ refresh = function()
       local group = Core.talentGroup()
-      specLabel:SetText("Spec (group " .. group .. ")")
+      local setup = Core.activeSetup()
+      specLabel:SetText(setup and ("Spec (" .. setup.name .. ")") or ("Spec (group " .. group .. ")"))
       local chosen = ns.cdb.groupSpec[group]
       -- What the talents say, whatever is chosen: the "detect" entry names it, or says they can't tell.
       local auto, unsure = Core.detectedSpec()
@@ -586,7 +587,8 @@ local function buildOptions()
     end, 112, y, 260))
     specBtn.refresh = function()
       local group = Core.talentGroup()
-      specLabel:SetText("Spec (group " .. group .. ")")
+      local setup = Core.activeSetup()
+      specLabel:SetText(setup and ("Spec (" .. setup.name .. ")") or ("Spec (group " .. group .. ")"))
       local spec = Core.spec()
       specBtn:SetText((ns.Spec.NAME[spec] or spec or "?") .. (ns.cdb.groupSpec[group] and "" or " (detected)"))
     end
@@ -906,7 +908,7 @@ function UI.weights(arg)
   arg = arg or ""
   for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do
     if arg == c.id then
-      ns.cdb.weights[spec] = c.id ~= "simgear" and c.id or nil
+      Core.setWeightChoice(spec, c.id)
       Core.settingsChanged()
       Core.print("weights: " .. c.name)
       return
@@ -918,7 +920,8 @@ function UI.weights(arg)
     local custom = {}
     for k, w in pairs(ns.cdb.customWeights[spec] or current()) do custom[k] = w end
     custom[stat] = v
-    ns.cdb.customWeights[spec], ns.cdb.weights[spec] = custom, "custom"
+    ns.cdb.customWeights[spec] = custom
+    Core.setWeightChoice(spec, "custom")
     Core.settingsChanged()
     Core.print(string.format("weights: Custom, %s = %g", stat, v))
     return
@@ -933,8 +936,65 @@ function UI.weights(arg)
   Core.print("/prep weights " .. table.concat(ids, "|") .. " to switch · /prep weights <stat> <value> to edit Custom")
 end
 
+-- /prep setup: your setups. /prep setup <equipment set> <spec> [weights]: add or replace one;
+-- /prep setup remove <equipment set>. Wearing a setup's set makes Prepped score its spec and weights.
+local function equipSetNamed(name)
+  if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then return nil end
+  for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+    local setName = C_EquipmentSet.GetEquipmentSetInfo(id)
+    if setName and setName:lower() == name:lower() then return setName end
+  end
+end
+
+function UI.setup(args)
+  args = args or ""
+  local token = select(2, UnitClass("player"))
+  local list = ns.cdb.setups
+  local function weightName(spec, choice)
+    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do
+      if c.id == (choice or "simgear") then return c.name end
+    end
+    return choice or ns.Weights.SIMGEAR
+  end
+  if args == "" then
+    local active = Core.activeSetup()
+    if #list == 0 then Core.print("no setups yet") end
+    for _, st in ipairs(list) do
+      Core.print(("%s: %s, %s weights%s%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, Core.setupChoice(st)),
+        st.weights and "" or " (the spec's choice)",
+        (active and active.name == st.name) and " (worn)" or ""))
+    end
+    Core.print("/prep setup <equipment set> " .. ns.Spec.usage(token) .. " [weights] · /prep setup remove <equipment set>")
+    return
+  end
+  local removing = args:match("^[Rr][Ee][Mm][Oo][Vv][Ee]%s+(.+)$")
+  if removing then
+    Core.print(ns.Setups.remove(list, removing) and ("setup " .. removing .. " removed") or ("no setup called " .. removing))
+    Core.settingsChanged()
+    return
+  end
+  local function parseSpec(word)
+    local ok, value = ns.Spec.parseOverride(word, token)
+    return ok and value or nil
+  end
+  local function weightIds(spec)
+    local ids = {}
+    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do ids[c.id] = true end
+    return ids
+  end
+  local st, why = ns.Setups.parse(args, parseSpec, weightIds)
+  if not st then Core.print("setup: " .. why); return end
+  local real = equipSetNamed(st.name)
+  if real then st.name = real end
+  ns.Setups.upsert(list, st)
+  Core.settingsChanged()
+  Core.print(("setup %s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, Core.setupChoice(st)),
+    real and "" or " (no equipment set of that name yet: save one in the game's equipment manager)"))
+end
+
 local function slash(msg)
-  msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  local raw = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  msg = raw:lower()
   if msg == "" then
     ns.db.showTracker = not ns.db.showTracker
     Core.print("tracker " .. (ns.db.showTracker and "shown" or "hidden (/prep shows it again)"))
@@ -968,6 +1028,8 @@ local function slash(msg)
     UI.pick(msg:match("^pick%s*(.*)$"))
   elseif msg:match("^weights") then
     UI.weights(msg:match("^weights%s*(.*)$"))
+  elseif msg:match("^setup") then
+    UI.setup(raw:match("^%S+%s*(.*)$"))
   elseif msg:match("^spec") then
     local arg = msg:match("^spec%s+(%S+)")
     local token = select(2, UnitClass("player"))
@@ -977,7 +1039,7 @@ local function slash(msg)
     Core.settingsChanged()
     Core.print("talent group " .. Core.talentGroup() .. ": " .. (value and (ns.Spec.NAME[value] or value) or "detected from talents"))
   else
-    Core.print("/prep (show or hide the tracker) · /prep options · /prep spec <name>|auto · /prep weights [stat value] · /prep pick [slot item|auto] · /prep equip · /prep buffs never|instances|always · /prep reset · /prep debug")
+    Core.print("/prep (show or hide the tracker) · /prep options · /prep spec <name>|auto · /prep weights [stat value] · /prep setup [set spec weights] · /prep pick [slot item|auto] · /prep equip · /prep buffs never|instances|always · /prep reset · /prep debug")
   end
 end
 
