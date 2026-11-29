@@ -4,6 +4,9 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+- The slot panel's "your pick" menu shows each item's tooltip when you hover it.
+
 ### Changed
 - Stat weights: the options are named for where they come from. SimGear's own weights are
   "SimGear Forever". The "Raid Ready (MythicSim)" preset is replaced by two sim sites, "MythicSim"

@@ -235,21 +235,29 @@ function SlotPanelUI.pickMenu(owner, inv)
     return
   end
   local current = Core.pickFor(spec, inv)
+  -- Hovering an entry shows the item's own tooltip (Prepped's tooltip lines included). Older menus
+  -- without SetTooltip just go without.
+  local function withTooltip(desc, id)
+    if id and desc and desc.SetTooltip then
+      desc:SetTooltip(function(tooltip) tooltip:SetItemByID(id) end)
+    end
+  end
   MenuUtil.CreateContextMenu(owner, function(_, root)
     root:CreateTitle(SP.LABEL[inv] .. ": your pick")
     local function choose(id) return function() Core.setPick(spec, inv, id) end end
     local autoName = autoID and itemName(autoID, "item " .. autoID) or "none"
-    root:CreateRadio("Prepped's BiS (" .. autoName .. ")", function() return current == nil end, choose(nil))
+    withTooltip(root:CreateRadio("Prepped's BiS (" .. autoName .. ")", function() return current == nil end, choose(nil)), autoID)
     local listed = false
     for _, c in ipairs(list) do
       if c.id ~= autoID then
         local share = c.share and string.format(" (%d%%)", math.floor(c.share * 100 + 0.5)) or ""
-        root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id))
+        withTooltip(root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id)), c.id)
       end
       if c.id == current then listed = true end
     end
     if current and not listed then
-      root:CreateRadio(itemName(current, "item " .. current) .. " (typed)", function() return true end, choose(current))
+      withTooltip(root:CreateRadio(itemName(current, "item " .. current) .. " (typed)", function() return true end,
+        choose(current)), current)
     end
     root:CreateDivider()
     root:CreateTitle("Others: /prep pick " .. ns.UI.slotKey(inv) .. " <item link>")
