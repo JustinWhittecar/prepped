@@ -480,11 +480,11 @@ StaticPopupDialogs["PREPPED_REMOVE_SETUP"] = {
 -- Sets parent.setupHeight to the height it takes.
 function UI.setupTable(parent, top)
   local t = { rows = {} }
-  local cols = { name = 18, spec = 118, weights = 236, del = 384 }
+  local cols = { name = 18, spec = 118, weights = 236, aoe = 354, del = 384 }
   local head = {}
-  for k, label in pairs({ name = "Gear set", spec = "Spec", weights = "Stat weights" }) do
+  for k, label in pairs({ name = "Gear set", spec = "Spec", weights = "Stat weights", aoe = "AoE" }) do
     head[k] = text(parent, 11, 0.6, 0.6, 0.6)
-    head[k]:SetPoint("TOPLEFT", cols[k] + (k == "name" and 0 or 4), top)
+    head[k]:SetPoint("TOPLEFT", cols[k] + ((k == "name" or k == "aoe") and 0 or 4), top)
     head[k]:SetText(label)
   end
   local function row(i)
@@ -496,7 +496,18 @@ function UI.setupTable(parent, top)
     r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
     r.spec = choiceMenu(parent, 114)
-    r.weights = choiceMenu(parent, 144)
+    r.weights = choiceMenu(parent, 116)
+    -- AoE: area damage (Seeping Willow, Chained Essence of Eranikus) counts on a pack, not one target.
+    r.aoe = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    r.aoe:SetSize(24, 24)
+    r.aoe:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("AoE pulls")
+      GameTooltip:AddLine("Count area damage (Seeping Willow, Chained Essence of Eranikus) on a pack of "
+        .. ns.AREA_TARGETS .. " enemies instead of your target alone.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    r.aoe:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.del = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     r.del:SetSize(22, 22)
     r.del:SetText("x")
@@ -504,6 +515,7 @@ function UI.setupTable(parent, top)
       r.name:SetPoint("TOPLEFT", cols.name, y - 5)
       r.spec:SetPoint("TOPLEFT", cols.spec, y)
       r.weights:SetPoint("TOPLEFT", cols.weights, y)
+      r.aoe:SetPoint("TOPLEFT", cols.aoe, y + 1)
       r.del:SetPoint("TOPLEFT", cols.del, y)
     end
     t.rows[i] = r
@@ -557,6 +569,9 @@ function UI.setupTable(parent, top)
       r.weights:set(weightEntries(st.spec), st.weights, function(v) st.weights = v; Core.settingsChanged() end)
       r.del:SetScript("OnClick", function() StaticPopup_Show("PREPPED_REMOVE_SETUP", st.name, nil, st.name) end)
       r.del:Show()
+      r.aoe:SetChecked(st.aoe == true)
+      r.aoe:SetScript("OnClick", function(self) st.aoe = self:GetChecked() and true or nil; Core.settingsChanged() end)
+      r.aoe:Show()
       r.name:Show(); r.spec:Show(); r.weights:Show()
       y = y - SETUP_ROW
     end
@@ -579,11 +594,12 @@ function UI.setupTable(parent, top)
       if gspec then ns.cdb.weights[gspec] = v ~= "simgear" and v or nil; Core.settingsChanged() end
     end)
     r.del:Hide()
+    r.aoe:Hide()
     r.name:Show(); r.spec:Show(); r.weights:Show()
     y = y - SETUP_ROW
     for i = n + 2, #t.rows do
       local x = t.rows[i]
-      x.name:Hide(); x.spec:Hide(); x.weights:Hide(); x.del:Hide()
+      x.name:Hide(); x.spec:Hide(); x.weights:Hide(); x.del:Hide(); x.aoe:Hide()
     end
     -- Add, or why not.
     local free = unusedSets()
@@ -1034,7 +1050,7 @@ function UI.setup(args)
     if #list == 0 then Core.print("no setups yet") end
     for _, st in ipairs(list) do
       Core.print(("%s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, st.weights),
-        (active and active.name == st.name) and " (worn)" or ""))
+        (st.aoe and ", AoE" or "") .. ((active and active.name == st.name) and " (worn)" or "")))
     end
     Core.print("/prep setup <equipment set> " .. ns.Spec.usage(token) .. " [weights] · /prep setup remove <equipment set>")
     return

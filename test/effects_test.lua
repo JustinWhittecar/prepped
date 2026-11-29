@@ -90,4 +90,20 @@ do
   T.eq("no form value without damage", E.formDamageValue({ stats = { Agility = 1 } }, "FERAL_CAT", rule, FWS, fscore), nil)
 end
 
+-- Area damage (Seeping Willow's poison, Chained Essence of Eranikus): its average damage per second on
+-- each enemy, turned into AP at the form's AP per DPS, once per target counted.
+local AREA = { [12969] = { dps = 3.3 }, [10455] = { dps = 0.5 } }
+local RULE = { FERAL_BEAR = 14, FERAL_CAT = 14 }
+local one = E.area(AREA, "FERAL_BEAR", 1, RULE)
+T.near("single target: its target only", one[12969].ap.FERAL_BEAR, 46.2)
+local four = E.area(AREA, "FERAL_BEAR", 4, RULE)
+T.near("four targets", four[12969].ap.FERAL_BEAR, 184.8)
+T.near("on-use averaged", four[10455].ap.FERAL_BEAR, 28)
+T.eq("a spec without a rule gets none", next(E.area(AREA, "BALANCE", 4, RULE)), nil)
+-- Merged over the plain overrides: an item in both keeps the plain one and adds the area AP.
+local both = E.withArea({ [12969] = { stats = { MeleeCrit = 1 } }, [1] = { ap = { FERAL_BEAR = 5 } } }, four)
+T.near("area added beside stats", both[12969].ap.FERAL_BEAR, 184.8)
+T.eq("its stats kept", both[12969].stats.MeleeCrit, 1)
+T.eq("others untouched", both[1].ap.FERAL_BEAR, 5)
+
 T.done()

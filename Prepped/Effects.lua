@@ -22,6 +22,39 @@ function Effects.value(entry, spec, ws, itemStats, score)
   return v
 end
 
+-- Area damage as override entries: { [id] = { ap = { [spec] = AP } } } for one spec. area: { [id] =
+-- { dps = average damage per second on each enemy it reaches } }; targets: enemies counted; rule:
+-- { [spec] = AP per DPS }. A spec without a rule gets none.
+function Effects.area(area, spec, targets, rule)
+  local out = {}
+  local per = rule and rule[spec]
+  if not per then return out end
+  for id, e in pairs(area or {}) do out[id] = { ap = { [spec] = e.dps * targets * per } } end
+  return out
+end
+
+-- Overrides with area entries added: an item in both keeps its own fields and gains the area's AP.
+-- A new table; neither input is written.
+function Effects.withArea(overrides, area)
+  local out = {}
+  for id, e in pairs(overrides or {}) do out[id] = e end
+  for id, a in pairs(area or {}) do
+    local e = out[id]
+    if e then
+      local merged = {}
+      for k, v in pairs(e) do merged[k] = v end
+      local ap = {}
+      for s, v in pairs(e.ap or {}) do ap[s] = v end
+      for s, v in pairs(a.ap) do ap[s] = (ap[s] or 0) + v end
+      merged.ap = ap
+      out[id] = merged
+    else
+      out[id] = a
+    end
+  end
+  return out
+end
+
 -- A spec's effects: SimGear's, plus an override's value for each item SimGear has none for.
 -- A new table; items: {[id] = {stats}} for the dropped stats.
 function Effects.merge(simgear, overrides, spec, ws, items, score)

@@ -246,7 +246,8 @@ end
 -- weights are stored), spec, choice (weight choice id), setup (nil for a spec's own) }. A setup's
 -- key is its own; a spec's own profile is keyed by the spec, as before setups existed.
 function Core.setupProfile(st)
-  return { key = ns.Setups.key(st), spec = st.spec, choice = st.weights or "simgear", setup = st, label = st.name }
+  return { key = ns.Setups.key(st), spec = st.spec, choice = st.weights or "simgear", setup = st, label = st.name,
+    aoe = st.aoe == true }
 end
 local function specProfile(spec)
   return { key = spec, spec = spec, choice = ns.cdb.weights[spec] or "simgear" }
@@ -368,7 +369,11 @@ local function weightSet(spec, choice, pkey)
     local p = Core.profileFor(spec)
     choice, pkey = choice or p.choice, pkey or p.key
   end
-  local id = key .. ":" .. choice .. ":" .. pkey
+  -- AoE: a setup's own switch (Setups.lua), so read from the setup the key names.
+  local sid = type(pkey) == "string" and tonumber(pkey:match("^setup:(%d+)$"))
+  local st = sid and ns.Setups.byId(ns.cdb.setups, sid)
+  local aoe = st and st.aoe == true or false
+  local id = key .. ":" .. choice .. ":" .. pkey .. (aoe and ":aoe" or "")
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
   if not raw then setCache[id] = false; return nil end
@@ -391,7 +396,9 @@ local function weightSet(spec, choice, pkey)
     ws.source = { kind = "chosen", name = chosen.name, maxLevel = raw.source.maxLevel, from = raw.source }
   end
   -- Prepped's overrides fill what SimGear doesn't value (data/Overrides.lua).
-  ws.effects = ns.Effects.merge(effects, ns.EffectOverrides, spec, ws.weights, d.items,
+  -- Area damage counts on your target, or on a pack with AoE on.
+  local area = ns.Effects.area(ns.AreaEffects, spec, aoe and ns.AREA_TARGETS or 1, ns.AREA_AP)
+  ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
   setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey }
   return setCache[id]

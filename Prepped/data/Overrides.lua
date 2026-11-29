@@ -71,3 +71,19 @@ ns.UniqueEquipped = {
 -- instead. Weapon DPS itself is ~14 AP per DPS (swaps 18 and 20 Nov; Bonecrusher vs Maul 29 Nov fits),
 -- so flat damage counts more than its DPS would. Measured in cat only; bear is assumed the same.
 ns.FormWeaponDamage = { FERAL_CAT = 14, FERAL_BEAR = 14 }
+
+-- Area damage SimGear doesn't value: { [item] = { dps = average damage per second on each enemy it
+-- reaches } }. Counted on your target only, or on AREA_TARGETS enemies for a setup with AoE on (a
+-- dungeon pack), at AREA_AP AP per DPS: a form's ~14 AP per DPS. In a form the same threat modifiers
+-- apply to the item's damage and to the AP it stands for, so this holds for threat as well. Tooltip
+-- texts are the classic ones, assumed unchanged on Forever. Prepped's estimates, not sims:
+--   Seeping Willow: chance on hit, 20 Nature every 3 s for 30 s to all enemies within 8 yards (6.7
+--     DPS each while up), counted at half uptime. Its -20 all stats on the target isn't counted.
+--   Chained Essence of Eranikus: use, 50 Nature every 5 s for 45 s to enemies within 8 yards, every
+--     15 min: 450 per enemy per 15 min, 0.5 DPS averaged.
+ns.AreaEffects = {
+  [12969] = { dps = 3.3 }, -- Seeping Willow
+  [10455] = { dps = 0.5 }, -- Chained Essence of Eranikus
+}
+ns.AREA_TARGETS = 4
+ns.AREA_AP = { FERAL_CAT = 14, FERAL_BEAR = 14 }
