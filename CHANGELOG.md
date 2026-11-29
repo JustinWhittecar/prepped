@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.5.0-beta] - 2026-11-28
+
+MythicSim and Sixtysim weights, item tooltips in the pick menu, and Equip best fixed.
+
 ### Added
 - The slot panel's "your pick" menu shows each item's tooltip when you hover it.
 
