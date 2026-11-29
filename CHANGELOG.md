@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Changed
+- Sixtysim weights for Feral cat follow its 28 Nov update: hit and crit are worth a little more
+  against Agility than before. Bear's Sixtysim weights were re-checked and haven't changed.
+
 ## [0.5.0-beta] - 2026-11-28
 
 MythicSim and Sixtysim weights, item tooltips in the pick menu, and Equip best fixed.

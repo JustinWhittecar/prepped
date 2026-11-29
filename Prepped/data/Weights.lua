@@ -11,8 +11,9 @@
 --   cat  https://mythicsim.com/wow-forever/stat-priority/feral-druid (damage; AP 0.36)
 --   bear https://mythicsim.com/wow-forever/stat-priority/feral-bear-druid (threat table; AP 0.70).
 --        Threat only: the site measures Stamina, Armor and Defense at zero.
--- Sixtysim (WoWSims Forever), fetched 27 Nov 2026 (engine 5a8f45e, beta, one boss, 1 min):
---   cat  https://sixtysim.com/guides/druid/feral/stats/ (damage; AP 0.41). Leaves out weapon damage.
+-- Sixtysim (WoWSims Forever), cat fetched 28 Nov 2026 (engine 86b6cf0, beta, one boss, 1 min), bear
+-- fetched 27 Nov (engine 5a8f45e; re-read 28 Nov at 86b6cf0, same values within the page's rounding):
+--   cat  https://sixtysim.com/guides/druid/feral/stats/ (damage; AP 0.40). Leaves out weapon damage.
 --   bear https://sixtysim.com/guides/druid/feral-tank/stats/ (threat; AP 0.79). Threat only, and
 --        weapon damage is priced on its Gear page, not here.
 local _, ns = ...
@@ -23,7 +24,7 @@ ns.WeightPresets = {
       AttackPower = 1, Agility = 2.78, Strength = 2.47, MeleeCrit = 30.33, MeleeHit = 19.17,
       MainHandDps = 9.19, TwoHandDps = 9.19 } },
     { id = "sixtysim", name = SIXTYSIM, weights = {
-      AttackPower = 1, Agility = 2.44, Strength = 2.41, MeleeCrit = 24.63, MeleeHit = 21.49 } },
+      AttackPower = 1, Agility = 2.5, Strength = 2.45, MeleeCrit = 25.9, MeleeHit = 22.5 } },
   },
   FERAL_BEAR = {
     { id = "mythicsim", name = MYTHICSIM, weights = {
