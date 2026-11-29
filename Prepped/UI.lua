@@ -885,7 +885,7 @@ local function buildOptions()
     function(on) ns.db.lootAlert = on end, y)); y = y - 24
   add(check(rest, "Lock tracker and buff bar", function() return ns.db.locked end,
     function(on) ns.db.locked = on or nil end, y)); y = y - 24
-  add(check(rest, "Item tooltip line (Shift: other spec)", function() return ns.db.tooltip end,
+  add(check(rest, "Item tooltip line (Shift: other setups or spec)", function() return ns.db.tooltip end,
     function(on) ns.db.tooltip = on end, y)); y = y - 26
   local scale = add(button(rest, "", function()
     ns.db.scale = cycle({ 0.8, 0.9, 1, 1.1, 1.25, 1.5 }, ns.db.scale)
