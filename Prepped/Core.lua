@@ -777,7 +777,8 @@ local function blockers()
     raids = { "ONYXIA" }, -- the raids open on Forever, whatever the content target
     faction = UnitFactionGroup("player"),
     itemPlace = function(id)
-      if (IsEquippedItem and IsEquippedItem(id)) or itemCount(id, false) > 0 then return "bags" end
+      local isEquipped = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem -- 12.x dropped the global
+      if (isEquipped and isEquipped(id)) or itemCount(id, false) > 0 then return "bags" end
       if itemCount(id, true) > 0 then return "bank" end
     end,
     questDone = function(q) return C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(q) or false end,

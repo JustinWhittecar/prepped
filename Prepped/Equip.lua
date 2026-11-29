@@ -10,9 +10,14 @@ local running
 
 local function names(list) return table.concat(list, ", ") end
 
+-- Retail 12.x clients, Forever's among them, dropped the global EquipItemByName for C_Item's.
+local function equipFn() return (C_Item and C_Item.EquipItemByName) or _G.EquipItemByName end
+
 function Equip.best()
   if running then return end
   if InCombatLockdown() then Core.print("equip best: not in combat"); return end
+  local equip = equipFn()
+  if not equip then Core.print("equip best: can't equip on this client (no EquipItemByName)"); return end
   local spec = Core.view and Core.view.spec
   local plan = spec and Core.bestOwned(spec)
   if not plan then Core.print("equip best: nothing to score this spec with yet"); return end
@@ -38,7 +43,14 @@ function Equip.best()
       Core.print("equip best: stopped by combat" .. (#done > 0 and (" after " .. names(done)) or "") .. ".")
       return
     end
-    EquipItemByName(m.link, m.inv)
+    -- A move that errors ends the run and says so; left running, every later click would do nothing.
+    local ok, err = pcall(equip, m.link, m.inv)
+    if not ok then
+      running = false
+      Core.print("equip best: stopped at " .. (m.name or m.link) .. " (" .. tostring(err) .. ")"
+        .. (#done > 0 and (" after " .. names(done)) or "") .. ".")
+      return
+    end
     done[#done + 1] = m.name or m.link
     C_Timer.After(STEP, step)
   end

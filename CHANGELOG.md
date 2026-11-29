@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Fixed
+- Equip best did nothing on Forever: it called `EquipItemByName`, which the client no longer
+  has as a global (it's `C_Item.EquipItemByName` now). A move that fails now stops the run and says
+  why, instead of leaving the button stuck.
+
 ## [0.4.0-beta] - 2026-11-26
 
 Equip best, upgrade arrows, and the right idol for each druid form.
