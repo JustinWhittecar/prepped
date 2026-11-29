@@ -52,19 +52,46 @@ T.eq("unknown spec says so", err ~= nil, true)
 T.eq("unknown weights", S.parse("RAWRBEAR bear fastest", parseSpec, weightIds), nil)
 T.eq("no name", S.parse("bear", parseSpec, weightIds), nil)
 
--- Adding replaces a setup of the same name (any case); removing by name (any case).
+-- Adding: a new setup gets the next free id (picks and the like are stored under it, so it never
+-- changes); adding a name that exists (any case) updates that setup and keeps its id.
 local l = list()
-S.upsert(l, { name = "rawrthreat", spec = "FERAL_BEAR", weights = "sixtysim" })
-T.eq("replaced, not added", #l, 3)
-T.eq("replaced weights", l[3].weights, "sixtysim")
-S.upsert(l, { name = "PEW", spec = "BALANCE" })
+S.migrate(l, function(spec) return spec == "FERAL_CAT" and "sixtysim" or "simgear" end)
+T.eq("migrate gives ids", l[1].id .. "," .. l[2].id .. "," .. l[3].id, "1,2,3")
+T.eq("migrate fills the spec's choice", l[1].weights, "sixtysim")
+T.eq("migrate keeps named weights", l[3].weights, "mythicsim")
+local again = S.add(l, { name = "rawrthreat", spec = "FERAL_BEAR", weights = "sixtysim" })
+T.eq("existing name updated, not added", #l, 3)
+T.eq("updated weights", l[3].weights, "sixtysim")
+T.eq("kept its id", again.id, 3)
+local pew = S.add(l, { name = "PEW", spec = "BALANCE", weights = "simgear" })
 T.eq("added", #l, 4)
-T.eq("removed", S.remove(l, "meow"), true)
+T.eq("next id", pew.id, 4)
+T.eq("by id", S.byId(l, 4).name, "PEW")
+local gone = S.remove(l, "meow")
+T.eq("removed returns it", gone and gone.name, "MEOW")
 T.eq("removed count", #l, 3)
-T.eq("remove unknown", S.remove(l, "nope"), false)
+T.eq("remove unknown", S.remove(l, "nope"), nil)
+T.eq("ids never reused", S.add(l, { name = "NEW", spec = "FERAL_CAT", weights = "simgear" }).id, 5)
+-- Migrating again changes nothing.
+S.migrate(l, function() return "custom" end)
+T.eq("migrate is idempotent", l[1].id .. l[1].weights, "2simgear")
 
--- A setup's key for caches: its spec and weight choice.
-T.eq("key", S.key({ spec = "FERAL_BEAR", weights = "mythicsim" }), "FERAL_BEAR:mythicsim")
-T.eq("key default weights", S.key({ spec = "FERAL_BEAR" }), "FERAL_BEAR:")
+-- A setup's key: where its picks, consumable choices and Custom weights are stored.
+T.eq("key", S.key({ id = 3, spec = "FERAL_BEAR" }), "setup:3")
+
+-- Equipment sets no setup uses yet (any case), in the game's order: the Add menu.
+T.eq("unused sets", table.concat(S.unused({ "MEOW", "Fishing", "rawrbear", "PVP" }, list()), ","), "Fishing,PVP")
+
+-- A new setup starts from a copy of what another key holds (the spec's picks); deleting one drops its own.
+local stores = { picks = { FERAL_BEAR = { [1] = 13404 } }, consumables = {}, custom = { FERAL_BEAR = { Agility = 2 } } }
+S.copyData(stores, "FERAL_BEAR", "setup:9")
+T.eq("picks copied", stores.picks["setup:9"][1], 13404)
+T.eq("custom copied", stores.custom["setup:9"].Agility, 2)
+T.eq("nothing to copy -> nothing", stores.consumables["setup:9"], nil)
+stores.picks["setup:9"][1] = 1
+T.eq("a copy, not shared", stores.picks.FERAL_BEAR[1], 13404)
+S.dropData(stores, "setup:9")
+T.eq("dropped", stores.picks["setup:9"], nil)
+T.eq("others kept", stores.picks.FERAL_BEAR[1], 13404)
 
 T.done()

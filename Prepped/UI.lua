@@ -305,88 +305,17 @@ local function heading(parent, label, y)
 end
 
 -- Stat weights ---------------------------------------------------------------------------------------
--- The spec's SimGear weights, its choice now, and Custom's weights (AP units), or nil without data.
+-- The scored profile's SimGear weights, its choice now, and Custom's weights (AP units), or nil
+-- without data. key: where the profile's Custom weights are stored.
 local function weightState()
   local spec = Core.spec()
   local set = spec and Core.weightSetFor(spec)
   local simgear = set and set.raw and set.raw.weights
   if not simgear then return nil end
   local choice = Core.weightChoice(spec)
-  local custom = ns.Weights.resolve("custom", spec, ns.WeightPresets, ns.cdb.customWeights, simgear).weights
-  return { spec = spec, simgear = simgear, choice = choice, custom = custom }
-end
-
-local function choose(id)
-  local spec = Core.spec()
-  if not spec then return end
-  Core.setWeightChoice(spec, id)
-  Core.settingsChanged()
-end
-
--- A dropdown: the game's own (WowStyle1DropdownTemplate, as the consumable picks use) where this
--- client has it; else a button that opens a list under it.
-function UI.weightsDropdown(parent, x, y)
-  local ok, menu = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-  if ok and menu and menu.SetupMenu then
-    menu:SetPoint("TOPLEFT", x, y)
-    menu:SetWidth(260)
-    menu.refresh = function()
-      local spec = Core.spec()
-      local choices = spec and ns.Weights.choices(spec, ns.WeightPresets) or {}
-      menu:SetupMenu(function(_, root)
-        local function isCurrent(id) return (spec and Core.weightChoice(spec) or "simgear") == id end
-        for _, c in ipairs(choices) do root:CreateRadio(c.name, isCurrent, choose, c.id) end
-      end)
-    end
-    return menu
-  end
-  local dd = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  dd:SetSize(290, 22)
-  dd:SetPoint("TOPLEFT", x, y)
-  local list = CreateFrame("Frame", nil, dd, "BackdropTemplate")
-  backdrop(list)
-  list:SetBackdropColor(0.08, 0.08, 0.1, 1)
-  list:SetPoint("TOPLEFT", dd, "BOTTOMLEFT", 0, -2)
-  list:SetWidth(290)
-  list:SetFrameLevel(parent:GetFrameLevel() + 20)
-  list:Hide()
-  list.items = {}
-  dd.list = list
-  local function fill()
-    local spec = Core.spec()
-    local choices = spec and ns.Weights.choices(spec, ns.WeightPresets) or {}
-    local current = spec and Core.weightChoice(spec) or "simgear"
-    for i, c in ipairs(choices) do
-      local b = list.items[i]
-      if not b then
-        b = CreateFrame("Button", nil, list)
-        b:SetSize(282, 20)
-        b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 20)
-        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        b.fs = text(b, 12)
-        b.fs:SetPoint("LEFT", 6, 0)
-        list.items[i] = b
-      end
-      b.fs:SetText((c.id == current and "|cff33ccff> " or "   ") .. c.name .. (c.id == current and "|r" or ""))
-      b:SetScript("OnClick", function() list:Hide(); choose(c.id) end)
-      b:Show()
-    end
-    for i = #choices + 1, #list.items do list.items[i]:Hide() end
-    list:SetHeight(8 + #choices * 20)
-  end
-  dd:SetScript("OnClick", function()
-    if list:IsShown() then list:Hide() else fill(); list:Show() end
-  end)
-  dd.refresh = function()
-    local spec = Core.spec()
-    local name = ns.Weights.SIMGEAR
-    for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets) or {}) do
-      if c.id == (spec and Core.weightChoice(spec) or "simgear") then name = c.name end
-    end
-    dd:SetText(name .. "  v")
-    list:Hide()
-  end
-  return dd
+  local key = Core.pickKey(spec)
+  local custom = ns.Weights.resolve("custom", spec, ns.WeightPresets, { [spec] = ns.cdb.customWeights[key] }, simgear).weights
+  return { spec = spec, key = key, simgear = simgear, choice = choice, custom = custom }
 end
 
 -- The Custom weights panel, beside the options window while Custom is chosen: one box per stat
@@ -419,7 +348,7 @@ function UI.weightsPanel(parent)
       box:SetText(string.format("%g", st.custom[stat] or 0))
       return
     end
-    ns.cdb.customWeights[st.spec] = new
+    ns.cdb.customWeights[st.key] = new
     Core.settingsChanged()
   end
 
@@ -455,7 +384,7 @@ function UI.weightsPanel(parent)
     b:SetScript("OnClick", function()
       local st = weightState()
       if not st then return end
-      ns.cdb.customWeights[st.spec] = weightsFn(st)
+      ns.cdb.customWeights[st.key] = weightsFn(st)
       Core.settingsChanged()
     end)
     b:Show()
@@ -494,6 +423,189 @@ function UI.weightsPanel(parent)
     panel:Show()
   end
   return panel
+end
+
+-- Setups table ----------------------------------------------------------------------------------------
+-- A choice control: the game's dropdown (WowStyle1DropdownTemplate) where this client has it, else a
+-- button that cycles through the entries. :set(entries, current, onPick); entries are { value, label }.
+local function choiceMenu(parent, w)
+  local ok, d = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+  if ok and d and d.SetupMenu then
+    d:SetWidth(w)
+    function d:set(entries, current, onPick)
+      self:SetupMenu(function(_, root)
+        for _, e in ipairs(entries) do
+          root:CreateRadio(e.label, function(v) return v == current end, function(v) onPick(v) end, e.value)
+        end
+      end)
+    end
+    return d
+  end
+  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  b:SetSize(w, 22)
+  function b:set(entries, current, onPick)
+    local values = {}
+    for i, e in ipairs(entries) do
+      values[i] = e.value
+      if e.value == current then self:SetText(e.label) end
+    end
+    self:SetScript("OnClick", function() onPick(cycle(values, current)) end)
+  end
+  return b
+end
+
+local function weightEntries(spec)
+  local out = {}
+  for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets) or {}) do out[#out + 1] = { value = c.id, label = c.name } end
+  return out
+end
+
+local function specEntries()
+  local out = {}
+  for _, s in ipairs(ns.Spec.specsOf(select(2, UnitClass("player")))) do out[#out + 1] = { value = s, label = ns.Spec.NAME[s] or s } end
+  return out
+end
+
+local SETUP_ROW, SETUP_MAX = 26, 10 -- the game allows 10 equipment sets
+
+StaticPopupDialogs["PREPPED_REMOVE_SETUP"] = {
+  text = "Remove the setup for %s?\n\nIts slot picks, consumable picks and Custom weights go with it. The equipment set stays.",
+  button1 = YES or "Yes", button2 = NO or "No",
+  OnAccept = function(_, name) Core.removeSetup(name) end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+-- The Character section: one row per setup (equipment set, spec, weights), the worn one marked, then
+-- a row for any other gear (the talent group's spec, chosen or detected, and its weights), then Add.
+-- Sets parent.setupHeight to the height it takes.
+function UI.setupTable(parent, top)
+  local t = { rows = {} }
+  local cols = { name = 18, spec = 118, weights = 236, del = 384 }
+  local head = {}
+  for k, label in pairs({ name = "Gear set", spec = "Spec", weights = "Stat weights" }) do
+    head[k] = text(parent, 11, 0.6, 0.6, 0.6)
+    head[k]:SetPoint("TOPLEFT", cols[k] + (k == "name" and 0 or 4), top)
+    head[k]:SetText(label)
+  end
+  local function row(i)
+    local r = t.rows[i]
+    if r then return r end
+    r = {}
+    r.name = text(parent, 12)
+    r.name:SetWidth(98)
+    r.name:SetJustifyH("LEFT")
+    r.name:SetWordWrap(false)
+    r.spec = choiceMenu(parent, 114)
+    r.weights = choiceMenu(parent, 144)
+    r.del = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    r.del:SetSize(22, 22)
+    r.del:SetText("x")
+    r.place = function(y)
+      r.name:SetPoint("TOPLEFT", cols.name, y - 5)
+      r.spec:SetPoint("TOPLEFT", cols.spec, y)
+      r.weights:SetPoint("TOPLEFT", cols.weights, y)
+      r.del:SetPoint("TOPLEFT", cols.del, y)
+    end
+    t.rows[i] = r
+    return r
+  end
+  local addBtn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  addBtn:SetSize(200, 22)
+  addBtn:SetText("Add setup from equipment set")
+  local note = text(parent, 11, 0.6, 0.6, 0.6)
+  note:SetWidth(380)
+  note:SetJustifyH("LEFT")
+  note:SetWordWrap(true)
+
+  local function unusedSets()
+    local names = {}
+    for _, e in ipairs(Core.equipmentSets()) do names[#names + 1] = e.name end
+    return ns.Setups.unused(names, ns.cdb.setups)
+  end
+  local function addSet(name)
+    local spec = Core.groupSpec()
+    if not spec then Core.print("choose a spec for this talent group first"); return end
+    Core.addSetup(name, spec)
+  end
+  addBtn:SetScript("OnClick", function(self)
+    local names = unusedSets()
+    if #names == 0 then return end
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then addSet(names[1]); return end
+    MenuUtil.CreateContextMenu(self, function(_, root)
+      root:CreateTitle("Score this equipment set as its own setup")
+      for _, n in ipairs(names) do root:CreateButton(n, function() addSet(n) end) end
+    end)
+  end)
+
+  t.refresh = function()
+    local setups = ns.cdb.setups
+    local active = Core.activeSetup()
+    local worn = {}
+    for _, e in ipairs(Core.equipmentSets()) do worn[e.name:lower()] = true end
+    local y = top - 16
+    local n = 0
+    for i = 1, math.min(#setups, SETUP_MAX) do
+      local st = setups[i]
+      local r = row(i)
+      n = i
+      r.place(y)
+      local isActive = active and active.id == st.id
+      local exists = worn[st.name:lower()]
+      r.name:SetText((isActive and "|cff33ccff> " or "") .. st.name .. (isActive and "|r" or "")
+        .. (exists and "" or " |cff999999(no set)|r"))
+      r.spec:set(specEntries(), st.spec, function(v) Core.setSetupSpec(st, v) end)
+      r.weights:set(weightEntries(st.spec), st.weights, function(v) st.weights = v; Core.settingsChanged() end)
+      r.del:SetScript("OnClick", function() StaticPopup_Show("PREPPED_REMOVE_SETUP", st.name, nil, st.name) end)
+      r.del:Show()
+      r.name:Show(); r.spec:Show(); r.weights:Show()
+      y = y - SETUP_ROW
+    end
+    -- The row for any other gear: the talent group's spec (chosen, or "detect") and its weights.
+    local r = row(n + 1)
+    r.place(y)
+    local group = Core.talentGroup()
+    r.name:SetText((not active and "|cff33ccff> " or "") .. (#setups > 0 and "Other gear" or "Group " .. group)
+      .. (not active and "|r" or ""))
+    local auto, unsure = Core.detectedSpec()
+    local said = unsure and "talents can't tell" or (ns.Spec.NAME[auto] or auto or "unclear")
+    local specs = { { value = false, label = "Detect (" .. said .. ")" } }
+    for _, e in ipairs(specEntries()) do specs[#specs + 1] = e end
+    r.spec:set(specs, ns.cdb.groupSpec[group] or false, function(v)
+      ns.cdb.groupSpec[group] = v or nil
+      Core.settingsChanged()
+    end)
+    local gspec = Core.groupSpec()
+    r.weights:set(weightEntries(gspec), gspec and (ns.cdb.weights[gspec] or "simgear"), function(v)
+      if gspec then ns.cdb.weights[gspec] = v ~= "simgear" and v or nil; Core.settingsChanged() end
+    end)
+    r.del:Hide()
+    r.name:Show(); r.spec:Show(); r.weights:Show()
+    y = y - SETUP_ROW
+    for i = n + 2, #t.rows do
+      local x = t.rows[i]
+      x.name:Hide(); x.spec:Hide(); x.weights:Hide(); x.del:Hide()
+    end
+    -- Add, or why not.
+    local free = unusedSets()
+    addBtn:ClearAllPoints()
+    addBtn:SetPoint("TOPLEFT", cols.name - 2, y - 2)
+    addBtn:SetShown(#free > 0 and #setups < SETUP_MAX)
+    note:ClearAllPoints()
+    local noteY = #free > 0 and y - 30 or y - 4
+    if #free > 0 then
+      note:SetPoint("TOPLEFT", cols.name, noteY)
+      note:SetText("A setup scores its own spec and weights while its set is worn, with its own picks. "
+        .. "> marks what's scored now. Shift on a tooltip shows the others.")
+    else
+      note:SetPoint("TOPLEFT", cols.name, noteY)
+      note:SetText(#setups == 0 and "Save equipment sets in the character pane to score each as its own setup (cat, bear, threat...)."
+        or "> marks what's scored now. Shift on a tooltip shows the other setups.")
+    end
+    local h = top - noteY + math.ceil(note:GetStringHeight() or 12) + 8
+    parent.setupHeight = h
+  end
+  parent.setupHeight = 120
+  return t
 end
 
 -- Restore defaults: every setting in the options window back to how a new character starts. Your
@@ -548,80 +660,37 @@ local function buildOptions()
   local y = -54
 
   heading(options, "Character", y); y = y - 22
-  -- The spec for this talent group: detected from talents, or one you choose. The same dropdown as the
-  -- weights and consumables; a click-to-cycle button where this client has no dropdown template.
-  local specLabel = text(options, 12)
-  specLabel:SetPoint("TOPLEFT", 18, y - 4)
-  local function setSpec(spec)
-    ns.cdb.groupSpec[Core.talentGroup()] = spec or nil
-    Core.settingsChanged()
-  end
-  local function specList()
-    local list = {}
-    for _, s in ipairs(ns.Spec.specsOf(select(2, UnitClass("player")))) do list[#list + 1] = s end
-    return list
-  end
-  local ok, specMenu = pcall(CreateFrame, "DropdownButton", nil, options, "WowStyle1DropdownTemplate")
-  if ok and specMenu and specMenu.SetupMenu then
-    specMenu:SetPoint("TOPLEFT", 112, y)
-    specMenu:SetWidth(260)
-    add({ refresh = function()
-      local group = Core.talentGroup()
-      local setup = Core.activeSetup()
-      specLabel:SetText(setup and ("Spec (" .. setup.name .. ")") or ("Spec (group " .. group .. ")"))
-      local chosen = ns.cdb.groupSpec[group]
-      -- What the talents say, whatever is chosen: the "detect" entry names it, or says they can't tell.
-      local auto, unsure = Core.detectedSpec()
-      local said = unsure and "talents can't tell" or (ns.Spec.NAME[auto] or auto or "unclear")
-      specMenu:SetupMenu(function(_, root)
-        local function isCurrent(v) return (chosen or false) == v end
-        root:CreateRadio("Detect from talents (" .. said .. ")", isCurrent, setSpec, false)
-        for _, s in ipairs(specList()) do root:CreateRadio(ns.Spec.NAME[s] or s, isCurrent, setSpec, s) end
-      end)
-    end })
-  else
-    local specBtn = add(button(options, "", function()
-      local list = specList()
-      list[#list + 1] = false -- back to detected
-      setSpec(cycle(list, ns.cdb.groupSpec[Core.talentGroup()] or false))
-    end, 112, y, 260))
-    specBtn.refresh = function()
-      local group = Core.talentGroup()
-      local setup = Core.activeSetup()
-      specLabel:SetText(setup and ("Spec (" .. setup.name .. ")") or ("Spec (group " .. group .. ")"))
-      local spec = Core.spec()
-      specBtn:SetText((ns.Spec.NAME[spec] or spec or "?") .. (ns.cdb.groupSpec[group] and "" or " (detected)"))
-    end
-  end
-  y = y - 30
-  -- Stat weights for the spec: a dropdown of SimGear's simmed ones, the presets and Custom; Custom
-  -- opens the weights panel beside this window.
-  local label = text(options, 12)
-  label:SetPoint("TOPLEFT", 18, y - 4)
-  label:SetText("Stat weights")
-  add(UI.weightsDropdown(options, 112, y))
-  y = y - 30
+  add(UI.setupTable(options, y))
   add(UI.weightsPanel(options)) -- refreshed with the window: shown only while Custom is chosen
+  -- Everything under the table sits in `lower`, which moves with the table's height.
+  local lower = CreateFrame("Frame", nil, options)
+  lower:SetSize(420, 1)
+  local charTop = y
+  add({ refresh = function()
+    lower:ClearAllPoints()
+    lower:SetPoint("TOPLEFT", options, "TOPLEFT", 0, charTop - options.setupHeight)
+  end })
+  y = 0 -- lower's own coordinates from here
 
-  heading(options, "Obtainable (BiS leaves these out)", y); y = y - 22
+  heading(lower, "Obtainable (BiS leaves these out)", y); y = y - 22
   for _, f in ipairs({ { "reputation", "Exclude reputation items" }, { "profession", "Exclude profession bind-on-pickup items" },
     { "pvp", "Exclude PvP rank items" }, { "darkmoon", "Exclude Darkmoon Faire items" } }) do
-    add(check(options, f[2], function() return ns.cdb.filters[f[1]] == true end,
+    add(check(lower, f[2], function() return ns.cdb.filters[f[1]] == true end,
       function(on) ns.cdb.filters[f[1]] = on == true; Core.settingsChanged() end, y))
     y = y - 24
   end
 
   -- Consumables: a switch, and under it (shown only while it is on) the raid night length and the
   -- picks. Everything after the section sits in `rest`, which moves up when the body hides.
-  heading(options, "Consumables", y); y = y - 22
-  add(check(options, "Count consumables (score, to-dos, raid buff bar)", function() return Core.consumablesOn() end,
+  heading(lower, "Consumables", y); y = y - 22
+  add(check(lower, "Count consumables (score, to-dos, raid buff bar)", function() return Core.consumablesOn() end,
     function(on) ns.cdb.trackConsumables = on; Core.settingsChanged() end, y))
   y = y - 28
   local consTop = y
-  local consBody = CreateFrame("Frame", nil, options)
+  local consBody = CreateFrame("Frame", nil, lower)
   consBody:SetPoint("TOPLEFT", 0, consTop)
   consBody:SetSize(420, 1)
-  local rest = CreateFrame("Frame", nil, options)
+  local rest = CreateFrame("Frame", nil, lower)
   rest:SetSize(420, 1)
   y = 0 -- consBody's own coordinates from here
   local hoursLabel = text(consBody, 12)
@@ -681,9 +750,12 @@ local function buildOptions()
   -- click-to-cycle button stands in if this client has no dropdown template.
   local MAX_ROWS = 14
   local consRows = {}
+  -- Consumable choices belong to the profile scored (Core.profile): a setup's own, or the spec's.
+  local function picksOf(spec) return ns.cdb.consumables[Core.pickKey(spec)] end
   local function setPick(spec, key, value)
-    ns.cdb.consumables[spec] = ns.cdb.consumables[spec] or {}
-    ns.cdb.consumables[spec][key] = value
+    local pk = Core.pickKey(spec)
+    ns.cdb.consumables[pk] = ns.cdb.consumables[pk] or {}
+    ns.cdb.consumables[pk][key] = value
     Core.changed()
   end
   for i = 1, MAX_ROWS do
@@ -698,7 +770,7 @@ local function buildOptions()
         local list = { false }
         for _, e in ipairs(self.ranked or {}) do list[#list + 1] = e.id end
         list[#list + 1] = "none"
-        local cur = ns.cdb.consumables[v.spec] and ns.cdb.consumables[v.spec][self.key] or false
+        local cur = picksOf(v.spec) and picksOf(v.spec)[self.key] or false
         setPick(v.spec, self.key, cycle(list, cur) or nil)
       end, 0, 0, 260)
       d.cycling = true
@@ -756,7 +828,7 @@ local function buildOptions()
     local ws = v and v.set and v.set.ws
     local list, pts = {}, nil
     if spec and ws then list, pts = choices(spec, ws) end
-    local picks = spec and ns.cdb.consumables[spec] or {}
+    local picks = spec and picksOf(spec) or {}
     -- Off: the body hides and the rest of the window moves up under the switch.
     local on = Core.consumablesOn()
     consBody:SetShown(on)
@@ -765,7 +837,7 @@ local function buildOptions()
       consBody:SetHeight(-rowsTop + math.min(#list, MAX_ROWS) * 26 + 8)
       rest:SetPoint("TOPLEFT", consBody, "BOTTOMLEFT")
     else
-      rest:SetPoint("TOPLEFT", options, "TOPLEFT", 0, consTop)
+      rest:SetPoint("TOPLEFT", lower, "TOPLEFT", 0, consTop)
     end
     for i, row in ipairs(consRows) do
       local c, d = list[i], row.d
@@ -843,7 +915,7 @@ local function buildOptions()
       .. ". Issues: github.com/JustinWhittecar/prepped")
     -- The bottom follows the About text as it wraps, with the same margin as the sides.
     rest:SetHeight(aboutTop + math.ceil(about:GetStringHeight() or 0) + 14)
-    options:SetHeight(-consTop + (consBody:IsShown() and consBody:GetHeight() or 0) + rest:GetHeight())
+    options:SetHeight(-charTop + options.setupHeight - consTop + (consBody:IsShown() and consBody:GetHeight() or 0) + rest:GetHeight())
   end
   options:SetScript("OnShow", options.refresh)
   options:Hide()
@@ -918,9 +990,10 @@ function UI.weights(arg)
     local stat, v = ns.Weights.parseEdit(arg, simgear)
     if not stat then Core.print("/prep weights <stat> <value>: a stat SimGear weighs (Agility, MeleeCrit...) and a number 0 or more"); return end
     local custom = {}
-    for k, w in pairs(ns.cdb.customWeights[spec] or current()) do custom[k] = w end
+    local key = Core.pickKey(spec)
+    for k, w in pairs(ns.cdb.customWeights[key] or current()) do custom[k] = w end
     custom[stat] = v
-    ns.cdb.customWeights[spec] = custom
+    ns.cdb.customWeights[key] = custom
     Core.setWeightChoice(spec, "custom")
     Core.settingsChanged()
     Core.print(string.format("weights: Custom, %s = %g", stat, v))
@@ -960,8 +1033,7 @@ function UI.setup(args)
     local active = Core.activeSetup()
     if #list == 0 then Core.print("no setups yet") end
     for _, st in ipairs(list) do
-      Core.print(("%s: %s, %s weights%s%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, Core.setupChoice(st)),
-        st.weights and "" or " (the spec's choice)",
+      Core.print(("%s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, st.weights),
         (active and active.name == st.name) and " (worn)" or ""))
     end
     Core.print("/prep setup <equipment set> " .. ns.Spec.usage(token) .. " [weights] · /prep setup remove <equipment set>")
@@ -969,8 +1041,7 @@ function UI.setup(args)
   end
   local removing = args:match("^[Rr][Ee][Mm][Oo][Vv][Ee]%s+(.+)$")
   if removing then
-    Core.print(ns.Setups.remove(list, removing) and ("setup " .. removing .. " removed") or ("no setup called " .. removing))
-    Core.settingsChanged()
+    Core.print(Core.removeSetup(removing) and ("setup " .. removing .. " removed") or ("no setup called " .. removing))
     return
   end
   local function parseSpec(word)
@@ -985,10 +1056,8 @@ function UI.setup(args)
   local st, why = ns.Setups.parse(args, parseSpec, weightIds)
   if not st then Core.print("setup: " .. why); return end
   local real = equipSetNamed(st.name)
-  if real then st.name = real end
-  ns.Setups.upsert(list, st)
-  Core.settingsChanged()
-  Core.print(("setup %s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, Core.setupChoice(st)),
+  st = Core.addSetup(real or st.name, st.spec, st.weights)
+  Core.print(("setup %s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, st.weights),
     real and "" or " (no equipment set of that name yet: save one in the game's equipment manager)"))
 end
 

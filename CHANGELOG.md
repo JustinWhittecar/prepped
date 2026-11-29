@@ -10,6 +10,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   spec and those weights everywhere: readiness, the slot panel, Equip best and tooltips. Shift on an
   item tooltip shows a line for each of your other setups. One talent group can now carry a cat set,
   a bear set and a bear threat set. Without setups nothing changes.
+- The options window's Character section is now a setup table: a row per setup (equipment set, spec,
+  stat weights, remove), a row for any other gear (the talent group's spec and weights, as before),
+  and "Add setup from equipment set". The row being scored is marked.
+- Each setup keeps its own slot picks, consumable picks and Custom weights. A new setup starts from a
+  copy of its spec's; changing a setup's spec starts it again from the new spec's.
 - Dragonbreath Chili, as "Extra food": it gives no Well Fed buff, so it's planned beside your stat
   food rather than instead of it. Melee and tanks, cat and bear included.
 - Dense Sharpening Stone and Dense Weightstone, matched to the weapon you wear (sharpening stones

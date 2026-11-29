@@ -50,7 +50,8 @@ local function initDB()
   for spec, choice in pairs(ns.cdb.weights) do ns.cdb.weights[spec] = ns.Weights.migrate(choice) end
   ns.cdb.customWeights = ns.cdb.customWeights or {} -- [spec] = { [stat] = AP units }
   ns.cdb.picks = ns.cdb.picks or {} -- [spec][inventory slot] = item ID: your pick in place of Prepped's BiS
-  ns.cdb.setups = ns.cdb.setups or {} -- { name = equipment set, spec, weights }: Setups.lua
+  ns.cdb.setups = ns.cdb.setups or {} -- { id, name = equipment set, spec, weights }: Setups.lua
+  ns.Setups.migrate(ns.cdb.setups, function(spec) return ns.cdb.weights[spec] or "simgear" end)
   ns.cdb.importedRaidReady = nil -- left by the Raid Ready import (gone)
 end
 
@@ -212,12 +213,21 @@ local function talentPoints()
   return ns.Spec.pointsFromNodes(nodes, classToken())
 end
 
+-- The game's equipment sets: { name, worn } each, in the game's order.
+function Core.equipmentSets()
+  local out = {}
+  if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then return out end
+  for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+    local name, _, _, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(id)
+    if name then out[#out + 1] = { name = name, worn = isEquipped == true } end
+  end
+  return out
+end
+
 -- Whether the equipment set of that name (any case) is fully worn.
 local function equipSetWorn(name)
-  if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then return false end
-  for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
-    local setName, _, _, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(id)
-    if setName and setName:lower() == name:lower() then return isEquipped == true end
+  for _, e in ipairs(Core.equipmentSets()) do
+    if e.name:lower() == name:lower() then return e.worn end
   end
   return false
 end
@@ -225,21 +235,78 @@ end
 -- The setup whose equipment set you wear (Setups.lua), or nil: it decides the spec and weights scored.
 function Core.activeSetup() return ns.Setups.active(ns.cdb.setups, equipSetWorn) end
 
--- The weight choice a setup scores with: its own, or its spec's when it names none.
-function Core.setupChoice(s) return s.weights or ns.cdb.weights[s.spec] or "simgear" end
-
--- The weight choice a spec is scored with: the active setup's when it's that spec's, else the spec's own.
-function Core.weightChoice(spec)
-  local s = Core.activeSetup()
-  if s and s.spec == spec then return Core.setupChoice(s) end
-  return ns.cdb.weights[spec] or "simgear"
+-- The talent group's own spec (chosen, else detected), whatever setup is worn: spec, choices, reason.
+function Core.groupSpec()
+  local chosen = ns.cdb.groupSpec[Core.talentGroup()]
+  if chosen then return chosen, nil, "chosen" end
+  return Core.detectedSpec()
 end
 
--- Sets the weight choice where Core.weightChoice reads it: a worn setup that names its own weights,
--- else the spec's own (which a setup naming none follows).
+-- A profile is what Prepped scores as one: { key (where its picks, consumable choices and Custom
+-- weights are stored), spec, choice (weight choice id), setup (nil for a spec's own) }. A setup's
+-- key is its own; a spec's own profile is keyed by the spec, as before setups existed.
+function Core.setupProfile(st)
+  return { key = ns.Setups.key(st), spec = st.spec, choice = st.weights or "simgear", setup = st, label = st.name }
+end
+local function specProfile(spec)
+  return { key = spec, spec = spec, choice = ns.cdb.weights[spec] or "simgear" }
+end
+
+-- The profile scored now: the worn setup's, else the talent group's spec's own. nil with no spec.
+function Core.profile()
+  local st = Core.activeSetup()
+  if st then return Core.setupProfile(st) end
+  local spec = Core.groupSpec()
+  return spec and specProfile(spec) or nil
+end
+
+-- The profile a spec is scored with: the one scored now when it's that spec's, else the spec's own.
+function Core.profileFor(spec)
+  local p = Core.profile()
+  if p and p.spec == spec then return p end
+  return specProfile(spec)
+end
+
+function Core.weightChoice(spec) return Core.profileFor(spec).choice end
+function Core.pickKey(spec) return Core.profileFor(spec).key end
+
+-- Sets the weight choice of the profile Core.weightChoice reads.
 function Core.setWeightChoice(spec, id)
-  local s = Core.activeSetup()
-  if s and s.spec == spec and s.weights then s.weights = id else ns.cdb.weights[spec] = id ~= "simgear" and id or nil end
+  local p = Core.profileFor(spec)
+  if p.setup then p.setup.weights = id else ns.cdb.weights[spec] = id ~= "simgear" and id or nil end
+end
+
+-- Setups (the options window and /prep setup) -----------------------------------------------------------
+local function keyedStores() return { picks = ns.cdb.picks, consumables = ns.cdb.consumables, custom = ns.cdb.customWeights } end
+
+-- Adds a setup for an equipment set, or updates the one of that name. A new one starts from a copy of
+-- the spec's profile now (its weights, picks, consumable choices and Custom weights). Returns it.
+function Core.addSetup(name, spec, weights)
+  local before = #ns.cdb.setups
+  local from = Core.profileFor(spec)
+  local st = ns.Setups.add(ns.cdb.setups, { name = name, spec = spec, weights = weights or from.choice })
+  if #ns.cdb.setups > before then ns.Setups.copyData(keyedStores(), from.key, ns.Setups.key(st)) end
+  Core.settingsChanged()
+  return st
+end
+
+-- Removes a setup and what it stored. Returns it, or nil.
+function Core.removeSetup(name)
+  local st = ns.Setups.remove(ns.cdb.setups, name)
+  if st then ns.Setups.dropData(keyedStores(), ns.Setups.key(st)) end
+  Core.settingsChanged()
+  return st
+end
+
+-- A setup's spec changed: its picks were for the old spec, so it starts again from the new spec's own.
+function Core.setSetupSpec(st, spec)
+  if st.spec == spec then return end
+  local key = ns.Setups.key(st)
+  ns.Setups.dropData(keyedStores(), key)
+  local from = specProfile(spec)
+  st.spec, st.weights = spec, from.choice
+  ns.Setups.copyData(keyedStores(), from.key, key)
+  Core.settingsChanged()
 end
 
 -- The spec scored now, and the choices to offer when talents don't settle it (nil when they do).
@@ -248,9 +315,7 @@ end
 function Core.spec()
   local setup = Core.activeSetup()
   if setup then return setup.spec, nil, "setup" end
-  local chosen = ns.cdb.groupSpec[Core.talentGroup()]
-  if chosen then return chosen, nil, "chosen" end
-  return Core.detectedSpec()
+  return Core.groupSpec()
 end
 
 -- The spec the talents point to, whatever is chosen: spec, choices (when talents can't tell, as for a
@@ -290,16 +355,20 @@ local function setKey(spec, token)
 end
 
 -- SimGear's level-60 weight set for a spec, with its simmed item effects layered on without
--- writing into SimGear's tables (a proxy whose `effects` merges both). choice: a weight choice id,
--- by default Core.weightChoice(spec).
+-- writing into SimGear's tables (a proxy whose `effects` merges both). choice and pkey: the weight
+-- choice and the profile key (Core.profile) to score for, by default the spec's profile now. The set
+-- carries pkey, so BiS and consumables read that profile's picks.
 local setCache = {}
-local function weightSet(spec, choice)
+local function weightSet(spec, choice, pkey)
   local d = Core.data()
   if not d then return nil end
   local token = classToken()
   local key = setKey(spec, token)
-  choice = choice or Core.weightChoice(spec)
-  local id = key .. ":" .. choice
+  if not (choice and pkey) then
+    local p = Core.profileFor(spec)
+    choice, pkey = choice or p.choice, pkey or p.key
+  end
+  local id = key .. ":" .. choice .. ":" .. pkey
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
   if not raw then setCache[id] = false; return nil end
@@ -316,7 +385,7 @@ local function weightSet(spec, choice)
   local ws = setmetatable({}, { __index = raw })
   -- Weights the player chose (a preset or Custom, in AP units) replace SimGear's, scaled to its
   -- points so its simmed trinkets and set bonuses keep their worth (data/Weights.lua).
-  local chosen = ns.Weights.resolve(choice, spec, ns.WeightPresets, ns.cdb.customWeights, raw.weights or {})
+  local chosen = ns.Weights.resolve(choice, spec, ns.WeightPresets, { [spec] = ns.cdb.customWeights[pkey] }, raw.weights or {})
   if chosen then
     ws.weights = ns.Weights.scaled(chosen.weights, raw.weights or {})
     ws.source = { kind = "chosen", name = chosen.name, maxLevel = raw.source.maxLevel, from = raw.source }
@@ -324,7 +393,7 @@ local function weightSet(spec, choice)
   -- Prepped's overrides fill what SimGear doesn't value (data/Overrides.lua).
   ws.effects = ns.Effects.merge(effects, ns.EffectOverrides, spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen }
+  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -405,7 +474,7 @@ end
 -- BiS with your picks (auto = true: Prepped's own, without them).
 local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
-  local picks = not auto and ns.cdb.picks[spec] or {}
+  local picks = not auto and ns.cdb.picks[set.pkey] or {}
   local key = set.id .. ":" .. tostring(f.reputation) .. tostring(f.profession) .. tostring(f.pvp) .. tostring(f.darkmoon)
   for inv = 1, 18 do if picks[inv] then key = key .. ":" .. inv .. "=" .. picks[inv] end end
   if bisCache[key] then return bisCache[key] end
@@ -418,8 +487,9 @@ end
 -- Your pick for a slot: an item ID, or nil for Prepped's BiS. Rings and trinkets are per slot (11/12,
 -- 13/14). A two-hander in the main hand clears an off hand pick.
 function Core.setPick(spec, inv, id)
-  ns.cdb.picks[spec] = ns.cdb.picks[spec] or {}
-  local p = ns.cdb.picks[spec]
+  local pk = Core.pickKey(spec)
+  ns.cdb.picks[pk] = ns.cdb.picks[pk] or {}
+  local p = ns.cdb.picks[pk]
   p[inv] = id
   -- One item can't fill both rings or both trinkets.
   local partner = ({ [11] = 12, [12] = 11, [13] = 14, [14] = 13 })[inv]
@@ -428,11 +498,14 @@ function Core.setPick(spec, inv, id)
     local item = itemsFor(spec)[id]
     if item and item.slot == "INVTYPE_2HWEAPON" then p[17] = nil end
   end
-  if not next(p) then ns.cdb.picks[spec] = nil end
+  if not next(p) then ns.cdb.picks[pk] = nil end
   Core.changed()
 end
 
-function Core.pickFor(spec, inv) return ns.cdb.picks[spec] and ns.cdb.picks[spec][inv] end
+function Core.pickFor(spec, inv)
+  local p = ns.cdb.picks[Core.pickKey(spec)]
+  return p and p[inv]
+end
 
 -- The pick menu for a slot: up to n of the best items the filters allow, each { id, name, points,
 -- share = points / Prepped's BiS points }. Also says whether an item can be scored (/prep pick).
@@ -758,7 +831,7 @@ local function consumablePlan(spec, set, inRaid)
   end
   local plan = ns.Consumables.plan({
     catalog = catalog, stock = stock, raidHours = ns.cdb.raidHours,
-    picks = ns.cdb.consumables[spec], filters = ns.cdb.filters, auras = auras,
+    picks = ns.cdb.consumables[set.pkey], filters = ns.cdb.filters, auras = auras,
     critStacks = ns.ConsumableRules.critStacks,
     score = function(stats) return ns.Score.value(stats, set.ws) end,
   })
@@ -773,9 +846,9 @@ end
 -- Item tooltips (ItemTooltip.lua) ----------------------------------------------------------------------
 -- A spec's BiS and worn points per slot, its readiness total and a scorer for any item, built the way
 -- Core.compute builds the score. nil when the spec has no weights.
-function Core.specContext(spec, choice)
+function Core.specContext(spec, choice, pkey)
   local d = Core.data()
-  local set = d and spec and weightSet(spec, choice)
+  local set = d and spec and weightSet(spec, choice, pkey)
   if not set then return nil end
   local token = classToken()
   local gear, _, _, worn = gearPart(spec, set)
@@ -836,6 +909,7 @@ function Core.compute()
   local spec, choices = Core.spec()
   state.specChoices = (level >= LEVEL) and choices or nil
   view.spec = spec
+  view.profile = Core.profile()
   local d, problem = Core.data()
   local set = d and spec and weightSet(spec)
   if not set then

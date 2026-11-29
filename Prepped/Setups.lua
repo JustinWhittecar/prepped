@@ -1,8 +1,8 @@
 -- Setups: an equipment set tied to a spec and a weight choice, so one talent group can carry several
 -- (a feral druid's cat set, bear survival set and bear threat set). The worn set picks the setup
 -- Prepped scores; tooltips show the others with Shift. Pure: the game is read in Core.
--- A setup: { name = equipment set name, spec = SimGear spec, weights = choice id, or nil to follow the
--- spec's own weight choice }.
+-- A setup: { id (stable: its picks are stored under Setups.key), name = equipment set name,
+-- spec = SimGear spec, weights = weight choice id }.
 local _, ns = ...
 local Setups = {}
 ns.Setups = Setups
@@ -52,19 +52,75 @@ local function find(list, name)
   end
 end
 
--- Adds a setup, replacing one of the same name (any case).
-function Setups.upsert(list, setup)
-  local i = find(list, setup.name)
-  list[i or (#list + 1)] = setup
+local function nextId(list)
+  local top = list.lastId or 0
+  for _, s in ipairs(list) do if (s.id or 0) > top then top = s.id end end
+  return top + 1
 end
 
--- Removes the setup of that name (any case); whether one was there.
+-- Gives every setup an id and weights (choiceFor(spec): the spec's current choice). Setups saved
+-- before ids existed get them in list order. Safe to run again.
+function Setups.migrate(list, choiceFor)
+  for _, s in ipairs(list) do
+    if not s.id then s.id = nextId(list) end
+    if not s.weights then s.weights = choiceFor(s.spec) end
+    list.lastId = math.max(list.lastId or 0, s.id)
+  end
+end
+
+-- Adds a setup ({ name, spec, weights }) with the next id, or updates the one of that name (any case),
+-- keeping its id. Returns the setup in the list.
+function Setups.add(list, setup)
+  local i = find(list, setup.name)
+  if i then
+    local s = list[i]
+    s.spec, s.weights = setup.spec, setup.weights
+    return s
+  end
+  setup.id = nextId(list)
+  list.lastId = setup.id -- ids are never reused, so a deleted setup's stored picks can't come back
+  list[#list + 1] = setup
+  return setup
+end
+
+-- Removes the setup of that name (any case) and returns it, or nil.
 function Setups.remove(list, name)
   local i = find(list, name)
-  if not i then return false end
-  table.remove(list, i)
-  return true
+  if not i then return nil end
+  return table.remove(list, i)
 end
 
--- A cache key for what a setup scores: its spec and weight choice.
-function Setups.key(s) return s.spec .. ":" .. (s.weights or "") end
+function Setups.byId(list, id)
+  for _, s in ipairs(list or {}) do if s.id == id then return s end end
+end
+
+-- Where a setup's picks, consumable choices and Custom weights are stored.
+function Setups.key(s) return "setup:" .. s.id end
+
+-- The equipment set names (the game's order) no setup uses yet, any case.
+function Setups.unused(names, list)
+  local out = {}
+  for _, n in ipairs(names) do
+    if not find(list or {}, n) then out[#out + 1] = n end
+  end
+  return out
+end
+
+local function deepCopy(v)
+  if type(v) ~= "table" then return v end
+  local t = {}
+  for k, x in pairs(v) do t[k] = deepCopy(x) end
+  return t
+end
+
+-- stores: { name = { [key] = data } }. Copies each store's `from` entry to `to`.
+function Setups.copyData(stores, from, to)
+  for _, store in pairs(stores) do
+    if store[from] ~= nil then store[to] = deepCopy(store[from]) end
+  end
+end
+
+-- Drops each store's entry for `key`.
+function Setups.dropData(stores, key)
+  for _, store in pairs(stores) do store[key] = nil end
+end
