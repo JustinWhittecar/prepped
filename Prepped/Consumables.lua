@@ -4,8 +4,10 @@ local _, ns = ...
 local Consumables = {}
 ns.Consumables = Consumables
 
--- Families that hold one consumable at a time.
-local SINGLE = { "flask", "food", "weapon" }
+-- Families that hold one consumable at a time. extra: food with no Well Fed buff (Dragonbreath
+-- Chili), so it sits beside the stat food instead of replacing it.
+local SINGLE = { "flask", "food", "extra", "weapon" }
+Consumables.SINGLE = SINGLE
 
 local function newRow(entry, slot, opts)
   local row = { slot = slot, item = entry, have = 0, points = 0, max = 0, need = 0 }
@@ -28,8 +30,10 @@ local function newRow(entry, slot, opts)
   return row
 end
 
--- Whether the player's Obtainable filters leave this entry out of the defaults.
+-- Whether this entry is left out of the defaults: not obtainable before raids (opts.unavailable), or
+-- left out by the player's Obtainable filters.
 local function excluded(e, opts)
+  if opts.unavailable and opts.unavailable[e.id] then return true end
   return e.source ~= nil and opts.filters ~= nil and opts.filters[e.source] == true
 end
 
@@ -137,9 +141,61 @@ local function bestBuffs(opts)
   return best
 end
 
+-- The weapon's assumed speed when the worn one isn't known (SimGear's Enchants.SPEED).
+local SPEED = { oneHand = 2.6, twoHand = 3.5 }
+
+local function copyOf(e)
+  local c = {}
+  for k, v in pairs(e) do c[k] = v end
+  return c
+end
+
+-- The catalog entries open to a spec. opts: role, also (a role whose items it takes too), extra
+-- ({[itemID] = perNight}: potions it gets beyond its roles), formAP (AP per point of weapon damage in the
+-- spec's form, nil outside forms), weapon ({ edge = "sharp" | "blunt" | nil, twoHand, speed? }: the worn
+-- weapon; a stone with another edge is left out, an unknown edge keeps both), unavailable ({[itemID] = true}).
+-- A weapon entry's flat `damage` becomes stats here: attack power in a form, else DPS on the weapon's hand.
+-- Returns new entries where anything changes; the catalog is never written.
+function Consumables.forSpec(catalog, opts)
+  local role, also, extra = opts.role, opts.also, opts.extra or {}
+  local weapon = opts.weapon or {}
+  local out = {}
+  for _, e in ipairs(catalog) do
+    local open = not e.roles or e.roles[role] or (also and e.roles[also])
+    if opts.unavailable and opts.unavailable[e.id] then
+      open = false
+    elseif open and e.edge and weapon.edge and e.edge ~= weapon.edge then
+      open = false
+    end
+    if open then
+      if e.damage then
+        local c = copyOf(e)
+        c.stats = {}
+        for k, v in pairs(e.stats or {}) do c.stats[k] = v end
+        if opts.formAP then
+          c.stats.AttackPower = (c.stats.AttackPower or 0) + e.damage * opts.formAP
+        else
+          local key = weapon.twoHand and "TwoHandDps" or "MainHandDps"
+          local speed = weapon.speed or (weapon.twoHand and SPEED.twoHand or SPEED.oneHand)
+          c.stats[key] = (c.stats[key] or 0) + e.damage / speed
+        end
+        out[#out + 1] = c
+      else
+        out[#out + 1] = e
+      end
+    elseif extra[e.id] and not (opts.unavailable and opts.unavailable[e.id]) then
+      local c = copyOf(e)
+      c.perNight = extra[e.id]
+      out[#out + 1] = c
+    end
+  end
+  return out
+end
+
 -- opts: catalog (entries: id, name, family, stats, duration, claims?, perNight? for potions), score (stats -> points),
 -- stock ({[itemID] = count}), raidHours, filters ({[source] = true}: left out of defaults), picks ({[family or stat] = itemID | "none"}),
--- auras ({[itemID] = true | false | "unknown"}: inside a raid), critStacks (two buffs' crit both count).
+-- auras ({[itemID] = true | false | "unknown"}: inside a raid), critStacks (two buffs' crit both count),
+-- unavailable ({[itemID] = true}: never a default, though a pick still wins).
 -- Returns { rows = { slot, item, have, need, points, max, unknown? }, have, bis }.
 function Consumables.plan(opts)
   local plan = { rows = {}, have = 0, bis = 0 }

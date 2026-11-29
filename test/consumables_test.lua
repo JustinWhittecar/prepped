@@ -141,4 +141,51 @@ T.eq("healing have", rowOf(pots, 13446) and rowOf(pots, 13446).have, 3)
 T.eq("free action listed too", rowOf(pots, 5634) and rowOf(pots, 5634).slot, "potion")
 T.eq("potions add no points", pots.bis, 40)
 
+-- Extra food (Dragonbreath Chili): no Well Fed, so it's its own family and never displaces food.
+local CHILI = { id = 12217, name = "Dragonbreath Chili", family = "extra", stats = { AttackPower = 39 }, duration = 600 }
+local fed = plan({ catalog = { STEAK, CHILI } })
+T.eq("food kept beside chili", familyRow(fed, "food") and familyRow(fed, "food").item.id, 250072)
+T.eq("chili row", familyRow(fed, "extra") and familyRow(fed, "extra").item.id, 12217)
+T.eq("chili needs 18 on a 3-hour night", familyRow(fed, "extra").need, 18)
+
+-- Items not obtainable before raids (Excluded: Elemental Sharpening Stone's plans drop in Molten Core)
+-- are never a default, whatever the filters; a pick still wins.
+local ESS = { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 1800 }
+local DENSE = { id = 12643, name = "Dense Weightstone", family = "weapon", stats = { AttackPower = 112 }, duration = 1800 }
+T.eq("unavailable skipped", familyRow(plan({ catalog = { ESS, DENSE }, unavailable = { [18262] = true } }), "weapon").item.id, 12643)
+T.eq("available -> best", familyRow(plan({ catalog = { ESS, DENSE } }), "weapon").item.id, 12643) -- 56 points beats 20
+T.eq("pick beats unavailable", familyRow(plan({ catalog = { ESS, DENSE }, unavailable = { [18262] = true }, picks = { weapon = 18262 } }), "weapon").item.id, 18262)
+
+-- forSpec: the catalog entries a spec gets.
+do
+  local ROLES = { melee = true, tank = true }
+  local cat = {
+    { id = 1, name = "Melee elixir", family = "buff", stats = { Agility = 1 }, duration = 1800, roles = { melee = true } },
+    { id = 2, name = "Caster oil", family = "weapon", stats = { SpellPower = 36 }, duration = 1800, roles = { caster = true } },
+    { id = 12404, name = "Dense Sharpening Stone", family = "weapon", damage = 8, edge = "sharp", stats = {}, duration = 1800, roles = ROLES },
+    { id = 12643, name = "Dense Weightstone", family = "weapon", damage = 8, edge = "blunt", stats = {}, duration = 1800, roles = ROLES },
+    { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 1800, roles = ROLES },
+    { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perNight = 5, roles = { caster = true } },
+  }
+  local function ids(list) local o = {} for _, e in ipairs(list) do o[#o + 1] = e.id end table.sort(o) return table.concat(o, ",") end
+  local function byId(list, id) for _, e in ipairs(list) do if e.id == id then return e end end end
+  -- Cat (feral, also melee) on a staff: weapon buffs are open now (a form takes the weapon's damage), only the
+  -- blunt stone fits, and its +8 damage scores as 8 x 14 attack power.
+  local feral = C.forSpec(cat, { role = "feral", also = "melee", extra = { [13444] = 3 }, formAP = 14, weapon = { edge = "blunt", twoHand = true } })
+  T.eq("cat entries", ids(feral), "1,12643,13444,18262")
+  T.eq("cat stone as AP", byId(feral, 12643).stats.AttackPower, 112)
+  T.eq("cat extra mana potions", byId(feral, 13444).perNight, 3)
+  T.eq("catalog entry untouched", cat[4].stats.AttackPower, nil)
+  -- A warrior with a two-hand sword: the sharp stone, its damage as two-hand DPS at the assumed 3.5 speed.
+  local arms = C.forSpec(cat, { role = "melee", weapon = { edge = "sharp", twoHand = true } })
+  T.eq("arms entries", ids(arms), "1,12404,18262")
+  T.near("arms stone as 2H DPS", byId(arms, 12404).stats.TwoHandDps, 8 / 3.5)
+  local rogue = C.forSpec(cat, { role = "melee", weapon = { edge = "sharp", twoHand = false } })
+  T.near("one-hand stone as main-hand DPS", byId(rogue, 12404).stats.MainHandDps, 8 / 2.6)
+  -- Weapon type unknown (fist weapon, nothing worn): both stones offered.
+  T.eq("unknown edge -> both", ids(C.forSpec(cat, { role = "melee" })), "1,12404,12643,18262")
+  -- Unavailable items are left out of the list entirely.
+  T.eq("unavailable dropped", ids(C.forSpec(cat, { role = "melee", unavailable = { [18262] = true } })), "1,12404,12643")
+end
+
 T.done()

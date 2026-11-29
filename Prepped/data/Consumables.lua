@@ -11,9 +11,11 @@
 --   source  an Obtainable filter that leaves it out of the defaults ("unconfirmed": not yet seen
 --           on Forever, excluded unless the player turns that filter off)
 --   perNight  potions only: how many one raid night calls for
+--   damage  weapon stones: flat weapon damage, turned into stats per spec (Consumables.forSpec)
+--   edge    weapon stones: "sharp" (sharpening stones) or "blunt" (weightstones), matched to the worn weapon
 -- Families: flask (one), buff (one per stat: elixirs, scrolls, Jujus, Firewater; a scroll and an elixir
--- of one stat conflict, seen in game 2026-11-23), food (one Well Fed), weapon (one oil or stone),
--- potion (stock only).
+-- of one stat conflict, seen in game 2026-11-23), food (one Well Fed), extra (one food with no Well Fed:
+-- Dragonbreath Chili), weapon (one oil or stone), potion (stock only).
 -- Not listed yet: the Natural flasks (their bonus counts only in the raid zones) and the Blasted Lands
 -- buffs (not confirmed on Forever).
 local _, ns = ...
@@ -76,7 +78,17 @@ ns.ConsumableCatalog = {
   { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, roles = SPELL },
   { id = 249870, name = "Sage's Tea", family = "food", stats = { HealingPower = 44 }, duration = 15 * M, roles = HEALER },
 
-  -- Weapon oils and stones: 30 minutes
+  -- Extra food: no Well Fed, so it stacks with the food above (seen in game 2026-11-29: chili procced in
+  -- Cat Form with Swiftstrike Steak up). A fire-damage proc, scored as an attack power equivalent: two procs
+  -- of ~98 in 71 cat swings, ~2.7 DPS, x14 AP per DPS = ~39 AP. Rough: two procs is a tiny sample.
+  -- Duration is Classic's 10 minutes, not yet timed on Forever.
+  { id = 12217, name = "Dragonbreath Chili", family = "extra", stats = { AttackPower = 39 }, duration = 10 * M, roles = { melee = true, tank = true } },
+
+  -- Weapon oils and stones: 30 minutes. Feral forms take them too: a Dense Weightstone's +8 damage raised
+  -- Cat Form attack power by 112 (combat log 2026-11-29, Unyielding Maul), so damage scores per spec.
+  -- Elemental Sharpening Stone's plans drop in Molten Core (data/Excluded.lua).
+  { id = 12404, name = "Dense Sharpening Stone", family = "weapon", stats = {}, damage = 8, edge = "sharp", duration = 30 * M, roles = PHYSICAL },
+  { id = 12643, name = "Dense Weightstone", family = "weapon", stats = {}, damage = 8, edge = "blunt", duration = 30 * M, roles = PHYSICAL },
   { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 30 * M, roles = PHYSICAL },
   { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = SPELL },
   { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER },
@@ -102,8 +114,10 @@ ns.ConsumableRoles = {
 }
 -- A role that takes another role's items as well.
 ns.ConsumableRoleAlso = { feral = "melee", bear = "tank" }
--- Roles with no weapon buff: a druid in form doesn't swing the weapon an oil or stone is on.
-ns.ConsumableNoWeapon = { feral = true, bear = true }
+-- A weapon's edge by item subclass: sharpening stones go on sharp weapons, weightstones on blunt ones.
+-- Fist weapons (13) aren't listed: which stone they take isn't checked, so both are offered.
+ns.WeaponEdge = { [0] = "sharp", [1] = "sharp", [4] = "blunt", [5] = "blunt", [6] = "sharp", [7] = "sharp",
+  [8] = "sharp", [10] = "blunt", [15] = "sharp" }
 -- Extra potions for a role beyond the catalog's own roles (feral shifts on mana).
 ns.ConsumableExtraPotions = { feral = { [13444] = 3 } }
 

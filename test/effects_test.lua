@@ -65,18 +65,29 @@ local excluded = T.load({}, "data/Excluded.lua").Excluded
 T.eq("Idol of Swiftness not a Pre-raid target", type(excluded[279250]), "string")
 T.eq("Idol of the Ursine Twins not a Pre-raid target", type(excluded[279251]), "string")
 
--- Weapon-damage enchants are worth nothing in a form; others keep their order.
+-- Weapon-damage enchants in a form: flat weapon damage turns into form attack power, 14 AP per point
+-- (Dense Weightstone +8 = +112 cat AP, combat log 2026-11-29), so they're valued through the AP weight
+-- and the list is re-ranked. Others keep their value.
 do
   local E = ns.Effects
+  local FWS = { AttackPower = 1.5 }
+  local fscore = function(stats) local s = 0 for k, v in pairs(stats or {}) do s = s + (FWS[k] or 0) * v end return s end
   local function r() return { list = {
-    { row = { enchant = 1896, damage = 9 }, value = 19.6 },
-    { row = { enchant = 2646 }, value = 15.0 },
+    { row = { enchant = 2646, stats = { Agility = 25 } }, value = 40.0 },
+    { row = { enchant = 1896, damage = 9 }, value = 19.6, sim = "corrected", se = 1 },
   } } end
-  local out, dropped = E.formEnchants(r(), "FERAL_CAT", { FERAL_CAT = true })
-  T.eq("cat: Agility is best", out.best.row.enchant, 2646)
-  T.eq("cat: Impact dropped", dropped[1896], true)
-  T.eq("cat: one left", #out.list, 1)
-  T.eq("other spec untouched", E.formEnchants(r(), "WARRIOR_ARMS", { FERAL_CAT = true }).list[1].row.enchant, 1896)
+  local rule = { FERAL_CAT = 14 }
+  local out = E.formEnchants(r(), "FERAL_CAT", rule, FWS, fscore)
+  T.eq("cat: Impact now best", out.best.row.enchant, 1896)
+  T.near("cat: Impact = 9 x 14 AP x 1.5", out.best.value, 189)
+  T.near("cat: worth follows value", out.best.worth, 189)
+  T.eq("cat: both kept", #out.list, 2)
+  T.eq("cat: Agility keeps its value", out.list[2].value, 40.0)
+  T.eq("cat: sim note cleared", out.best.sim, "form")
+  T.eq("other spec untouched", E.formEnchants(r(), "WARRIOR_ARMS", rule, FWS, fscore).list[1].row.enchant, 2646)
+  T.near("a damage row's form value", E.formDamageValue({ damage = 5 }, "FERAL_CAT", rule, FWS, fscore), 105)
+  T.eq("no form value outside forms", E.formDamageValue({ damage = 5 }, "FURY", rule, FWS, fscore), nil)
+  T.eq("no form value without damage", E.formDamageValue({ stats = { Agility = 1 } }, "FERAL_CAT", rule, FWS, fscore), nil)
 end
 
 T.done()

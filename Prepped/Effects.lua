@@ -58,18 +58,28 @@ function Effects.setSims(sims, overrides, spec, ws)
   return out
 end
 
--- Weapon-damage enchants (Impact, Striking) in a form that turns weapon DPS into attack power: the
--- enchant's flat damage isn't shown to feed that, so they're worth nothing there. rule: {[spec] = true}.
--- r: Enchants.forSlot's result. Takes them out of r.list and r.best; returns r and the enchant IDs
--- taken out ({[enchant] = true}), so a worn one scores 0 too.
-function Effects.formEnchants(r, spec, rule)
-  local dropped = {}
-  if not (rule and rule[spec]) then return r, dropped end
-  local kept = {}
+-- Weapon-damage enchants (Impact, Striking) in a form: the form turns flat weapon damage into attack
+-- power (rule: {[spec] = AP per point of weapon damage}), so the enchant is worth that much AP through
+-- the spec's AP weight (ws: the weight set's .weights, as setSims takes), plus whatever other stats it
+-- has (score). nil outside a rule's forms or with no damage.
+function Effects.formDamageValue(row, spec, rule, ws, score)
+  local ap = rule and rule[spec]
+  if not (ap and row.damage and row.damage > 0) then return nil end
+  return row.damage * ap * (ws.AttackPower or 0) + (row.stats and score(row.stats) or 0)
+end
+
+-- r: Enchants.forSlot's result. Re-values its weapon-damage enchants for the form (formDamageValue) and
+-- re-ranks r.list, so SimGear's sims (which swing the weapon's own damage) don't decide them. Returns r.
+function Effects.formEnchants(r, spec, rule, ws, score)
+  if not (rule and rule[spec]) then return r end
   for _, e in ipairs(r.list) do
-    if e.row.damage and e.row.damage > 0 then dropped[e.row.enchant] = true else kept[#kept + 1] = e end
+    local v = Effects.formDamageValue(e.row, spec, rule, ws, score)
+    if v then e.value, e.worth, e.sim, e.se, e.seWorth = v, v, "form", nil, nil end
   end
+  local kept = {}
+  for _, e in ipairs(r.list) do if e.value > 0 then kept[#kept + 1] = e end end
+  table.sort(kept, function(x, y) return x.value > y.value end)
   r.list, r.best = kept, kept[1]
   r.nothing = r.best == nil
-  return r, dropped
+  return r
 end

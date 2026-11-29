@@ -64,9 +64,10 @@ ns.UniqueEquipped = {
   [272440] = "Undermine Trinkets", -- Defender's Grip Stabilizer
 }
 
--- Forms where weapon-damage enchants count for nothing (Effects.formEnchants). Combat logs (two
--- weapon-only swaps, 18 and 20 Nov 2026): weapon DPS raises Cat Form attack power ~14 per DPS, and paw damage follows
--- attack power. SimGear's sims instead have the paw swing the weapon's damage, which is how they
--- put Superior Impact (19.6) above 2H Agility (15.0) for cat. Nothing shows an enchant's +damage
--- reaching form attack power, so those enchants get no value in forms.
-ns.FormWeaponEnchants = { FERAL_CAT = true, FERAL_BEAR = true }
+-- Forms that turn flat weapon damage into attack power: { [spec] = AP per point of weapon damage }
+-- (Effects.formEnchants for Impact and Striking, Consumables.forSpec for stones). Combat log
+-- 2026-11-29: a Dense Weightstone (+8 damage) on Unyielding Maul raised Cat Form AP 1467 -> 1579, +112,
+-- 14 per point, and white hits rose to match. SimGear's sims have the paw swing the weapon's damage
+-- instead. Weapon DPS itself is ~14 AP per DPS (swaps 18 and 20 Nov; Bonecrusher vs Maul 29 Nov fits),
+-- so flat damage counts more than its DPS would. Measured in cat only; bear is assumed the same.
+ns.FormWeaponDamage = { FERAL_CAT = 14, FERAL_BEAR = 14 }

@@ -1,7 +1,8 @@
 -- Hand-kept: items Prepped never picks as a Pre-raid target, whatever the filters.
--- [item] = why. Three kinds:
+-- [item] = why. Four kinds:
 --   raid kill: a quest reward that needs a raid drop or a raid boss's head.
 --   raid reagent: a craft that needs a material only raids give.
+--   raid recipe: a consumable whose recipe only a raid gives (Consumables.forSpec leaves it out).
 --   not on Forever: AQ-war Silithus quests that SimGear found only in cMaNGOS, not in Forever's
 --   own client (SimGear source origin "cmangos", not "client"). Forever has no Ahn'Qiraj.
 -- Seeded 2026-11-23 from cMaNGOS classic-db ec4f596146 and SimGear 0.16.0, then reviewed by hand:
@@ -33,6 +34,8 @@ ns.Excluded = {
   [22630] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   [22631] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   [22632] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
+  -- raid recipe
+  [18262] = "raid recipe: Plans: Elemental Sharpening Stone drop in Molten Core", -- Elemental Sharpening Stone
   -- not on Forever
   [20699] = "not on Forever: Armaments of War (Silithus)", -- Cenarion Reservist's Legplates
   [20700] = "not on Forever: Armaments of War (Silithus)", -- Cenarion Reservist's Legplates

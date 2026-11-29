@@ -4,9 +4,24 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+- Dragonbreath Chili, as "Extra food": it gives no Well Fed buff, so it's planned beside your stat
+  food rather than instead of it. Melee and tanks, cat and bear included.
+- Dense Sharpening Stone and Dense Weightstone, matched to the weapon you wear (sharpening stones
+  for swords, axes, daggers and polearms, weightstones for maces and staves; both for fist weapons).
+
 ### Changed
 - Sixtysim weights for Feral cat follow its 28 Nov update: hit and crit are worth a little more
   against Agility than before. Bear's Sixtysim weights were re-checked and haven't changed.
+- Cat and Bear Form get weapon stones. Forever's forms take the weapon's damage: in a combat log
+  (29 Nov) a Dense Weightstone's +8 damage raised Cat Form attack power by 112, so flat weapon
+  damage now counts as 14 attack power per point in forms. Wizard and mana oils still don't apply.
+
+### Fixed
+- Cat and Bear Form: weapon-damage enchants are recommended again, valued at 14 attack power per
+  point of damage. 0.5.0-beta scored them at 0; Superior Impact (+9) is now cat's best two-hand
+  enchant. Bear is assumed to match cat (only cat was measured).
+- Elemental Sharpening Stone is no longer recommended before raids: its plans drop in Molten Core.
 
 ## [0.5.0-beta] - 2026-11-28
 

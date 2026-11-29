@@ -706,12 +706,12 @@ local function buildOptions()
     d:SetWidth(260)
     consRows[i] = { label = label, d = d }
   end
-  local LABEL = { flask = "Flask", food = "Food", weapon = "Weapon", Agility = "Agility", Strength = "Strength",
+  local LABEL = { flask = "Flask", food = "Food", extra = "Extra food", weapon = "Weapon", Agility = "Agility", Strength = "Strength",
     AttackPower = "Attack power", MeleeCrit = "Crit", SpellCrit = "Spell crit", Armor = "Armor", Health = "Health",
     Stamina = "Stamina", SpellPower = "Spell power", ShadowPower = "Shadow power", NaturePower = "Nature power",
     HolyPower = "Holy power", FrostPower = "Frost power", FirePower = "Fire power", HealingPower = "Healing",
     Intellect = "Intellect", Spirit = "Spirit", Mp5 = "Mana regen" }
-  -- The choices for the spec: { key, label, ranked entries }, flask first, food and weapon last.
+  -- The choices for the spec: { key, label, ranked entries }, flask first, food, extra food and weapon last.
   local function choices(spec, ws)
     local catalog = Core.consumablesFor(spec)
     local rule = { critStacks = ns.ConsumableRules.critStacks }
@@ -720,7 +720,7 @@ local function buildOptions()
     local function put(key, e)
       if not byKey[key] then
         byKey[key] = {}
-        if key ~= "flask" and key ~= "food" and key ~= "weapon" then statKeys[#statKeys + 1] = key end
+        if key ~= "flask" and key ~= "food" and key ~= "extra" and key ~= "weapon" then statKeys[#statKeys + 1] = key end
       end
       table.insert(byKey[key], e)
     end
@@ -737,6 +737,7 @@ local function buildOptions()
     local keys = { "flask" }
     for _, k in ipairs(statKeys) do keys[#keys + 1] = k end
     keys[#keys + 1] = "food"
+    keys[#keys + 1] = "extra"
     keys[#keys + 1] = "weapon"
     local out = {}
     for _, k in ipairs(keys) do

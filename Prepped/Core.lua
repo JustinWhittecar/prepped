@@ -626,19 +626,20 @@ local function enchantPart(spec, set, worn)
     local loc = target and target.item.slot
     local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
     if fits then
-      local r, noValue = ns.Effects.formEnchants(ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 }),
-        spec, ns.FormWeaponEnchants)
+      local r = ns.Effects.formEnchants(ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 }),
+        spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
       local best = r.best and r.best.value or 0
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)
       local h, known = 0, true
-      if id and noValue[id] then
-        h = 0
-      elseif id then
+      if id then
         known = false
         for _, e in ipairs(r.list) do if e.row.enchant == id then h, known = e.value, true end end
         if not known and enchantByID[id] then
-          h, known = ns.Score.value(ns.Enchants.statsOf(enchantByID[id], s.key), set.ws), true
+          local row = enchantByID[id]
+          h = ns.Effects.formDamageValue(row, spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+            or ns.Score.value(ns.Enchants.statsOf(row, s.key), set.ws)
+          known = true
         end
       end
       -- An enchant Prepped can't read is left out, not guessed at.
@@ -685,25 +686,25 @@ local function buffStatus(entry)
   return auraUp(sid)
 end
 
--- The spec's consumable role and the catalog entries open to it: its role's, the role it also takes
--- (cat: melee), no weapon buff in feral forms, and the role's extra potions.
+-- The worn main-hand weapon as Consumables.forSpec reads it: its edge (which stone fits) and whether it's
+-- a two-hand. Empty when nothing readable is worn.
+local function wornWeapon()
+  local id = GetInventoryItemID and GetInventoryItemID("player", 16)
+  if not id then return {} end
+  local _, _, _, loc, _, classID, subclassID = C_Item.GetItemInfoInstant(id)
+  if classID ~= 2 then return {} end -- Enum.ItemClass.Weapon
+  return { edge = ns.WeaponEdge[subclassID], twoHand = loc == "INVTYPE_2HWEAPON" }
+end
+
+-- The spec's consumable role and the catalog entries open to it (Consumables.forSpec): its role's, the
+-- role it also takes (cat: melee), stones matched to the worn weapon and valued for the spec's form,
+-- nothing unobtainable before raids, and the role's extra potions.
 function Core.consumablesFor(spec)
   local role = ns.ConsumableRoles[spec] or "melee"
-  local also = ns.ConsumableRoleAlso[role]
-  local extra = ns.ConsumableExtraPotions[role] or {}
-  local catalog = {}
-  for _, e in ipairs(ns.ConsumableCatalog) do
-    local open = not e.roles or e.roles[role] or (also and e.roles[also])
-    if e.family == "weapon" and ns.ConsumableNoWeapon[role] then open = false end
-    if open then
-      catalog[#catalog + 1] = e
-    elseif extra[e.id] then
-      local copy = {}
-      for k, v in pairs(e) do copy[k] = v end
-      copy.perNight = extra[e.id]
-      catalog[#catalog + 1] = copy
-    end
-  end
+  local catalog = ns.Consumables.forSpec(ns.ConsumableCatalog, {
+    role = role, also = ns.ConsumableRoleAlso[role], extra = ns.ConsumableExtraPotions[role],
+    formAP = ns.FormWeaponDamage[spec], weapon = wornWeapon(), unavailable = ns.Excluded,
+  })
   return catalog, role
 end
 
