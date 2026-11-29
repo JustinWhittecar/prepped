@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.6.0-beta] - 2026-11-29
+
+Setups: score each equipment set as its own spec, weights and picks (cat, bear, threat), with an AoE
+switch. Weapon stones and Dragonbreath Chili for ferals.
+
 ### Added
 - Setups: tie an equipment set to a spec and stat weights with `/prep setup <set> <spec> [weights]`
   (e.g. `/prep setup RAWRTHREAT bear mythicsim`). While a setup's set is worn, Prepped scores that
