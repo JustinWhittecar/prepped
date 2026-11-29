@@ -4,10 +4,21 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Changed
+- Stat weights: the options are named for where they come from. SimGear's own weights are
+  "SimGear Forever". The "Raid Ready (MythicSim)" preset is replaced by two sim sites, "MythicSim"
+  and "Sixtysim", for Feral cat and bear, converted from their stat pages on 27 Nov 2026. If you had
+  Raid Ready chosen, you're moved to MythicSim. Both sites' bear weights measure threat only
+  (Stamina, Armor and Defense count for nothing there), so they pick damage gear for bear. Sixtysim
+  leaves weapon damage out.
+
 ### Fixed
 - Equip best did nothing on Forever: it called `EquipItemByName`, which the client no longer
   has as a global (it's `C_Item.EquipItemByName` now). A move that fails now stops the run and says
   why, instead of leaving the button stuck.
+- Cat and Bear Form: weapon-damage enchants (Superior Impact, Striking) are no longer recommended.
+  In forms your weapon's DPS turns into attack power, and nothing shows an enchant's extra damage
+  doing the same; SimGear's sim valued Impact as if the paw swung the weapon.
 
 ## [0.4.0-beta] - 2026-11-26
 

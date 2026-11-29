@@ -57,3 +57,19 @@ function Effects.setSims(sims, overrides, spec, ws)
   end
   return out
 end
+
+-- Weapon-damage enchants (Impact, Striking) in a form that turns weapon DPS into attack power: the
+-- enchant's flat damage isn't shown to feed that, so they're worth nothing there. rule: {[spec] = true}.
+-- r: Enchants.forSlot's result. Takes them out of r.list and r.best; returns r and the enchant IDs
+-- taken out ({[enchant] = true}), so a worn one scores 0 too.
+function Effects.formEnchants(r, spec, rule)
+  local dropped = {}
+  if not (rule and rule[spec]) then return r, dropped end
+  local kept = {}
+  for _, e in ipairs(r.list) do
+    if e.row.damage and e.row.damage > 0 then dropped[e.row.enchant] = true else kept[#kept + 1] = e end
+  end
+  r.list, r.best = kept, kept[1]
+  r.nothing = r.best == nil
+  return r, dropped
+end

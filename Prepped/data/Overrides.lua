@@ -8,8 +8,8 @@ local _, ns = ...
 ns.EffectOverrides = {
   [11815] = { ap = { FERAL_CAT = 14, FERAL_BEAR = 24 } }, -- Hand of Justice: extra-attack proc
   [22321] = { ap = { FERAL_CAT = 34, FERAL_BEAR = 77 } }, -- Heart of Wyrmthalak: fire proc (bear: threat)
-  -- Adaptive Combat Assistant: +1.1% expertise, a stat SimGear doesn't have. Raid Ready's MythicSim
-  -- weights put 1% expertise at 77.15 AP for bear and 18.3 AP for cat.
+  -- Adaptive Combat Assistant: +1.1% expertise, a stat SimGear doesn't have. MythicSim's
+  -- November weights put 1% expertise at 77.15 AP for bear and 18.3 AP for cat.
   [272437] = { ap = { FERAL_CAT = 20.1, FERAL_BEAR = 84.9 } },
   -- Blackhand's Breadth: SimGear lists no stats; the item's +1% crit, plus its on-use +5% crit for
   -- 20 s every 5 min as its 0.33% average.
@@ -63,3 +63,10 @@ ns.UniqueEquipped = {
   [272439] = "Undermine Trinkets", -- Serenity Field
   [272440] = "Undermine Trinkets", -- Defender's Grip Stabilizer
 }
+
+-- Forms where weapon-damage enchants count for nothing (Effects.formEnchants). Combat logs (two
+-- weapon-only swaps, 18 and 20 Nov 2026): weapon DPS raises Cat Form attack power ~14 per DPS, and paw damage follows
+-- attack power. SimGear's sims instead have the paw swing the weapon's damage, which is how they
+-- put Superior Impact (19.6) above 2H Agility (15.0) for cat. Nothing shows an enchant's +damage
+-- reaching form attack power, so those enchants get no value in forms.
+ns.FormWeaponEnchants = { FERAL_CAT = true, FERAL_BEAR = true }

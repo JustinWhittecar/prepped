@@ -47,6 +47,7 @@ local function initDB()
   ns.db.buffsDungeon = nil -- the old dungeon check: 5-player dungeons now follow the buff bar setting
   ns.cdb.consumables = ns.cdb.consumables or {} -- [spec][slot] = item ID or "none"
   ns.cdb.weights = ns.cdb.weights or {} -- [spec] = "simgear" (nil), a preset id or "custom"
+  for spec, choice in pairs(ns.cdb.weights) do ns.cdb.weights[spec] = ns.Weights.migrate(choice) end
   ns.cdb.customWeights = ns.cdb.customWeights or {} -- [spec] = { [stat] = AP units }
   ns.cdb.picks = ns.cdb.picks or {} -- [spec][inventory slot] = item ID: your pick in place of Prepped's BiS
   ns.cdb.importedRaidReady = nil -- left by the Raid Ready import (gone)
@@ -625,12 +626,15 @@ local function enchantPart(spec, set, worn)
     local loc = target and target.item.slot
     local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
     if fits then
-      local r = ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 })
+      local r, noValue = ns.Effects.formEnchants(ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 }),
+        spec, ns.FormWeaponEnchants)
       local best = r.best and r.best.value or 0
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)
       local h, known = 0, true
-      if id then
+      if id and noValue[id] then
+        h = 0
+      elseif id then
         known = false
         for _, e in ipairs(r.list) do if e.row.enchant == id then h, known = e.value, true end end
         if not known and enchantByID[id] then

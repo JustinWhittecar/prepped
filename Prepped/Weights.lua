@@ -44,9 +44,18 @@ function Weights.parseEdit(text, simgear)
   return nil
 end
 
+-- SimGear's own weights, named for the addon like the presets are named for their sites.
+Weights.SIMGEAR = "SimGear Forever"
+
+-- A saved choice under today's ids: the old "Raid Ready (MythicSim)" preset is MythicSim's now.
+local RENAMED = { raidready = "mythicsim" }
+function Weights.migrate(choice)
+  return RENAMED[choice] or choice
+end
+
 -- The choices for a spec: SimGear's, the spec's presets, then Custom. { id, name }.
 function Weights.choices(spec, presets)
-  local out = { { id = "simgear", name = "SimGear (simmed)" } }
+  local out = { { id = "simgear", name = Weights.SIMGEAR } }
   for _, p in ipairs(presets and presets[spec] or {}) do out[#out + 1] = { id = p.id, name = p.name } end
   out[#out + 1] = { id = "custom", name = "Custom" }
   return out

@@ -65,4 +65,18 @@ local excluded = T.load({}, "data/Excluded.lua").Excluded
 T.eq("Idol of Swiftness not a Pre-raid target", type(excluded[279250]), "string")
 T.eq("Idol of the Ursine Twins not a Pre-raid target", type(excluded[279251]), "string")
 
+-- Weapon-damage enchants are worth nothing in a form; others keep their order.
+do
+  local E = ns.Effects
+  local function r() return { list = {
+    { row = { enchant = 1896, damage = 9 }, value = 19.6 },
+    { row = { enchant = 2646 }, value = 15.0 },
+  } } end
+  local out, dropped = E.formEnchants(r(), "FERAL_CAT", { FERAL_CAT = true })
+  T.eq("cat: Agility is best", out.best.row.enchant, 2646)
+  T.eq("cat: Impact dropped", dropped[1896], true)
+  T.eq("cat: one left", #out.list, 1)
+  T.eq("other spec untouched", E.formEnchants(r(), "WARRIOR_ARMS", { FERAL_CAT = true }).list[1].row.enchant, 1896)
+end
+
 T.done()

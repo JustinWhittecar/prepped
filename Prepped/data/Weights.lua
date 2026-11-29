@@ -1,24 +1,35 @@
--- Stat weight presets, in attack power units (1 AP = 1), by SimGear's stat names. Chosen per spec in
--- the options window; SimGear's own simmed weights stay the default.
+-- Stat weight presets, in attack power units (1 AP = 1), by SimGear's stat names, each named for the
+-- sim site it comes from. Chosen per spec in the options window; SimGear's own simmed weights stay
+-- the default.
 --
--- Raid Ready (MythicSim): the weights the Raid Ready sheet settled on for Aliaira, Nov 2026, from
--- MythicSim's level-60 feral boards (cat re-fetched 19 Nov, bear threat 22 Nov). Raid Ready's stat
--- names: agi, str, sta, critPct -> MeleeCrit, hitPct -> MeleeHit, dodgePct -> Dodge, defrtng ->
--- Defense, armorbonus -> Armor, dps -> weapon DPS. Its expertise (cat 18.3, bear 77.15 per 1%) and
--- haste have no SimGear stat; expertise reaches the one item with it through data/Overrides.lua.
--- Raid Ready weighs bonus armor only; SimGear's items list all their armor, so here Armor applies to
--- all of it.
+-- Converted from each site's "Agility = 1" table: every value over the site's attack power value;
+-- per-1% crit and hit are the rating weight times the rating per 1% (14 crit, 10 hit). Expertise
+-- and haste have no SimGear stat (expertise reaches the one item with it through data/Overrides.lua).
+-- A stat the site leaves out, or measures at zero or below, is left out.
+--
+-- MythicSim, fetched 27 Nov 2026 (engine a667dce84, 10,000 iterations, one level-63 boss, 2 min):
+--   cat  https://mythicsim.com/wow-forever/stat-priority/feral-druid (damage; AP 0.36)
+--   bear https://mythicsim.com/wow-forever/stat-priority/feral-bear-druid (threat table; AP 0.70).
+--        Threat only: the site measures Stamina, Armor and Defense at zero.
+-- Sixtysim (WoWSims Forever), fetched 27 Nov 2026 (engine 5a8f45e, beta, one boss, 1 min):
+--   cat  https://sixtysim.com/guides/druid/feral/stats/ (damage; AP 0.41). Leaves out weapon damage.
+--   bear https://sixtysim.com/guides/druid/feral-tank/stats/ (threat; AP 0.79). Threat only, and
+--        weapon damage is priced on its Gear page, not here.
 local _, ns = ...
-local RAID_READY = "Raid Ready (MythicSim)"
+local MYTHICSIM, SIXTYSIM = "MythicSim", "Sixtysim"
 ns.WeightPresets = {
   FERAL_CAT = {
-    { id = "raidready", name = RAID_READY, weights = {
-      AttackPower = 1, Agility = 2.75, Strength = 2.43, MeleeCrit = 30.1, MeleeHit = 18.9,
-      MainHandDps = 9.09, TwoHandDps = 9.09 } },
+    { id = "mythicsim", name = MYTHICSIM, weights = {
+      AttackPower = 1, Agility = 2.78, Strength = 2.47, MeleeCrit = 30.33, MeleeHit = 19.17,
+      MainHandDps = 9.19, TwoHandDps = 9.19 } },
+    { id = "sixtysim", name = SIXTYSIM, weights = {
+      AttackPower = 1, Agility = 2.44, Strength = 2.41, MeleeCrit = 24.63, MeleeHit = 21.49 } },
   },
   FERAL_BEAR = {
-    { id = "raidready", name = RAID_READY, weights = {
-      AttackPower = 1, Agility = 3.42, Strength = 2.2, Stamina = 4.03, MeleeCrit = 21.81, MeleeHit = 33.73,
-      Dodge = 33.18, Defense = 5.36, Armor = 0.71, MainHandDps = 14, TwoHandDps = 14 } },
+    { id = "mythicsim", name = MYTHICSIM, weights = {
+      AttackPower = 1, Agility = 1.43, Strength = 2.2, MeleeCrit = 25.6, MeleeHit = 37.57,
+      MainHandDps = 8, TwoHandDps = 8 } },
+    { id = "sixtysim", name = SIXTYSIM, weights = {
+      AttackPower = 1, Agility = 1.27, Strength = 2.19, MeleeCrit = 25.06, MeleeHit = 0.67 } },
   },
 }

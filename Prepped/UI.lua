@@ -379,7 +379,7 @@ function UI.weightsDropdown(parent, x, y)
   end)
   dd.refresh = function()
     local spec = Core.spec()
-    local name = "SimGear (simmed)"
+    local name = ns.Weights.SIMGEAR
     for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets) or {}) do
       if c.id == (ns.cdb.weights[spec] or "simgear") then name = c.name end
     end
@@ -478,7 +478,7 @@ function UI.weightsPanel(parent)
     for i = #rows + 1, #panel.rows do panel.rows[i].label:Hide(); panel.rows[i].box:Hide(); panel.rows[i].box.stat = nil end
     local by = -62 - #rows * ROW - 8
     local n = 1
-    startFrom(n, "Start from SimGear (simmed)", function(s) return ns.Weights.inAP(s.simgear) end)
+    startFrom(n, "Start from " .. ns.Weights.SIMGEAR, function(s) return ns.Weights.inAP(s.simgear) end)
       :SetPoint("TOPLEFT", 14, by)
     for _, p in ipairs(ns.WeightPresets[st.spec] or {}) do
       n = n + 1
@@ -922,7 +922,7 @@ function UI.weights(arg)
     Core.print(string.format("weights: Custom, %s = %g", stat, v))
     return
   end
-  local name = set.weights and set.weights.name or "SimGear (simmed)"
+  local name = set.weights and set.weights.name or ns.Weights.SIMGEAR
   local parts = {}
   for k, w in pairs(current()) do if w ~= 0 then parts[#parts + 1] = string.format("%s %.3g", k, w) end end
   table.sort(parts)

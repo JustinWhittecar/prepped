@@ -87,9 +87,11 @@ Prepped is free software under the **GNU GPL, version 3 or later** (see `LICENSE
   contributors provides the item data, sources and gear scores Prepped reads at runtime. Its scoring
   code is copied unmodified into `Prepped/vendor/SimGear/` under the **MIT licence**. See the
   `LICENSE` and `README` files there. SimGear's item data is derived from cMaNGOS and is GPL-3.0-or-later.
-- **MythicSim**: SimGear's stat weights and set bonus values come from MythicSim sims. The
-  "Raid Ready (MythicSim)" weight preset and the hand-set effect values in `data/Overrides.lua` are
-  calibrated to MythicSim's level-60 feral boards.
+- **[MythicSim](https://mythicsim.com/wow-forever/)**: SimGear's stat weights and set bonus values
+  come from MythicSim sims. The "MythicSim" weight preset is converted from its level-60 feral
+  stat-priority pages, and the hand-set effect values in `data/Overrides.lua` are calibrated to them.
+- **[Sixtysim](https://sixtysim.com/)** (WoWSims Forever): the "Sixtysim" weight preset is converted
+  from its level-60 feral stat pages.
 - **[cMaNGOS classic-db](https://github.com/cmangos/classic-db)** (GPL-3.0), commit `ec4f596146`:
   the reputation, profession and Darkmoon Faire lists (`data/Lists.lua`), the attunement quest chains
   and the excluded-item review.

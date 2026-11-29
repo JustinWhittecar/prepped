@@ -38,17 +38,20 @@ T.eq("negative refused", W.parseEdit("agility -1", SIMGEAR), nil)
 
 -- The choices for a spec, in order: SimGear's, its presets, then Custom; and the weights a choice
 -- gives (nil = SimGear's own).
-local presets = { FERAL_CAT = { { id = "raidready", name = "Raid Ready (MythicSim)", weights = mine } } }
+local presets = { FERAL_CAT = { { id = "mythicsim", name = "MythicSim", weights = mine } } }
 local list = W.choices("FERAL_CAT", presets)
 T.eq("three choices", #list, 3)
 T.eq("SimGear first", list[1].id, "simgear")
-T.eq("preset next", list[2].name, "Raid Ready (MythicSim)")
+T.eq("named for its addon", list[1].name, "SimGear Forever")
+T.eq("preset next, named for its site", list[2].name, "MythicSim")
 T.eq("custom last", list[3].id, "custom")
 T.eq("a spec with no preset: SimGear and Custom", #W.choices("BALANCE", presets), 2)
 T.eq("SimGear's -> nil", W.resolve("simgear", "FERAL_CAT", presets, {}, SIMGEAR), nil)
-T.eq("preset's weights", W.resolve("raidready", "FERAL_CAT", presets, {}, SIMGEAR).weights.Agility, 2.5)
+T.eq("preset's weights", W.resolve("mythicsim", "FERAL_CAT", presets, {}, SIMGEAR).weights.Agility, 2.5)
 T.eq("custom: yours", W.resolve("custom", "FERAL_CAT", presets, { FERAL_CAT = { AttackPower = 1, Agility = 9 } }, SIMGEAR).weights.Agility, 9)
 T.near("custom not set yet: starts from SimGear's", W.resolve("custom", "BALANCE", presets, {}, SIMGEAR).weights.Agility, 3)
+T.eq("the old Raid Ready preset now means MythicSim", W.migrate("raidready"), "mythicsim")
+T.eq("other choices kept", W.migrate("custom"), "custom")
 T.eq("an unknown choice -> SimGear's", W.resolve("gone", "FERAL_CAT", presets, {}, SIMGEAR), nil)
 
 -- The Custom panel's rows: every stat SimGear weighs for the spec, biggest SimGear weight first,
