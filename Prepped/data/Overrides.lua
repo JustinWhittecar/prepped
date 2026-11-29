@@ -75,15 +75,15 @@ ns.FormWeaponDamage = { FERAL_CAT = 14, FERAL_BEAR = 14 }
 -- Area damage SimGear doesn't value: { [item] = { dps = average damage per second on each enemy it
 -- reaches } }. Counted on your target only, or on AREA_TARGETS enemies for a setup with AoE on (a
 -- dungeon pack), at AREA_AP AP per DPS: a form's ~14 AP per DPS. In a form the same threat modifiers
--- apply to the item's damage and to the AP it stands for, so this holds for threat as well. Tooltip
--- texts are the classic ones, assumed unchanged on Forever. Prepped's estimates, not sims:
---   Seeping Willow: chance on hit, 20 Nature every 3 s for 30 s to all enemies within 8 yards (6.7
---     DPS each while up), counted at half uptime. Its -20 all stats on the target isn't counted.
---   Chained Essence of Eranikus: use, 50 Nature every 5 s for 45 s to enemies within 8 yards, every
---     15 min: 450 per enemy per 15 min, 0.5 DPS averaged.
+-- apply to the item's damage and to the AP it stands for, so this holds for threat as well. Forever's
+-- tooltips (seen in game 2026-11-29; both differ from classic). Prepped's estimates, not sims:
+--   Seeping Willow: chance on hit, 56 Nature every 2 s for 10 s to all enemies within 8 yards of you
+--     (28 DPS each while up). Proc rate unknown: assumed 1 per minute, so ~15% uptime, 4.3 DPS.
+--   Chained Essence of Eranikus: use, a 6-yard cloud, 154 Nature every 2 s for 20 s (double to
+--     trolls), 10 min cooldown: 1540 per enemy per 10 min, 2.6 DPS averaged.
 ns.AreaEffects = {
-  [12969] = { dps = 3.3 }, -- Seeping Willow
-  [10455] = { dps = 0.5 }, -- Chained Essence of Eranikus
+  [12969] = { dps = 4.3 }, -- Seeping Willow
+  [10455] = { dps = 2.6 }, -- Chained Essence of Eranikus
 }
 ns.AREA_TARGETS = 4
 ns.AREA_AP = { FERAL_CAT = 14, FERAL_BEAR = 14 }

@@ -15,7 +15,7 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   and "Add setup from equipment set". The row being scored is marked.
 - An AoE switch per setup: area damage (Seeping Willow's poison, Chained Essence of Eranikus) counts
   on a pack of 4 enemies instead of your target alone. Both items now have a value for ferals; SimGear
-  had none. Prepped's estimates from the tooltips, not sims.
+  had none. Prepped's estimates from Forever's tooltips (both differ from classic), not sims.
 - Each setup keeps its own slot picks, consumable picks and Custom weights. A new setup starts from a
   copy of its spec's; changing a setup's spec starts it again from the new spec's.
 - Dragonbreath Chili, as "Extra food": it gives no Well Fed buff, so it's planned beside your stat
