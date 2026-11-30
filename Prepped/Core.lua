@@ -225,16 +225,36 @@ function Core.equipmentSets()
   return out
 end
 
--- Whether the equipment set of that name (any case) is fully worn.
-local function equipSetWorn(name)
-  for _, e in ipairs(Core.equipmentSets()) do
-    if e.name:lower() == name:lower() then return e.worn end
+-- How much of the equipment set of that name (any case) is worn: { worn, total } slots, or nil when
+-- the game has no such set. Ignored slots don't count; a set the game calls equipped is fully worn.
+local function equipSetMatch(name)
+  if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs) then return nil end
+  for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+    local setName, _, _, isEquipped = C_EquipmentSet.GetEquipmentSetInfo(id)
+    if setName and setName:lower() == name:lower() then
+      local ids = C_EquipmentSet.GetItemIDs and C_EquipmentSet.GetItemIDs(id) or {}
+      local ignored = C_EquipmentSet.GetIgnoredSlots and C_EquipmentSet.GetIgnoredSlots(id) or {}
+      local worn, total = 0, 0
+      for inv = 1, 19 do
+        local want = ids[inv]
+        if not ignored[inv] and type(want) == "number" and want > 1 then
+          total = total + 1
+          if GetInventoryItemID("player", inv) == want then worn = worn + 1 end
+        end
+      end
+      if isEquipped then worn = total > 0 and total or 1; total = math.max(total, 1) end
+      return { worn = worn, total = total }
+    end
   end
-  return false
+  return nil
 end
 
--- The setup whose equipment set you wear (Setups.lua), or nil: it decides the spec and weights scored.
-function Core.activeSetup() return ns.Setups.active(ns.cdb.setups, equipSetWorn) end
+-- The setup to score (Setups.lua): the equipment set you last equipped from the equipment manager or
+-- /equipset (ns.cdb.lastSetup, per character), while any of it is worn; else the gear decides. nil when
+-- nothing from any set is worn. Second result: why ("chosen", "worn" or "closest").
+function Core.activeSetup()
+  return ns.Setups.current(ns.cdb.setups, equipSetMatch, ns.cdb.lastSetup)
+end
 
 -- The talent group's own spec (chosen, else detected), whatever setup is worn: spec, choices, reason.
 function Core.groupSpec()
@@ -1054,13 +1074,19 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
-ev:SetScript("OnEvent", function(self, event, arg1)
+ev:SetScript("OnEvent", function(self, event, arg1, ...)
+  -- Equipping a set (the equipment manager or /equipset) names it: that set is scored from then on.
+  if event == "EQUIPMENT_SWAP_FINISHED" then
+    local ok, setID = arg1, select(1, ...)
+    local name = ok and setID and C_EquipmentSet.GetEquipmentSetInfo(setID)
+    if name then ns.cdb.lastSetup = name end
+  end
   if event == "ADDON_LOADED" then
     if arg1 ~= ADDON then return end
     initDB()
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED",
       "BANKFRAME_CLOSED", "QUEST_TURNED_IN", "ACTIVE_TALENT_GROUP_CHANGED", "TRAIT_CONFIG_UPDATED", "PLAYER_LEVEL_UP",
-      "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "EQUIPMENT_SETS_CHANGED" }) do
+      "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED" }) do
       pcall(self.RegisterEvent, self, e)
     end
     pcall(self.RegisterUnitEvent, self, "UNIT_AURA", "player")

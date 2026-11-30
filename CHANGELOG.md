@@ -9,6 +9,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 - Troll's Blood for every spec: Major Troll's Blood Elixir (20 health per 5 sec, 1 hour), or the
   plain Troll's Blood Elixir. No sim weighs health regen, so it's planned and reminded at 0 points
   and never moves readiness; pick either, or none, under Health regen.
+- Setups follow the equipment manager: the set you last equipped from it (or with `/equipset`) is
+  the one scored, even with a piece swapped by hand or sets that share pieces. Before you've
+  equipped one, the set with the most pieces on counts. Before, a setup counted only while its set
+  was fully worn, else Prepped fell back to the talent group's spec.
 - Winterspring Jujus (Juju Power, Juju Might) are optional: an "Exclude Winterspring Jujus" box,
   ticked by default. They're confirmed on Forever now.
 

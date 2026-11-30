@@ -7,12 +7,24 @@ local _, ns = ...
 local Setups = {}
 ns.Setups = Setups
 
--- The active setup: the first in the list whose equipment set is worn (isWorn(name)), or nil.
-function Setups.active(list, isWorn)
+-- The setup to score. `chosen` is the equipment set last equipped from the equipment manager or
+-- /equipset (any case): its setup wins while any of its pieces is worn. Without one, the gear decides:
+-- a fully worn set, else the one with the most slots worn, ties in list order. match(name) gives
+-- { worn = slots worn from that set, total = its slots } or nil (no such set). nil when nothing from
+-- any set is worn. Returns the setup and why: "chosen", "worn" (fully) or "closest".
+function Setups.current(list, match, chosen)
+  chosen = chosen and chosen:lower()
+  local best, bestRank, bestWhy
   for _, s in ipairs(list or {}) do
-    if isWorn(s.name) then return s end
+    local m = match(s.name)
+    if m and m.total > 0 and m.worn > 0 then
+      if chosen and s.name:lower() == chosen then return s, "chosen" end
+      local full = m.worn >= m.total
+      local rank = (full and 1e6 or 0) + m.worn
+      if not bestRank or rank > bestRank then best, bestRank, bestWhy = s, rank, full and "worn" or "closest" end
+    end
   end
-  return nil
+  return best, bestWhy
 end
 
 -- Every setup but `active` (matched by name), in list order.

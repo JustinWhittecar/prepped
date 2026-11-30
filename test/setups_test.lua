@@ -11,19 +11,32 @@ local function list()
     { name = "RAWRTHREAT", spec = "FERAL_BEAR", weights = "mythicsim" },
   }
 end
-local function worn(...)
-  local w = {}
-  for _, n in ipairs({ ... }) do w[n] = true end
-  return function(name) return w[name] == true end
-end
 
--- The active setup: the first whose equipment set is worn; none worn, or no setups, is nil.
-T.eq("threat set worn", S.active(list(), worn("RAWRTHREAT")).name, "RAWRTHREAT")
-T.eq("cat set worn", S.active(list(), worn("MEOW")).spec, "FERAL_CAT")
-T.eq("nothing worn", S.active(list(), worn()), nil)
-T.eq("no setups", S.active(nil, worn("MEOW")), nil)
--- Two sets can both count as worn when they share every piece; list order decides.
-T.eq("first listed wins", S.active(list(), worn("RAWRTHREAT", "RAWRBEAR")).name, "RAWRBEAR")
+-- Current: the set last equipped from the equipment manager (`chosen`) wins while any of it is worn.
+-- Without one, the gear decides: a fully worn set, else the most slots worn, ties in list order.
+-- match(name) gives { worn = slots worn from that set, total = its slots }, or nil for a set the game
+-- doesn't have. Second result: why.
+local function match(t) return function(name) return t[name] end end
+local shared = match({ RAWRBEAR = { worn = 18, total = 18 }, RAWRTHREAT = { worn = 18, total = 18 }, MEOW = { worn = 6, total = 18 } })
+local st, why = S.current(list(), shared, "rawrthreat")
+T.eq("current: chosen wins", st.name, "RAWRTHREAT")
+T.eq("current: why chosen", why, "chosen")
+-- Chosen wins even when another set is fully worn and it's only partly worn (a piece swapped by hand).
+T.eq("current: chosen partly worn", S.current(list(), match({ RAWRBEAR = { worn = 18, total = 18 }, RAWRTHREAT = { worn = 17, total = 18 } }), "RAWRTHREAT").name, "RAWRTHREAT")
+-- Chosen but nothing of it worn (gear changed by hand): the gear decides.
+st, why = S.current(list(), match({ MEOW = { worn = 18, total = 18 }, RAWRTHREAT = { worn = 0, total = 18 } }), "RAWRTHREAT")
+T.eq("current: chosen not worn", st.name, "MEOW")
+T.eq("current: why worn", why, "worn")
+-- Chosen set deleted from the game: the gear decides.
+T.eq("current: chosen gone", S.current(list(), match({ MEOW = { worn = 9, total = 18 } }), "RAWRTHREAT").name, "MEOW")
+-- No choice yet: fully worn first, then most slots, ties in list order.
+T.eq("current: no choice, both full, list order", S.current(list(), shared).name, "RAWRBEAR")
+st, why = S.current(list(), match({ MEOW = { worn = 9, total = 18 }, RAWRBEAR = { worn = 17, total = 18 } }))
+T.eq("current: most slots", st.name, "RAWRBEAR")
+T.eq("current: why closest", why, "closest")
+T.eq("current: nothing worn", S.current(list(), match({ MEOW = { worn = 0, total = 18 } })), nil)
+T.eq("current: empty set", S.current(list(), match({ MEOW = { worn = 0, total = 0 } })), nil)
+T.eq("current: no setups", S.current(nil, match({ MEOW = { worn = 18, total = 18 } }), "MEOW"), nil)
 
 -- The others: every setup but the active one, in list order (tooltip lines with Shift).
 local others = S.others(list(), list()[2])
