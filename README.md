@@ -18,8 +18,8 @@ loot data for them exists.
   (`+3%`).
 - **Pre-raid BiS per slot**, picked with SimGear's own scoring. You can leave out reputation items,
   profession bind-on-pickup items, PvP rank items and Darkmoon Faire items. Raid loot, quest
-  rewards that need a raid drop, AQ-war quests Forever doesn't have and consumables not yet confirmed
-  on Forever (Jujus) are never picked. Forever's server-only tier 0.5 items, which SimGear can't see,
+  rewards that need a raid drop and AQ-war quests Forever doesn't have are never picked. Winterspring
+  Jujus are optional: left out of the consumables until you untick them. Forever's server-only tier 0.5 items, which SimGear can't see,
   are included, and so are their set bonuses.
 - **Tier 0.5 hand-ins**, every class: a tier 0.5 piece names the quest that gives it, and its to-do
   lists the dungeon set pieces you still need to hand in. The hand-in items get a tooltip line so

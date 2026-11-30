@@ -201,8 +201,8 @@ do
   T.eq("always: needed per hour", r.need, 3)
   T.eq("always: bis unmoved", p.bis, 45)
   -- Excluded by a filter: the next one takes the stat.
-  local q = plan({ catalog = { { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = 3600, always = true, source = "unconfirmed" }, TROLL },
-    filters = { unconfirmed = true } })
+  local q = plan({ catalog = { { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = 3600, always = true, source = "juju" }, TROLL },
+    filters = { juju = true } })
   T.eq("always: excluded falls through", names(q, "buff"), "Troll's Blood Elixir")
   -- A pick wins, and "none" leaves the stat empty.
   T.eq("always: pick", names(plan({ catalog = { MAJOR, TROLL }, picks = { Hp5 = 3826 } }), "buff"), "Troll's Blood Elixir")
@@ -210,6 +210,16 @@ do
   -- In a raid it is reminded like any buff: the row reads the aura.
   local raid = plan({ catalog = { MAJOR }, auras = { [20004] = false } })
   T.eq("always: raid row missing", rowOf(raid, 20004).have, 0)
+end
+
+-- Jujus are optional: with their box ticked they're no default, but a pick still takes one; unticked
+-- they compete like any buff.
+do
+  local JUJU = { id = 12451, name = "Juju Power", family = "buff", stats = { Strength = 30 }, duration = 1800, source = "juju" }
+  local GIANT = { id = 9206, name = "Elixir of Greater Strength", family = "buff", stats = { Strength = 25 }, duration = 3600 }
+  T.eq("juju ticked: elixir", names(plan({ catalog = { JUJU, GIANT }, filters = { juju = true } }), "buff"), "Elixir of Greater Strength")
+  T.eq("juju ticked: pick wins", names(plan({ catalog = { JUJU, GIANT }, filters = { juju = true }, picks = { Strength = 12451 } }), "buff"), "Juju Power")
+  T.eq("juju unticked: best wins", names(plan({ catalog = { JUJU, GIANT }, filters = {} }), "buff"), "Juju Power")
 end
 
 T.done()

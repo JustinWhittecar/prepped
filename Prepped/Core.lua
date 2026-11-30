@@ -24,7 +24,7 @@ end
 function Core.restoreDefaults()
   for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "lootAlert", "locked" }) do ns.db[k] = nil end
   for _, k in ipairs({ "raidHours", "trackConsumables" }) do ns.cdb[k] = nil end
-  ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = { unconfirmed = true }, {}, {}, {}
+  ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = { juju = true }, {}, {}, {}
   defaults(ns.db, DB_DEFAULTS)
   defaults(ns.cdb, CHAR_DEFAULTS)
   Core.settingsChanged()
@@ -41,9 +41,10 @@ local function initDB()
   defaults(ns.db, DB_DEFAULTS)
   defaults(ns.cdb, CHAR_DEFAULTS)
   ns.cdb.groupSpec = ns.cdb.groupSpec or {} -- talent group -> SimGear spec, chosen or confirmed
-  ns.cdb.filters = ns.cdb.filters or {}     -- off by default, but for unconfirmed consumables
-  -- Consumables nobody has confirmed on Forever (Jujus) stay out until someone does: no option for it.
-  ns.cdb.filters.unconfirmed = true
+  ns.cdb.filters = ns.cdb.filters or {}     -- off by default, but for Jujus
+  -- Jujus are optional: left out until the player unticks them. The old forced "unconfirmed" goes.
+  ns.cdb.filters.unconfirmed = nil
+  if ns.cdb.filters.juju == nil then ns.cdb.filters.juju = true end
   ns.db.buffsDungeon = nil -- the old dungeon check: 5-player dungeons now follow the buff bar setting
   ns.cdb.consumables = ns.cdb.consumables or {} -- [spec][slot] = item ID or "none"
   ns.cdb.weights = ns.cdb.weights or {} -- [spec] = "simgear" (nil), a preset id or "custom"

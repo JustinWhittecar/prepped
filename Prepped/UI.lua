@@ -690,7 +690,8 @@ local function buildOptions()
 
   heading(lower, "Obtainable (BiS leaves these out)", y); y = y - 22
   for _, f in ipairs({ { "reputation", "Exclude reputation items" }, { "profession", "Exclude profession bind-on-pickup items" },
-    { "pvp", "Exclude PvP rank items" }, { "darkmoon", "Exclude Darkmoon Faire items" } }) do
+    { "pvp", "Exclude PvP rank items" }, { "darkmoon", "Exclude Darkmoon Faire items" },
+    { "juju", "Exclude Winterspring Jujus (consumables)" } }) do
     add(check(lower, f[2], function() return ns.cdb.filters[f[1]] == true end,
       function(on) ns.cdb.filters[f[1]] = on == true; Core.settingsChanged() end, y))
     y = y - 24

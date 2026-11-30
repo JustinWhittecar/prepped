@@ -9,6 +9,8 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 - Troll's Blood for every spec: Major Troll's Blood Elixir (20 health per 5 sec, 1 hour), or the
   plain Troll's Blood Elixir. No sim weighs health regen, so it's planned and reminded at 0 points
   and never moves readiness; pick either, or none, under Health regen.
+- Winterspring Jujus (Juju Power, Juju Might) are optional: an "Exclude Winterspring Jujus" box,
+  ticked by default. They're confirmed on Forever now.
 
 ## [0.6.0-beta] - 2026-11-29
 
