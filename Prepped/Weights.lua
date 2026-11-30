@@ -79,7 +79,7 @@ local LABELS = {
   SpellCrit = "Spell crit (per 1%)", SpellHit = "Spell hit (per 1%)", SpellPower = "Spell power",
   HealingPower = "Healing power", MainHandDps = "Main-hand DPS", OffHandDps = "Off-hand DPS",
   TwoHandDps = "Two-hand DPS", RangedDps = "Ranged DPS", Dodge = "Dodge (per 1%)", Parry = "Parry (per 1%)",
-  Block = "Block (per 1%)", Defense = "Defense skill", Mp5 = "Mana per 5 sec",
+  Block = "Block (per 1%)", Defense = "Defense skill", Mp5 = "Mana per 5 sec", Hp5 = "Health per 5 sec",
 }
 function Weights.label(stat)
   return LABELS[stat] or stat:gsub("(%l)(%u)", "%1 %2")

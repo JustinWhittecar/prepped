@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Troll's Blood for every spec: Major Troll's Blood Elixir (20 health per 5 sec, 1 hour), or the
+  plain Troll's Blood Elixir. No sim weighs health regen, so it's planned and reminded at 0 points
+  and never moves readiness; pick either, or none, under Health regen.
+
 ## [0.6.0-beta] - 2026-11-29
 
 Setups: score each equipment set as its own spec, weights and picks (cat, bear, threat), with an AoE

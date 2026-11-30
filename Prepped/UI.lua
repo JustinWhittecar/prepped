@@ -800,7 +800,7 @@ local function buildOptions()
     AttackPower = "Attack power", MeleeCrit = "Crit", SpellCrit = "Spell crit", Armor = "Armor", Health = "Health",
     Stamina = "Stamina", SpellPower = "Spell power", ShadowPower = "Shadow power", NaturePower = "Nature power",
     HolyPower = "Holy power", FrostPower = "Frost power", FirePower = "Fire power", HealingPower = "Healing",
-    Intellect = "Intellect", Spirit = "Spirit", Mp5 = "Mana regen" }
+    Intellect = "Intellect", Spirit = "Spirit", Mp5 = "Mana regen", Hp5 = "Health regen" }
   -- The choices for the spec: { key, label, ranked entries }, flask first, food, extra food and weapon last.
   local function choices(spec, ws)
     local catalog = Core.consumablesFor(spec)
@@ -815,7 +815,7 @@ local function buildOptions()
       table.insert(byKey[key], e)
     end
     for _, e in ipairs(catalog) do
-      if pts(e) > 0 then
+      if pts(e) > 0 or e.always then
         if e.family == "buff" then
           for _, k in ipairs(ns.Consumables.claims(e, rule)) do put(k, e) end
         elseif e.family ~= "potion" then

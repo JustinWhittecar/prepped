@@ -842,10 +842,10 @@ local function consumablePlan(spec, set, inRaid)
     critStacks = ns.ConsumableRules.critStacks,
     score = function(stats) return ns.Score.value(stats, set.ws) end,
   })
-  -- A row worth nothing to the spec isn't shown (potions are kept: stock only).
+  -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too).
   local shown = {}
   for _, r in ipairs(plan.rows) do
-    if r.max > 0 or r.slot == "potion" or r.unknown then shown[#shown + 1] = r end
+    if r.max > 0 or r.slot == "potion" or r.unknown or (r.item and r.item.always) then shown[#shown + 1] = r end
   end
   return plan, shown, stock
 end

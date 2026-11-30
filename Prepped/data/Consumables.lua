@@ -10,6 +10,8 @@
 --           buff on a melee spec
 --   source  an Obtainable filter that leaves it out of the defaults ("unconfirmed": not yet seen
 --           on Forever, excluded unless the player turns that filter off)
+--   always  planned for every spec even when the weights give it nothing (no sim weighs health
+--           regen): it scores what the weights say (0 for every preset), so it never moves readiness
 --   perNight  potions only: how many one raid night calls for
 --   damage  weapon stones: flat weapon damage, turned into stats per spec (Consumables.forSpec)
 --   edge    weapon stones: "sharp" (sharpening stones) or "blunt" (weightstones), matched to the worn weapon
@@ -54,6 +56,12 @@ ns.ConsumableCatalog = {
   { id = 10305, name = "Scroll of Protection IV", family = "buff", stats = { Armor = 240 }, duration = 30 * M },
   { id = 10307, name = "Scroll of Stamina IV", family = "buff", stats = { Stamina = 16 }, duration = 30 * M },
   { id = 21151, name = "Rumsey Rum Black Label", family = "buff", stats = { Stamina = 15 }, duration = 15 * M },
+  -- Health regen: no sim weighs it, so these are always planned at 0 points (`always`). They are elixirs
+  -- on Forever (ProfPlanner names them so), not potions: no potion cooldown. Major's 20 per 5 sec for an
+  -- hour is RankedBoost's (2026-11-24); the plain one's 12 is Classic's Mighty Troll's Blood, not yet
+  -- seen on Forever. RankedBoost says Elixir of Wicked Regeneration shares the stat (not listed yet).
+  { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = H, always = true },
+  { id = 3826, name = "Troll's Blood Elixir", family = "buff", stats = { Hp5 = 12 }, duration = H, always = true },
   -- Spell power, healing, mana
   { id = 13454, name = "Greater Arcane Elixir", family = "buff", stats = { SpellPower = 35 }, duration = H, roles = SPELL },
   { id = 9264, name = "Elixir of Shadow Power", family = "buff", stats = { ShadowPower = 40 }, duration = 30 * M, roles = CASTER },

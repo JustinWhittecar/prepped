@@ -137,6 +137,26 @@ local function bestBuffs(opts)
     search(i + 1, total)
   end
   search(1, 0)
+  -- Always-planned buffs (`always`): what no sim weighs (health regen) still gets its stat's strongest
+  -- buff, at whatever it scores (0 for every preset), once the scored ones have taken their stats.
+  for _, e in ipairs(best) do for _, k in ipairs(claims(e, opts)) do used[k] = true end end
+  local extras = {}
+  for _, e in ipairs(opts.catalog) do
+    if e.family == "buff" and e.always and not forced[e] and not excluded(e, opts) then extras[#extras + 1] = e end
+  end
+  -- Strongest first: the biggest single stat value, ties in catalog order.
+  local function size(e) local m = 0 for _, v in pairs(e.stats) do if v > m then m = v end end return m end
+  for i, e in ipairs(extras) do e = { e = e, i = i, n = size(e) } extras[i] = e end
+  table.sort(extras, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.i < b.i end)
+  for _, x in ipairs(extras) do
+    local keys = claims(x.e, opts)
+    local taken = overlaps(keys, used)
+    for _, b in ipairs(best) do if b == x.e then taken = true end end
+    if not taken then
+      best[#best + 1] = x.e
+      for _, k in ipairs(keys) do used[k] = true end
+    end
+  end
   for i, e in ipairs(forced) do table.insert(best, i, e) end
   return best
 end

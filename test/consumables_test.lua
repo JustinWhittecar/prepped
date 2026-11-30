@@ -188,4 +188,28 @@ do
   T.eq("unavailable dropped", ids(C.forSpec(cat, { role = "melee", unavailable = { [18262] = true } })), "1,12404,12643")
 end
 
+-- Always-planned buffs: no sim weighs health regen, so Troll's Blood scores 0 for every spec, yet it is
+-- planned (and so reminded) at 0 points, the strongest one first, one per stat like any buff.
+do
+  local MAJOR = { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = 3600, always = true }
+  local TROLL = { id = 3826, name = "Troll's Blood Elixir", family = "buff", stats = { Hp5 = 12 }, duration = 3600, always = true }
+  local MONGOOSE = { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25, MeleeCrit = 2 }, duration = 1800 }
+  local p = plan({ catalog = { MONGOOSE, MAJOR, TROLL } })
+  T.eq("always: planned beside scored buffs", names(p, "buff"), "Elixir of the Mongoose, Major Troll's Blood Elixir")
+  local r = rowOf(p, 20004)
+  T.eq("always: worth 0", r.max, 0)
+  T.eq("always: needed per hour", r.need, 3)
+  T.eq("always: bis unmoved", p.bis, 45)
+  -- Excluded by a filter: the next one takes the stat.
+  local q = plan({ catalog = { { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = 3600, always = true, source = "unconfirmed" }, TROLL },
+    filters = { unconfirmed = true } })
+  T.eq("always: excluded falls through", names(q, "buff"), "Troll's Blood Elixir")
+  -- A pick wins, and "none" leaves the stat empty.
+  T.eq("always: pick", names(plan({ catalog = { MAJOR, TROLL }, picks = { Hp5 = 3826 } }), "buff"), "Troll's Blood Elixir")
+  T.eq("always: none", names(plan({ catalog = { MAJOR, TROLL }, picks = { Hp5 = "none" } }), "buff"), "")
+  -- In a raid it is reminded like any buff: the row reads the aura.
+  local raid = plan({ catalog = { MAJOR }, auras = { [20004] = false } })
+  T.eq("always: raid row missing", rowOf(raid, 20004).have, 0)
+end
+
 T.done()
