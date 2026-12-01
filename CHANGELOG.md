@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Fixed
+
+- Troll's Blood Elixir (12 health per 5 sec) instead of Major Troll's Blood Elixir, which isn't in
+  the game yet.
+
 ## [0.7.0-beta] - 2026-11-30
 
 Consumables that fit the spec: no melee-only buffs for hunters, no rage potions for paladins, no

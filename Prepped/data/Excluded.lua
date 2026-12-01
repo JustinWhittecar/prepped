@@ -3,6 +3,7 @@
 --   raid kill: a quest reward that needs a raid drop or a raid boss's head.
 --   raid reagent: a craft that needs a material only raids give.
 --   raid recipe: a consumable whose recipe only a raid gives (Consumables.forSpec leaves it out).
+--   not in game yet: on Forever's Wowhead but not obtainable in game yet (seen by a player).
 --   not on Forever: AQ-war Silithus quests that SimGear found only in cMaNGOS, not in Forever's
 --   own client (SimGear source origin "cmangos", not "client"). Forever has no Ahn'Qiraj.
 -- Seeded 2026-11-23 from cMaNGOS classic-db ec4f596146 and SimGear 0.16.0, then reviewed by hand:
@@ -36,6 +37,8 @@ ns.Excluded = {
   [22632] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   -- raid recipe
   [18262] = "raid recipe: Plans: Elemental Sharpening Stone drop in Molten Core", -- Elemental Sharpening Stone
+  -- not in game yet
+  [20004] = "not in game yet (user 2026-11-30; Classic's recipe is Zandalar Tribe rep)", -- Major Troll's Blood Elixir
   -- not on Forever
   [20699] = "not on Forever: Armaments of War (Silithus)", -- Cenarion Reservist's Legplates
   [20700] = "not on Forever: Armaments of War (Silithus)", -- Cenarion Reservist's Legplates

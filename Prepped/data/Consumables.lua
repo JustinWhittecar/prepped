@@ -60,8 +60,9 @@ ns.ConsumableCatalog = {
   { id = 21151, name = "Rumsey Rum Black Label", family = "buff", stats = { Stamina = 15 }, duration = 15 * M, roles = TANK },
   -- Health regen: no sim weighs it, so these are always planned at 0 points (`always`). They are elixirs
   -- on Forever (ProfPlanner names them so), not potions: no potion cooldown. Major's 20 per 5 sec for an
-  -- hour is RankedBoost's (2026-11-24); the plain one's 12 is Classic's Mighty Troll's Blood, not yet
-  -- seen on Forever. RankedBoost says Elixir of Wicked Regeneration shares the stat (not listed yet).
+  -- hour is RankedBoost's (2026-11-24); the plain one's 12 per 5 sec for an hour is its Forever tooltip
+  -- (2026-11-30). Major isn't in the game yet (data/Excluded.lua), so everyone gets the plain one.
+  -- RankedBoost says Elixir of Wicked Regeneration shares the stat (not listed yet).
   { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = H, always = true },
   { id = 3826, name = "Troll's Blood Elixir", family = "buff", stats = { Hp5 = 12 }, duration = H, always = true },
   -- Spell power, healing, mana
