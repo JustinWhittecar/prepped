@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.7.0-beta] - 2026-11-30
+
+Consumables that fit the spec: no melee-only buffs for hunters, no rage potions for paladins, no
+tank buffs for healers. Setups follow the equipment manager. Troll's Blood for everyone, optional Jujus.
+
 ### Added
 
 - Troll's Blood for every spec: Major Troll's Blood Elixir (20 health per 5 sec, 1 hour), or the
