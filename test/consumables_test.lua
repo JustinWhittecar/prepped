@@ -315,4 +315,18 @@ do
   T.eq("data: bear Greater Fortitude", has("FERAL_BEAR", "DRUID", "Elixir of Greater Fortitude"), true)
 end
 
+-- Major Troll's Blood Elixir isn't in the game yet (user 2026-11-30): every spec gets the plain one.
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local function has(spec, name)
+    local role = d.ConsumableRoles[spec]
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role], unavailable = d.Excluded })) do
+      if e.name == name then return true end
+    end
+    return false
+  end
+  T.eq("data: no Major Troll's Blood", has("FERAL_CAT", "Major Troll's Blood Elixir"), false)
+  T.eq("data: plain Troll's Blood", has("FERAL_CAT", "Troll's Blood Elixir"), true)
+end
+
 T.done()
