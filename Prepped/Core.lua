@@ -839,7 +839,8 @@ function Core.consumablesFor(spec)
   local role = ns.ConsumableRoles[spec] or "melee"
   local catalog = ns.Consumables.forSpec(ns.ConsumableCatalog, {
     role = role, also = ns.ConsumableRoleAlso[role], extra = ns.ConsumableExtraPotions[role],
-    formAP = ns.FormWeaponDamage[spec], weapon = wornWeapon(), unavailable = ns.Excluded,
+    formAP = ns.FormWeaponDamage[spec], weapon = wornWeapon(), unavailable = ns.Excluded, class = classToken(),
+    statAs = ns.ConsumableStatAs[spec],
   })
   return catalog, role
 end

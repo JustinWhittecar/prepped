@@ -15,6 +15,23 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   was fully worn, else Prepped fell back to the talent group's spec.
 - Winterspring Jujus (Juju Power, Juju Might) are optional: an "Exclude Winterspring Jujus" box,
   ticked by default. They're confirmed on Forever now.
+- Hunters get Major Mana Potions (3 a night).
+- Elemental gets Elixir of Nature Power: SimGear has no nature damage stat, so for Elemental it
+  scores as spell power (Lightning Bolt is nature). It still stacks with Greater Arcane Elixir.
+
+### Fixed
+
+- Consumables no longer go to specs they don't help:
+  - Winterfall and Distilled Firewater are melee attack power only (per their tooltips), so
+    hunters no longer get them. Juju Might still counts for hunters.
+  - Mighty Rage Potion is for warriors and bears only, not Protection Paladins.
+  - Armor and stamina buffs (Elixir of the Phalanx, Greater Defense, Greater Fortitude, Scrolls of
+    Protection and Stamina, Rumsey Rum) are for tanks only, so healers no longer get them.
+  - Elixir of Cunning and Elixir of Brute Force are for physical specs only.
+- Buffs worth almost nothing aren't planned: a buff or flask under 5% of the spec's best buff is
+  left out unless you pick it. Fury no longer gets Flask of the Titans for a 0.001 Stamina weight.
+- When two buffs score the same, the one that lasts longer and blocks fewer stats wins. Mages now
+  get Elixir of Greater Intellect instead of Elixir of Cunning, whose Agility is wasted on them.
 
 ## [0.6.0-beta] - 2026-11-29
 

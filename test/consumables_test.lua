@@ -222,4 +222,97 @@ do
   T.eq("juju unticked: best wins", names(plan({ catalog = { JUJU, GIANT }, filters = {} }), "buff"), "Juju Power")
 end
 
+-- Worth too little to plan: a buff or flask under 5% of the spec's best buff is noise in the weights
+-- (a 0.001 Stamina weight put Flask of the Titans and Elixir of the Phalanx on Fury), not a plan.
+do
+  local GRIZZLY = { id = 250351, name = "Elixir of the Grizzly", family = "buff", stats = { Strength = 25, MeleeCrit = 2 }, duration = 1800 }
+  local TINY = { id = 9, name = "Tiny elixir", family = "buff", stats = { AttackPower = 1 }, duration = 1800 }      -- 0.5 of 45
+  local SMALL = { id = 10, name = "Small elixir", family = "buff", stats = { AttackPower = 6 }, duration = 1800 }    -- 3 of 45
+  local FLASK = { id = 11, name = "Tiny flask", family = "flask", stats = { AttackPower = 2 }, duration = 7200 }
+  T.eq("floor: tiny buff dropped", names(plan({ catalog = { GRIZZLY, TINY } }), "buff"), "Elixir of the Grizzly")
+  T.eq("floor: 5%+ kept", names(plan({ catalog = { GRIZZLY, SMALL } }), "buff"), "Elixir of the Grizzly, Small elixir")
+  T.eq("floor: tiny flask dropped", familyRow(plan({ catalog = { GRIZZLY, FLASK } }), "flask"), nil)
+  T.eq("floor: flask alone kept", familyRow(plan({ catalog = { FLASK } }), "flask").item.id, 11)
+  T.eq("floor: pick wins", names(plan({ catalog = { GRIZZLY, TINY }, picks = { AttackPower = 9 } }), "buff"), "Elixir of the Grizzly, Tiny elixir")
+  T.eq("floor: flask pick wins", familyRow(plan({ catalog = { GRIZZLY, FLASK }, picks = { flask = 11 } }), "flask").item.id, 11)
+end
+
+-- A tie goes to the buff that wastes nothing and lasts longer: a mage scores Elixir of Cunning's Agility
+-- at 0, so it ties Elixir of Greater Intellect and the hour-long elixir should win.
+do
+  local function intOnly(stats) return (stats.Intellect or 0) * 0.25 end
+  local CUNNING = { id = 250328, name = "Elixir of Cunning", family = "buff", stats = { Agility = 25, Intellect = 25 }, duration = 1800 }
+  local GINT = { id = 9179, name = "Elixir of Greater Intellect", family = "buff", stats = { Intellect = 25 }, duration = 3600 }
+  T.eq("tie: longer, fewer stats", names(plan({ catalog = { CUNNING, GINT }, score = intOnly }), "buff"), "Elixir of Greater Intellect")
+  T.eq("tie: order doesn't matter", names(plan({ catalog = { GINT, CUNNING }, score = intOnly }), "buff"), "Elixir of Greater Intellect")
+end
+
+-- Class-only entries: Mighty Rage Potion is rage, so a Protection Paladin (tank role) never gets it.
+do
+  local RAGE = { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perNight = 3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } }
+  T.eq("class: paladin tank", #C.forSpec({ RAGE }, { role = "tank", class = "PALADIN" }), 0)
+  T.eq("class: warrior tank", #C.forSpec({ RAGE }, { role = "tank", class = "WARRIOR" }), 1)
+  T.eq("class: bear", #C.forSpec({ RAGE }, { role = "bear", also = "tank", class = "DRUID" }), 1)
+end
+
+-- The real catalog: who gets what (data/Consumables.lua).
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local function has(spec, class, name)
+    local role = d.ConsumableRoles[spec]
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role],
+      extra = d.ConsumableExtraPotions[role], class = class })) do
+      if e.name == name then return true end
+    end
+    return false
+  end
+  T.eq("data: hunter no Firewater (melee AP only)", has("MARKSMANSHIP", "HUNTER", "Winterfall Firewater"), false)
+  T.eq("data: hunter no Distilled Firewater", has("MARKSMANSHIP", "HUNTER", "Distilled Firewater"), false)
+  T.eq("data: hunter Juju Might (all AP)", has("MARKSMANSHIP", "HUNTER", "Juju Might"), true)
+  T.eq("data: cat Firewater", has("FERAL_CAT", "DRUID", "Winterfall Firewater"), true)
+  T.eq("data: hunter mana potion", has("MARKSMANSHIP", "HUNTER", "Major Mana Potion"), true)
+  T.eq("data: prot paladin no rage", has("PROTECTION", "PALADIN", "Mighty Rage Potion"), false)
+  T.eq("data: prot warrior rage", has("PROTECTION", "WARRIOR", "Mighty Rage Potion"), true)
+  T.eq("data: bear rage", has("FERAL_BEAR", "DRUID", "Mighty Rage Potion"), true)
+  T.eq("data: healer no Phalanx", has("RESTORATION", "DRUID", "Elixir of the Phalanx"), false)
+  T.eq("data: healer no Brute Force", has("HOLY", "PRIEST", "Elixir of Brute Force"), false)
+  T.eq("data: fury no Phalanx", has("FURY", "WARRIOR", "Elixir of the Phalanx"), false)
+  T.eq("data: bear Phalanx", has("FERAL_BEAR", "DRUID", "Elixir of the Phalanx"), true)
+  T.eq("data: prot paladin Phalanx", has("PROTECTION", "PALADIN", "Elixir of the Phalanx"), true)
+  T.eq("data: caster no Cunning", has("ARCANE", "MAGE", "Elixir of Cunning"), false)
+  T.eq("data: hunter Cunning", has("MARKSMANSHIP", "HUNTER", "Elixir of Cunning"), true)
+  T.eq("data: caster no chili", has("FIRE", "MAGE", "Dragonbreath Chili"), false)
+  T.eq("data: hunter no chili", has("MARKSMANSHIP", "HUNTER", "Dragonbreath Chili"), false)
+end
+
+-- A school SimGear has no stat for scores as spell power for a spec whose damage is that school
+-- (Elemental: Lightning Bolt is nature), but still blocks only its own school.
+do
+  local NATURE = { id = 250343, name = "Elixir of Nature Power", family = "buff", stats = { NaturePower = 40 }, duration = 1800, roles = { caster = true } }
+  local ele = C.forSpec({ NATURE }, { role = "caster", statAs = { NaturePower = "SpellPower" } })
+  T.eq("statAs: scored as spell power", ele[1].stats.SpellPower, 40)
+  T.eq("statAs: no nature key left", ele[1].stats.NaturePower, nil)
+  T.eq("statAs: claims its own school", table.concat(C.claims(ele[1], {}), ","), "NaturePower")
+  T.eq("statAs: catalog untouched", NATURE.stats.NaturePower, 40)
+  T.eq("statAs: others unchanged", C.forSpec({ NATURE }, { role = "caster" })[1].stats.NaturePower, 40)
+  local d = T.load({}, "data/Consumables.lua")
+  T.eq("data: elemental nature as spell power", d.ConsumableStatAs.ELEMENTAL.NaturePower, "SpellPower")
+end
+
+-- Stamina and health buffs are for tanks: healers' SimGear Stamina (0.3) is a survival guess, not a sim.
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local function has(spec, class, name)
+    local role = d.ConsumableRoles[spec]
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role], class = class })) do
+      if e.name == name then return true end
+    end
+    return false
+  end
+  T.eq("data: healer no Greater Fortitude", has("HOLY", "PALADIN", "Elixir of Greater Fortitude"), false)
+  T.eq("data: healer no Scroll of Stamina", has("RESTORATION", "SHAMAN", "Scroll of Stamina IV"), false)
+  T.eq("data: tank Scroll of Stamina", has("PROTECTION", "WARRIOR", "Scroll of Stamina IV"), true)
+  T.eq("data: bear Greater Fortitude", has("FERAL_BEAR", "DRUID", "Elixir of Greater Fortitude"), true)
+end
+
 T.done()

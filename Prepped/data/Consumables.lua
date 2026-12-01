@@ -26,6 +26,8 @@ local H, M = 3600, 60
 local CASTER, HEALER = { caster = true }, { healer = true }
 local SPELL = { caster = true, healer = true }
 local PHYSICAL = { melee = true, tank = true, ranged = true }
+local MELEE = { melee = true, tank = true }  -- melee attack power only (Firewater's tooltip says so)
+local TANK = { tank = true }                 -- armor and health: what only a tank (bear too) is simmed for
 
 ns.ConsumableCatalog = {
   -- Flasks: 2 hours, stay on through death
@@ -36,26 +38,26 @@ ns.ConsumableCatalog = {
   -- Agility
   { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25, MeleeCrit = 2 }, duration = 30 * M },
   { id = 9187, name = "Elixir of Greater Agility", family = "buff", stats = { Agility = 25 }, duration = H },
-  { id = 250328, name = "Elixir of Cunning", family = "buff", stats = { Agility = 25, Intellect = 25 }, duration = 30 * M },
+  { id = 250328, name = "Elixir of Cunning", family = "buff", stats = { Agility = 25, Intellect = 25 }, duration = 30 * M, roles = PHYSICAL },
   { id = 10309, name = "Scroll of Agility IV", family = "buff", stats = { Agility = 17 }, duration = 30 * M },
   -- Strength
   { id = 9206, name = "Elixir of Greater Strength", family = "buff", stats = { Strength = 25 }, duration = H },
   { id = 250351, name = "Elixir of the Grizzly", family = "buff", stats = { Strength = 25, MeleeCrit = 2 }, duration = 30 * M },
   { id = 250350, name = "Elixir of Ferocity", family = "buff", stats = { Strength = 18, Agility = 18 }, duration = 30 * M },
-  { id = 13453, name = "Elixir of Brute Force", family = "buff", stats = { Strength = 18, Stamina = 18 }, duration = H },
+  { id = 13453, name = "Elixir of Brute Force", family = "buff", stats = { Strength = 18, Stamina = 18 }, duration = H, roles = PHYSICAL },
   { id = 12451, name = "Juju Power", family = "buff", stats = { Strength = 30 }, duration = 30 * M, source = "juju" },
   { id = 10310, name = "Scroll of Strength IV", family = "buff", stats = { Strength = 17 }, duration = 30 * M },
   -- Attack power
-  { id = 246948, name = "Distilled Firewater", family = "buff", stats = { AttackPower = 35 }, duration = 20 * M },
-  { id = 12820, name = "Winterfall Firewater", family = "buff", stats = { AttackPower = 35 }, duration = 20 * M },
+  { id = 246948, name = "Distilled Firewater", family = "buff", stats = { AttackPower = 35 }, duration = 20 * M, roles = MELEE },
+  { id = 12820, name = "Winterfall Firewater", family = "buff", stats = { AttackPower = 35 }, duration = 20 * M, roles = MELEE },
   { id = 12460, name = "Juju Might", family = "buff", stats = { AttackPower = 40 }, duration = 10 * M, source = "juju" },
   -- Armor, health, stamina
-  { id = 13445, name = "Elixir of Greater Defense", family = "buff", stats = { Armor = 450 }, duration = H },
-  { id = 250329, name = "Elixir of the Phalanx", family = "buff", stats = { Armor = 500, Stamina = 40 }, claims = { "Armor", "Health" }, duration = 30 * M },
-  { id = 250335, name = "Elixir of Greater Fortitude", family = "buff", stats = { Stamina = 40 }, claims = { "Health" }, duration = 30 * M },
-  { id = 10305, name = "Scroll of Protection IV", family = "buff", stats = { Armor = 240 }, duration = 30 * M },
-  { id = 10307, name = "Scroll of Stamina IV", family = "buff", stats = { Stamina = 16 }, duration = 30 * M },
-  { id = 21151, name = "Rumsey Rum Black Label", family = "buff", stats = { Stamina = 15 }, duration = 15 * M },
+  { id = 13445, name = "Elixir of Greater Defense", family = "buff", stats = { Armor = 450 }, duration = H, roles = TANK },
+  { id = 250329, name = "Elixir of the Phalanx", family = "buff", stats = { Armor = 500, Stamina = 40 }, claims = { "Armor", "Health" }, duration = 30 * M, roles = TANK },
+  { id = 250335, name = "Elixir of Greater Fortitude", family = "buff", stats = { Stamina = 40 }, claims = { "Health" }, duration = 30 * M, roles = TANK },
+  { id = 10305, name = "Scroll of Protection IV", family = "buff", stats = { Armor = 240 }, duration = 30 * M, roles = TANK },
+  { id = 10307, name = "Scroll of Stamina IV", family = "buff", stats = { Stamina = 16 }, duration = 30 * M, roles = TANK },
+  { id = 21151, name = "Rumsey Rum Black Label", family = "buff", stats = { Stamina = 15 }, duration = 15 * M, roles = TANK },
   -- Health regen: no sim weighs it, so these are always planned at 0 points (`always`). They are elixirs
   -- on Forever (ProfPlanner names them so), not potions: no potion cooldown. Major's 20 per 5 sec for an
   -- hour is RankedBoost's (2026-11-24); the plain one's 12 is Classic's Mighty Troll's Blood, not yet
@@ -105,10 +107,11 @@ ns.ConsumableCatalog = {
   { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perNight = 5, roles = { melee = true, tank = true, ranged = true, feral = true } },
   { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perNight = 5, roles = SPELL },
   { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perNight = 2 },
-  { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perNight = 3, roles = { tank = true } },
+  { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perNight = 3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
 }
 
--- Each spec's role. Cat takes the melee items plus a mana potion for shifting; bear takes the tank items.
+-- Each spec's role. A spec name some classes share (PROTECTION, HOLY, RESTORATION) gets one role; an
+-- entry's `classes` splits them where it matters (Mighty Rage Potion: rage classes only). Cat takes the melee items plus a mana potion for shifting; bear takes the tank items.
 ns.ConsumableRoles = {
   FERAL_CAT = "feral", FERAL_BEAR = "bear", BALANCE = "caster", RESTORATION = "healer",
   BEAST_MASTERY = "ranged", MARKSMANSHIP = "ranged", SURVIVAL = "ranged", SURVIVAL_MELEE = "melee",
@@ -120,14 +123,17 @@ ns.ConsumableRoles = {
   AFFLICTION = "caster", DEMONOLOGY = "caster", DESTRUCTION = "caster",
   ARMS = "melee", FURY = "melee",
 }
+-- A school SimGear has no stat for, scored as spell power for a spec whose damage is that school.
+-- Elemental: Lightning Bolt and Chain Lightning are nature. Balance isn't listed: Starfire is arcane.
+ns.ConsumableStatAs = { ELEMENTAL = { NaturePower = "SpellPower" } }
 -- A role that takes another role's items as well.
 ns.ConsumableRoleAlso = { feral = "melee", bear = "tank" }
 -- A weapon's edge by item subclass: sharpening stones go on sharp weapons, weightstones on blunt ones.
 -- Fist weapons (13) aren't listed: which stone they take isn't checked, so both are offered.
 ns.WeaponEdge = { [0] = "sharp", [1] = "sharp", [4] = "blunt", [5] = "blunt", [6] = "sharp", [7] = "sharp",
   [8] = "sharp", [10] = "blunt", [15] = "sharp" }
--- Extra potions for a role beyond the catalog's own roles (feral shifts on mana).
-ns.ConsumableExtraPotions = { feral = { [13444] = 3 } }
+-- Extra potions for a role beyond the catalog's own roles (feral shifts on mana; hunters shoot on it).
+ns.ConsumableExtraPotions = { feral = { [13444] = 3 }, ranged = { [13444] = 3 } }
 
 -- Untested on Forever: whether two buffs' crit both count (Mongoose with Grizzly). Until tested,
 -- shared crit is a conflict; set to true once confirmed.

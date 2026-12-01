@@ -47,7 +47,7 @@ local function single(family, opts)
       if e.id == pick then return e end
       local pts = opts.score(e.stats)
       local owned = (opts.stock[e.id] or 0) > 0
-      if not excluded(e, opts) and (not best or pts > best or (pts == best and owned and not bestOwned)) then
+      if not excluded(e, opts) and pts >= (opts.floor or 0) and (not best or pts > best or (pts == best and owned and not bestOwned)) then
         target, best, bestOwned = e, pts, owned
       end
     end
@@ -107,14 +107,19 @@ local function bestBuffs(opts)
   for _, e in ipairs(opts.catalog) do
     if e.family == "buff" and not forced[e] and not excluded(e, opts) then
       local pts, keys = opts.score(e.stats), claims(e, opts)
-      if pts > 0 and not overlaps(keys, used) then cands[#cands + 1] = { e = e, pts = pts, keys = keys } end
+      if pts > 0 and pts >= (opts.floor or 0) and not overlaps(keys, used) then cands[#cands + 1] = { e = e, pts = pts, keys = keys } end
     end
   end
-  -- Best first; on an exact tie what the player owns comes first, so the search finds it first.
+  -- Best first; on an exact tie what the player owns comes first, then the longer-lasting one (fewer a
+  -- night), then the one blocking fewer stats (a mage's Elixir of Cunning ties Greater Intellect but
+  -- wastes its Agility), so the search finds it first.
   local function owned(c) return (opts.stock[c.e.id] or 0) > 0 and 1 or 0 end
   table.sort(cands, function(a, b)
     if a.pts ~= b.pts then return a.pts > b.pts end
-    return owned(a) > owned(b)
+    if owned(a) ~= owned(b) then return owned(a) > owned(b) end
+    if a.e.duration ~= b.e.duration then return (a.e.duration or 0) > (b.e.duration or 0) end
+    if #a.keys ~= #b.keys then return #a.keys < #b.keys end
+    return a.e.id < b.e.id
   end)
   -- rest[i] = the points of candidates i.. together: no combination from i on can beat that.
   local rest = { [#cands + 1] = 0 }
@@ -173,7 +178,9 @@ end
 -- The catalog entries open to a spec. opts: role, also (a role whose items it takes too), extra
 -- ({[itemID] = perNight}: potions it gets beyond its roles), formAP (AP per point of weapon damage in the
 -- spec's form, nil outside forms), weapon ({ edge = "sharp" | "blunt" | nil, twoHand, speed? }: the worn
--- weapon; a stone with another edge is left out, an unknown edge keeps both), unavailable ({[itemID] = true}).
+-- weapon; a stone with another edge is left out, an unknown edge keeps both), unavailable ({[itemID] = true}),
+-- class (class token: an entry with `classes` is only for those classes), statAs ({[stat] = stat}: a school
+-- SimGear has no stat for, scored as another for this spec; the entry still blocks its own school).
 -- A weapon entry's flat `damage` becomes stats here: attack power in a form, else DPS on the weapon's hand.
 -- Returns new entries where anything changes; the catalog is never written.
 function Consumables.forSpec(catalog, opts)
@@ -182,10 +189,26 @@ function Consumables.forSpec(catalog, opts)
   local out = {}
   for _, e in ipairs(catalog) do
     local open = not e.roles or e.roles[role] or (also and e.roles[also])
+    local classOK = not (e.classes and opts.class and not e.classes[opts.class])
+    if not classOK then open = false end
     if opts.unavailable and opts.unavailable[e.id] then
       open = false
     elseif open and e.edge and weapon.edge and e.edge ~= weapon.edge then
       open = false
+    end
+    if open and opts.statAs then
+      local renamed
+      for k in pairs(e.stats or {}) do if opts.statAs[k] then renamed = true end end
+      if renamed then
+        local c = copyOf(e)
+        c.claims = claims(e, {})
+        c.stats = {}
+        for k, v in pairs(e.stats) do
+          local to = opts.statAs[k] or k
+          c.stats[to] = (c.stats[to] or 0) + v
+        end
+        e = c
+      end
     end
     if open then
       if e.damage then
@@ -203,7 +226,7 @@ function Consumables.forSpec(catalog, opts)
       else
         out[#out + 1] = e
       end
-    elseif extra[e.id] and not (opts.unavailable and opts.unavailable[e.id]) then
+    elseif extra[e.id] and classOK and not (opts.unavailable and opts.unavailable[e.id]) then
       local c = copyOf(e)
       c.perNight = extra[e.id]
       out[#out + 1] = c
@@ -217,8 +240,20 @@ end
 -- auras ({[itemID] = true | false | "unknown"}: inside a raid), critStacks (two buffs' crit both count),
 -- unavailable ({[itemID] = true}: never a default, though a pick still wins).
 -- Returns { rows = { slot, item, have, need, points, max, unknown? }, have, bis }.
+-- A buff, flask, food or weapon buff worth under FLOOR of the spec's best buff isn't planned: that is noise
+-- in the weights (Fury's 0.001 Stamina put Flask of the Titans on it), not a reason to buy it. Picks still win.
+Consumables.FLOOR = 0.05
+
 function Consumables.plan(opts)
   local plan = { rows = {}, have = 0, bis = 0 }
+  local top = 0
+  for _, e in ipairs(opts.catalog) do
+    if e.family == "buff" and not excluded(e, opts) then
+      local pts = opts.score(e.stats)
+      if pts > top then top = pts end
+    end
+  end
+  opts = setmetatable({ floor = top * Consumables.FLOOR }, { __index = opts })
   local function add(row)
     plan.rows[#plan.rows + 1] = row
     plan.have = plan.have + row.points
