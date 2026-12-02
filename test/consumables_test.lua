@@ -413,4 +413,62 @@ do
   T.eq("data: plain Troll's Blood", has("FERAL_CAT", "Troll's Blood Elixir"), true)
 end
 
+-- Class buffs (opts.classBuffs): assumed cast by the raid, so free. They follow the one-buff-per-stat
+-- rule like scrolls and elixirs (Arcane Intellect and an Intellect elixir don't stack, seen in game
+-- 2026-12-02; FORT and WEAK below are made up to test that rule). Each is a candidate for its stats: planned when it's
+-- the best pick, never a row or points (nothing to buy). A pick of its stat's item turns it off;
+-- "class:<id>" picks it.
+do
+  local TW = { Stamina = 1, Strength = 1, Intellect = 1 }
+  local function tscore(stats) local s = 0 for k, v in pairs(stats) do s = s + (TW[k] or 0) * v end return s end
+  local STAM = { id = 10307, name = "Scroll of Stamina IV", family = "buff", stats = { Stamina = 16 }, duration = 1800 }
+  local BRUTE = { id = 13453, name = "Elixir of Brute Force", family = "buff", stats = { Strength = 18, Stamina = 18 }, duration = 3600 }
+  local GSTR = { id = 9206, name = "Elixir of Greater Strength", family = "buff", stats = { Strength = 25 }, duration = 3600 }
+  local INT = { id = 10308, name = "Scroll of Intellect IV", family = "buff", stats = { Intellect = 16 }, duration = 1800 }
+  local GINT = { id = 9179, name = "Elixir of Greater Intellect", family = "buff", stats = { Intellect = 25 }, duration = 3600 }
+  local FORT = { id = "fortitude", name = "Power Word: Fortitude", stats = { Stamina = 70 } }
+  local AI = { id = "intellect", name = "Arcane Intellect", stats = { Intellect = 31 } }
+  local WEAK = { id = "weak", name = "Weak Buff", stats = { Stamina = 5 } }
+  local function cplan(o) o.score = tscore; return plan(o) end
+  local function active(p) local o = {} for _, c in ipairs(p.classBuffs or {}) do o[#o + 1] = c.id end table.sort(o) return table.concat(o, ",") end
+
+  T.eq("no class buffs: scroll", names(cplan({ catalog = { STAM } }), "buff"), "Scroll of Stamina IV")
+  -- Fortitude (70) and Arcane Intellect (31) take their stats: the scrolls and the Intellect elixir go.
+  local p = cplan({ catalog = { STAM, INT, GINT }, classBuffs = { FORT, AI } })
+  T.eq("class buffs take their stats", names(p, "buff"), "")
+  T.eq("class buffs active", active(p), "fortitude,intellect")
+  T.eq("no class rows", #p.rows, 0)
+  T.eq("no class points", p.bis, 0)
+  -- Other stats are untouched: Greater Strength stays beside Fortitude; Brute Force (Stamina too) goes.
+  T.eq("other stats kept", names(cplan({ catalog = { STAM, BRUTE, GSTR }, classBuffs = { FORT } }), "buff"), "Elixir of Greater Strength")
+  -- A class buff worth less than an item of its stat leaves the item in.
+  local w = cplan({ catalog = { STAM }, classBuffs = { WEAK } })
+  T.eq("weaker: scroll kept", names(w, "buff"), "Scroll of Stamina IV")
+  T.eq("weaker: not active", active(w), "")
+  -- Picking the scroll (no priest in the raid) turns Fortitude off and plans the scroll.
+  local s = cplan({ catalog = { STAM }, classBuffs = { FORT }, picks = { Stamina = 10307 } })
+  T.eq("scroll pick: scroll", names(s, "buff"), "Scroll of Stamina IV")
+  T.eq("scroll pick: fort off", active(s), "")
+  -- Picking the class buff keeps it on even when an item of its stat scores more.
+  local c = cplan({ catalog = { STAM }, classBuffs = { WEAK }, picks = { Stamina = "class:weak" } })
+  T.eq("class pick: scroll gone", names(c, "buff"), "")
+  T.eq("class pick: active", active(c), "weak")
+  T.eq("class pick: once", #c.classBuffs, 1)
+  -- "none" on the stat turns the class buff off too.
+  T.eq("none: class off", active(cplan({ catalog = { STAM }, classBuffs = { FORT }, picks = { Stamina = "none" } })), "")
+
+  -- A class buff with `blocks` conflicts only with those items, not its whole stat: Fortitude doesn't
+  -- stack with Scroll of Stamina but does with elixirs (seen in game 2026-12-02).
+  local PWF = { id = "fortitude", name = "Power Word: Fortitude", stats = { Stamina = 70 }, blocks = { 10307 } }
+  local b = cplan({ catalog = { STAM, BRUTE }, classBuffs = { PWF } })
+  T.eq("blocks: scroll out, elixir stays", names(b, "buff"), "Elixir of Brute Force")
+  T.eq("blocks: active", active(b), "fortitude")
+  local bs = cplan({ catalog = { STAM, BRUTE }, classBuffs = { PWF }, picks = { Stamina = 10307 } })
+  T.eq("blocks: scroll pick", names(bs, "buff"), "Scroll of Stamina IV")
+  T.eq("blocks: scroll pick turns it off", active(bs), "")
+  local bc = cplan({ catalog = { STAM, BRUTE }, classBuffs = { PWF }, picks = { Stamina = "class:fortitude" } })
+  T.eq("blocks: class pick keeps elixirs", names(bc, "buff"), "Elixir of Brute Force")
+  T.eq("blocks: class pick active", active(bc), "fortitude")
+end
+
 T.done()
