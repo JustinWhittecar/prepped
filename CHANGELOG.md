@@ -4,6 +4,14 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Head and leg enchants: the Dire Maul arcanums Lorekeeper Lydros makes from a libram (Arcanum of
+  Focus, Protection and Rapidity, and the Lesser Arcanums of Voracity, Tenacity, Constitution,
+  Rumination and Resilience). They're scored like any enchant and count toward readiness, and a worn
+  one is recognised. Rapidity (attack speed), Constitution (health), Rumination (mana) and Resilience
+  (fire resistance) have no weight in any sim, so they're listed by name but never ranked.
+
 ### Fixed
 
 - Troll's Blood Elixir (12 health per 5 sec) instead of Major Troll's Blood Elixir, which isn't in
