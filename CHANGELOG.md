@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.8.0-beta] - 2026-12-02
+
+Consumable counts for prog nights, where wipes are expected, with Demonic and Dark Runes for mana
+users. Head and leg enchants: the libram arcanums.
+
 ### Added
 
 - Head and leg enchants: the libram arcanums. Lorekeeper Lydros in Dire Maul makes the Arcanums of
