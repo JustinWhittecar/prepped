@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.9.0-beta] - 2026-12-02
+
+Class buffs that clash with consumables: Arcane Intellect and Power Word: Fortitude.
+
 ### Added
 
 - Class buffs: Prepped assumes your raid has a mage and a priest, and plans around the two buffs
