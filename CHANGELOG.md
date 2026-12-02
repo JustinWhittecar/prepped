@@ -6,9 +6,9 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ### Added
 
-- Head and leg enchants: the Dire Maul arcanums Lorekeeper Lydros makes from a libram (Arcanum of
-  Focus, Protection and Rapidity, and the Lesser Arcanums of Voracity, Tenacity, Constitution,
-  Rumination and Resilience). They're scored like any enchant and count toward readiness, and a worn
+- Head and leg enchants: the libram arcanums. Lorekeeper Lydros in Dire Maul makes the Arcanums of
+  Focus, Protection and Rapidity; Mathredis Firestar in Burning Steppes makes the Lesser Arcanums of
+  Voracity, Tenacity, Constitution, Rumination and Resilience. They're scored like any enchant and count toward readiness, and a worn
   one is recognised. Rapidity (attack speed), Constitution (health), Rumination (mana) and Resilience
   (fire resistance) have no weight in any sim, so they're listed by name but never ranked.
 
