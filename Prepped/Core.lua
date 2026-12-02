@@ -46,7 +46,7 @@ local function initDB()
   ns.cdb.filters.unconfirmed = nil
   if ns.cdb.filters.juju == nil then ns.cdb.filters.juju = true end
   ns.db.buffsDungeon = nil -- the old dungeon check: 5-player dungeons now follow the buff bar setting
-  ns.cdb.consumables = ns.cdb.consumables or {} -- [spec][slot] = item ID or "none"
+  ns.cdb.consumables = ns.cdb.consumables or {} -- [spec][slot] = item ID, "class:<id>" (a class buff) or "none"
   ns.cdb.weights = ns.cdb.weights or {} -- [spec] = "simgear" (nil), a preset id or "custom"
   for spec, choice in pairs(ns.cdb.weights) do ns.cdb.weights[spec] = ns.Weights.migrate(choice) end
   ns.cdb.customWeights = ns.cdb.customWeights or {} -- [spec] = { [stat] = AP units }
@@ -861,7 +861,7 @@ local function consumablePlan(spec, set, inRaid)
   local plan = ns.Consumables.plan({
     catalog = catalog, stock = stock, raidHours = ns.cdb.raidHours,
     picks = ns.cdb.consumables[set.pkey], filters = ns.cdb.filters, auras = auras,
-    critStacks = ns.ConsumableRules.critStacks,
+    critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs,
     score = function(stats) return ns.Score.value(stats, set.ws) end,
   })
   -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too).
@@ -961,7 +961,7 @@ function Core.compute()
   for _, t in ipairs(enchTodos) do steps[#steps + 1] = t end
   local r = ns.Readiness.compute({ gear = gear, enchants = ench, consumables = { have = plan.have, bis = plan.bis } }, steps)
   state.prep, state.todos, state.consumables = r.pct, r.steps, shown
-  view.consumableRows = plan.rows
+  view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
   view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.

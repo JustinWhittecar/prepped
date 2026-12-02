@@ -99,6 +99,37 @@ local function overlaps(keys, used)
   return false
 end
 
+-- Class buffs (opts.classBuffs) are assumed cast by the raid: each is a free candidate, picked as
+-- "class:<id>" (a string id, never an item). Without `blocks` it takes its stats like any buff (Arcane
+-- Intellect and an Intellect elixir don't stack). With `blocks` it conflicts only with those items
+-- (Fortitude and Scroll of Stamina), through a key of its own that the blocked items claim too.
+local function classKey(cb) return "class:" .. cb.id end
+
+-- The stats (and class-buff keys) a buff takes: claims, plus the key of any class buff that blocks it.
+local function keysOf(e, opts)
+  local keys = claims(e, opts)
+  for _, cb in ipairs(opts.classBuffs or {}) do
+    for _, id in ipairs(cb.blocks or {}) do
+      if id == e.id then keys[#keys + 1] = classKey(cb) end
+    end
+  end
+  return keys
+end
+
+-- The buffs that compete for stats: the catalog's, then the class buffs, each class buff under its pick key.
+local function buffPool(opts)
+  local out = {}
+  for _, e in ipairs(opts.catalog) do if e.family == "buff" then out[#out + 1] = e end end
+  for _, cb in ipairs(opts.classBuffs or {}) do
+    local c = {}
+    for k, v in pairs(cb) do c[k] = v end
+    c.id, c.classBuff, c.source = classKey(cb), cb, nil
+    if cb.blocks then c.claims = { classKey(cb) } end
+    out[#out + 1] = c
+  end
+  return out
+end
+
 -- Buffs: one per stat, so two buffs that share any stat never both count. Returns the combination
 -- worth the most points, searched exhaustively (a handful of candidates score for any one spec).
 -- Picks by stat: a picked buff is planned first and its stats are taken; "none" blocks a stat.
@@ -110,11 +141,11 @@ local function picked(opts)
       if pick == "none" then
         used[key] = true
       else
-        for _, e in ipairs(opts.catalog) do
-          if e.id == pick and e.family == "buff" and not forced[e] then
-            forced[e] = true
+        for _, e in ipairs(buffPool(opts)) do
+          if e.id == pick and not forced[e.id] then
+            forced[e], forced[e.id] = true, true
             forced[#forced + 1] = e
-            for _, k in ipairs(claims(e, opts)) do used[k] = true end
+            for _, k in ipairs(keysOf(e, opts)) do used[k] = true end
           end
         end
       end
@@ -126,16 +157,16 @@ end
 local function bestBuffs(opts)
   local forced, used = picked(opts)
   local cands = {}
-  for _, e in ipairs(opts.catalog) do
-    if e.family == "buff" and not forced[e] and not excluded(e, opts) then
-      local pts, keys = opts.score(e.stats), claims(e, opts)
+  for _, e in ipairs(buffPool(opts)) do
+    if not forced[e.id] and not excluded(e, opts) then
+      local pts, keys = opts.score(e.stats), keysOf(e, opts)
       if pts > 0 and pts >= (opts.floor or 0) and not overlaps(keys, used) then cands[#cands + 1] = { e = e, pts = pts, keys = keys } end
     end
   end
   -- Best first; on an exact tie what the player owns comes first, then the longer-lasting one (fewer a
   -- night), then the one blocking fewer stats (a mage's Elixir of Cunning ties Greater Intellect but
   -- wastes its Agility), so the search finds it first.
-  local function owned(c) return (opts.stock[c.e.id] or 0) > 0 and 1 or 0 end
+  local function owned(c) return (c.e.classBuff or (opts.stock[c.e.id] or 0) > 0) and 1 or 0 end
   table.sort(cands, function(a, b)
     if a.pts ~= b.pts then return a.pts > b.pts end
     if owned(a) ~= owned(b) then return owned(a) > owned(b) end
@@ -166,7 +197,7 @@ local function bestBuffs(opts)
   search(1, 0)
   -- Always-planned buffs (`always`): what no sim weighs (health regen) still gets its stat's strongest
   -- buff, at whatever it scores (0 for every preset), once the scored ones have taken their stats.
-  for _, e in ipairs(best) do for _, k in ipairs(claims(e, opts)) do used[k] = true end end
+  for _, e in ipairs(best) do for _, k in ipairs(keysOf(e, opts)) do used[k] = true end end
   local extras = {}
   for _, e in ipairs(opts.catalog) do
     if e.family == "buff" and e.always and not forced[e] and not excluded(e, opts) then extras[#extras + 1] = e end
@@ -176,7 +207,7 @@ local function bestBuffs(opts)
   for i, e in ipairs(extras) do e = { e = e, i = i, n = size(e) } extras[i] = e end
   table.sort(extras, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.i < b.i end)
   for _, x in ipairs(extras) do
-    local keys = claims(x.e, opts)
+    local keys = keysOf(x.e, opts)
     local taken = overlaps(keys, used)
     for _, b in ipairs(best) do if b == x.e then taken = true end end
     if not taken then
@@ -269,8 +300,9 @@ end
 -- opts: catalog (entries: id, name, family, stats, duration, claims?, persists?, perPull? and pool? for potions),
 -- score (stats -> points), stock ({[itemID] = count}), raidHours, pulls (default Consumables.pulls(raidHours)), filters ({[source] = true}: left out of defaults), picks ({[family or stat] = itemID | "none"}),
 -- auras ({[itemID] = true | false | "unknown"}: inside a raid), critStacks (two buffs' crit both count),
--- unavailable ({[itemID] = true}: never a default, though a pick still wins).
--- Returns { rows = { slot, item, have, need, points, max, unknown?, pool?, label? }, have, bis }. pool: the item IDs
+-- unavailable ({[itemID] = true}: never a default, though a pick still wins), classBuffs ({ id, name, stats }:
+-- assumed from the raid, picked as "class:<id>").
+-- Returns { rows = { slot, item, have, need, points, max, unknown?, pool?, label? }, have, bis, classBuffs (the class buffs planned) }. pool: the item IDs
 -- a pooled row counts (Dark and Demonic Runes), first is row.item; label: the pool's name (poolLabel).
 -- A buff, flask, food or weapon buff worth under FLOOR of the spec's best buff isn't planned: that is noise
 -- in the weights (Fury's 0.001 Stamina put Flask of the Titans on it), not a reason to buy it. Picks still win.
@@ -296,7 +328,15 @@ function Consumables.plan(opts)
     local e = single(family, opts)
     if e then add(newRow(e, family, opts)) end
   end
-  for _, e in ipairs(bestBuffs(opts)) do add(newRow(e, "buff", opts)) end
+  -- A class buff planned is reported, not a row: nothing to buy, and no points either way.
+  plan.classBuffs = {}
+  for _, e in ipairs(bestBuffs(opts)) do
+    if e.classBuff then
+      plan.classBuffs[#plan.classBuffs + 1] = e.classBuff
+    else
+      add(newRow(e, "buff", opts))
+    end
+  end
   -- Potions: stock only (a shared cooldown, not a buff), so a count per night and no points. A pool
   -- (Dark and Demonic Runes: one cooldown of their own) is one row counting every member's stock.
   local pools = {}

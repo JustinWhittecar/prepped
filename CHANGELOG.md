@@ -4,6 +4,17 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Class buffs: Prepped assumes your raid has a mage and a priest, and plans around the two buffs
+  that clash with consumables. Arcane Intellect (+31) doesn't stack with Intellect elixirs or
+  scrolls, so it competes for Intellect like any buff: a mage no longer gets Elixir of Greater
+  Intellect on top of it. Power Word: Fortitude (+70 Stamina on Forever) doesn't stack with Scroll
+  of Stamina but does with elixirs, so it only replaces the scroll. Neither is something to buy, so
+  they add no to-dos and no points. In the options' consumable choices they're listed under their
+  stat, named with their class; pick a scroll or elixir there instead when your raid has no mage or
+  priest.
+
 ## [0.8.0-beta] - 2026-12-02
 
 Consumable counts for prog nights, where wipes are expected, with Demonic and Dark Runes for mana

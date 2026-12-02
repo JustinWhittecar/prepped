@@ -764,7 +764,7 @@ local function buildOptions()
   y = y - 30
   local stackNote = text(consBody, 11, 0.6, 0.6, 0.6)
   stackNote:SetPoint("TOPLEFT", 18, y)
-  stackNote:SetText("Buffs of one stat don't stack: one pick per stat.")
+  stackNote:SetText("Buffs of one stat don't stack: one pick per stat. Class buffs are assumed from your raid.")
   y = y - 20
   local rowsTop = y
   -- One row per choice: flask, then each stat your buffs raise (an elixir and a scroll of one stat
@@ -829,6 +829,13 @@ local function buildOptions()
         end
       end
     end
+    -- Class buffs (assumed from the raid) under the stats they take, picked as "class:<id>".
+    for _, cb in ipairs(ns.ClassBuffs or {}) do
+      if pts(cb) > 0 then
+        local e = { id = "class:" .. cb.id, name = cb.name .. " (" .. cb.class .. ")", stats = cb.stats, classBuff = cb }
+        for _, k in ipairs(ns.Consumables.claims(e, rule)) do put(k, e) end
+      end
+    end
     table.sort(statKeys, function(a, b) return (LABEL[a] or a) < (LABEL[b] or b) end)
     local keys = { "flask" }
     for _, k in ipairs(statKeys) do keys[#keys + 1] = k end
@@ -868,6 +875,9 @@ local function buildOptions()
         local filling
         for _, r in ipairs(v.consumableRows or {}) do
           for _, e in ipairs(c.ranked) do if r.item and r.item.id == e.id then filling = e end end
+        end
+        for _, cb in ipairs(v.classBuffs or {}) do
+          for _, e in ipairs(c.ranked) do if e.classBuff == cb then filling = e end end
         end
         local pick = picks[c.key]
         local covered = false

@@ -155,3 +155,15 @@ ns.ConsumableExtraPotions = { feral = MANA_HALF, ranged = MANA_HALF }
 -- Untested on Forever: whether two buffs' crit both count (Mongoose with Grizzly). Until tested,
 -- shared crit is a conflict; set to true once confirmed.
 ns.ConsumableRules = { critStacks = false }
+
+-- Class buffs the raid is assumed to cast (Consumables.plan's classBuffs) that clash with consumables,
+-- tested in game 2026-12-02. Arcane Intellect doesn't stack with Intellect elixirs or scrolls, so it takes
+-- the stat; Power Word: Fortitude doesn't stack with Scroll of Stamina but does with elixirs, so it blocks
+-- only the scroll (`blocks`). Values are Forever's top ranks from Wowhead Forever tooltips: Arcane
+-- Intellect 10157 / Arcane Brilliance 23028 (+31), Power Word: Fortitude 10938 / Prayer of Fortitude 21564
+-- (+70, Classic's was 54). Divine Spirit stacks with elixirs, and there's no Scroll of Spirit here to
+-- clash with. Not listed (stack in Classic, untested here): Mark of the Wild, Blessings, Battle Shout.
+ns.ClassBuffs = {
+  { id = "intellect", name = "Arcane Intellect", class = "mage", stats = { Intellect = 31 } },
+  { id = "fortitude", name = "Power Word: Fortitude", class = "priest", stats = { Stamina = 70 }, blocks = { 10307 } },
+}
