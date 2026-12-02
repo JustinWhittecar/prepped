@@ -1,4 +1,4 @@
--- Dire Maul arcanums (Lorekeeper Lydros's libram turn-ins) as head and leg enchants.
+-- Libram arcanums as head and leg enchants: Lydros (Dire Maul) and Mathredis Firestar (Burning Steppes).
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua",
   "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua")
@@ -29,6 +29,14 @@ T.eq("Greater Stats still known", ns.Enchants.byEnchantID(1891).slot, "chest")
 local focus = ns.Enchants.byEnchantID(2544)
 T.eq("Focus libram", focus.arcanum.libram, 18333)
 T.eq("Voracity libram", ns.Enchants.byEnchantID(1510).arcanum.libram, 11737)
+
+-- Full arcanums come from Lydros in Dire Maul; lesser ones from Mathredis Firestar in Burning Steppes.
+local LYDROS, MATHREDIS = "Lorekeeper Lydros, Dire Maul West", "Mathredis Firestar, Burning Steppes"
+T.eq("Focus from Lydros", focus.arcanum.from, LYDROS)
+T.eq("Rapidity from Lydros", ns.Enchants.byEnchantID(2543).arcanum.from, LYDROS)
+T.eq("Tenacity from Mathredis", ns.Enchants.byEnchantID(1504).arcanum.from, MATHREDIS)
+T.eq("Voracity from Mathredis", ns.Enchants.byEnchantID(1508).arcanum.from, MATHREDIS)
+T.eq("Rumination from Mathredis", ns.Enchants.byEnchantID(1483).arcanum.from, MATHREDIS)
 
 local src = { kind = "test" }
 local cat = { source = src, weights = { Agility = 2.75, Strength = 2.43, Stamina = 0.1, AttackPower = 1, Dodge = 0, Armor = 0 } }

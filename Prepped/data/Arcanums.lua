@@ -1,5 +1,6 @@
--- Dire Maul arcanums: Lorekeeper Lydros (Dire Maul West, the library) turns a libram plus reagents into
--- an arcanum that enchants a head or leg item. SimGear's enchant table is Enchanting recipes only
+-- Libram arcanums: a libram plus reagents, turned in for an arcanum that enchants a head or leg item.
+-- Lorekeeper Lydros (Dire Maul West, the library) makes the three full arcanums at level 60; Mathredis
+-- Firestar (Burning Steppes) makes the lesser ones for 30 gold (quests 4463 and 4481-4484). SimGear's enchant table is Enchanting recipes only
 -- (skill line 333), so head and legs had no enchant rows at all; this adds both slots and the arcanums,
 -- in EnchantData's row shape, so Enchants.forSlot scores them like any other enchant.
 --
@@ -13,21 +14,22 @@
 local _, ns = ...
 
 local LYDROS = "Lorekeeper Lydros, Dire Maul West"
+local MATHREDIS = "Mathredis Firestar, Burning Steppes"
 
--- item: the arcanum; libram: the libram Lydros takes for it; spell: the arcanum's use spell.
+-- item: the arcanum; libram: the libram turned in for it; from: who makes it; spell: the arcanum's use spell.
 local ARCANUMS = {
-  { enchant = 2543, spell = 22840, item = 18329, libram = 18332, name = "Arcanum of Rapidity", text = "Attack Speed +1%" },
-  { enchant = 2544, spell = 22844, item = 18330, libram = 18333, name = "Arcanum of Focus", text = "Healing and Spell Damage +8", stats = { SpellPower = 8, HealingPower = 8 } },
-  { enchant = 2545, spell = 22846, item = 18331, libram = 18334, name = "Arcanum of Protection", text = "Dodge +1%", stats = { Dodge = 1 } },
-  { enchant = 1483, spell = 15340, item = 11622, libram = 11732, name = "Lesser Arcanum of Rumination", text = "Mana +150" },
-  { enchant = 1503, spell = 15389, item = 11642, libram = 11733, name = "Lesser Arcanum of Constitution", text = "HP +100" },
-  { enchant = 1504, spell = 15391, item = 11643, libram = 11734, name = "Lesser Arcanum of Tenacity", text = "Armor +125", stats = { Armor = 125 } },
-  { enchant = 1505, spell = 15394, item = 11644, libram = 11736, name = "Lesser Arcanum of Resilience", text = "+20 Fire Resistance" },
-  { enchant = 1506, spell = 15397, item = 11645, libram = 11737, name = "Lesser Arcanum of Voracity (Strength)", text = "Strength +8", stats = { Strength = 8 } },
-  { enchant = 1507, spell = 15400, item = 11646, libram = 11737, name = "Lesser Arcanum of Voracity (Stamina)", text = "Stamina +8", stats = { Stamina = 8 } },
-  { enchant = 1508, spell = 15402, item = 11647, libram = 11737, name = "Lesser Arcanum of Voracity (Agility)", text = "Agility +8", stats = { Agility = 8 } },
-  { enchant = 1509, spell = 15404, item = 11648, libram = 11737, name = "Lesser Arcanum of Voracity (Intellect)", text = "Intellect +8", stats = { Intellect = 8 } },
-  { enchant = 1510, spell = 15406, item = 11649, libram = 11737, name = "Lesser Arcanum of Voracity (Spirit)", text = "Spirit +8", stats = { Spirit = 8 } },
+  { enchant = 2543, spell = 22840, item = 18329, libram = 18332, from = LYDROS, name = "Arcanum of Rapidity", text = "Attack Speed +1%" },
+  { enchant = 2544, spell = 22844, item = 18330, libram = 18333, from = LYDROS, name = "Arcanum of Focus", text = "Healing and Spell Damage +8", stats = { SpellPower = 8, HealingPower = 8 } },
+  { enchant = 2545, spell = 22846, item = 18331, libram = 18334, from = LYDROS, name = "Arcanum of Protection", text = "Dodge +1%", stats = { Dodge = 1 } },
+  { enchant = 1483, spell = 15340, item = 11622, libram = 11732, from = MATHREDIS, name = "Lesser Arcanum of Rumination", text = "Mana +150" },
+  { enchant = 1503, spell = 15389, item = 11642, libram = 11733, from = MATHREDIS, name = "Lesser Arcanum of Constitution", text = "HP +100" },
+  { enchant = 1504, spell = 15391, item = 11643, libram = 11734, from = MATHREDIS, name = "Lesser Arcanum of Tenacity", text = "Armor +125", stats = { Armor = 125 } },
+  { enchant = 1505, spell = 15394, item = 11644, libram = 11736, from = MATHREDIS, name = "Lesser Arcanum of Resilience", text = "+20 Fire Resistance" },
+  { enchant = 1506, spell = 15397, item = 11645, libram = 11737, from = MATHREDIS, name = "Lesser Arcanum of Voracity (Strength)", text = "Strength +8", stats = { Strength = 8 } },
+  { enchant = 1507, spell = 15400, item = 11646, libram = 11737, from = MATHREDIS, name = "Lesser Arcanum of Voracity (Stamina)", text = "Stamina +8", stats = { Stamina = 8 } },
+  { enchant = 1508, spell = 15402, item = 11647, libram = 11737, from = MATHREDIS, name = "Lesser Arcanum of Voracity (Agility)", text = "Agility +8", stats = { Agility = 8 } },
+  { enchant = 1509, spell = 15404, item = 11648, libram = 11737, from = MATHREDIS, name = "Lesser Arcanum of Voracity (Intellect)", text = "Intellect +8", stats = { Intellect = 8 } },
+  { enchant = 1510, spell = 15406, item = 11649, libram = 11737, from = MATHREDIS, name = "Lesser Arcanum of Voracity (Spirit)", text = "Spirit +8", stats = { Spirit = 8 } },
 }
 ns.Arcanums = ARCANUMS
 
@@ -59,7 +61,7 @@ if not present then
     for _, a in ipairs(ARCANUMS) do
       rows[#rows + 1] = { spell = a.spell, enchant = a.enchant, name = a.name, slot = slot, text = a.text,
         stats = a.stats, utility = a.stats == nil or nil,
-        arcanum = { item = a.item, libram = a.libram, from = LYDROS } }
+        arcanum = { item = a.item, libram = a.libram, from = a.from } }
     end
   end
 end
