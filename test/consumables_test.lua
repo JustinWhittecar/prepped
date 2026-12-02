@@ -30,7 +30,7 @@ local function names(p, family)
   return table.concat(o, ", ")
 end
 
-local TITANS = { id = 13510, name = "Flask of the Titans", family = "flask", stats = { Health = 400 }, duration = 7200 }
+local TITANS = { id = 13510, name = "Flask of the Titans", family = "flask", stats = { Health = 400 }, duration = 7200, persists = true }
 
 -- Needed = ceil(raid length / duration): a 2-hour flask on a 3-hour night needs 2.
 local p = plan({ catalog = { TITANS } })
@@ -56,8 +56,8 @@ T.eq("flask none", familyRow(plan({ catalog = { WEAK, TITANS }, picks = { flask 
 -- Totals across rows feed Readiness's consumables part.
 local MONGOOSE = { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25, MeleeCrit = 2 }, duration = 1800 }
 local both = plan({ catalog = { TITANS, MONGOOSE }, stock = { [13510] = 1, [13452] = 6 } })
-T.eq("mongoose needs 6 half-hour elixirs", rowOf(both, 13452).need, 6)
-T.eq("total have", both.have, 65) -- flask 20 of 40 + Mongoose 45 of 45
+T.eq("mongoose: one per pull on prog", rowOf(both, 13452).need, 18) -- lost on each wipe
+T.eq("total have", both.have, 35) -- flask 20 of 40 + Mongoose 6 of 18 x 45
 T.eq("total bis", both.bis, 85)
 
 -- Inside a raid instance a row counts by its active buff (by item), not by stock.
@@ -132,14 +132,46 @@ local DUMPLINGS = { id = 20452, name = "Smoked Desert Dumplings", family = "food
 local STEAK = { id = 250072, name = "Swiftstrike Steak", family = "food", stats = { Agility = 20 }, duration = 900 }
 T.eq("tie -> owned food", familyRow(plan({ catalog = { STEAK, DUMPLINGS }, stock = { [20452] = 41 } }), "food").item.id, 20452)
 
--- Potions are stock only: each listed potion is a row needing its per-night count, worth no points.
-local HEALING = { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perNight = 5 }
-local FREE_ACTION = { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perNight = 2 }
+-- Potions are stock only, counted for a prog night: a boss pull every Consumables.MINUTES_PER_PULL
+-- minutes (18 in 3 hours), each potion taking its share of the one potion cooldown per pull.
+T.eq("pulls in 3 hours", C.pulls(3), 18)
+T.eq("pulls in 2.5 hours", C.pulls(2.5), 15)
+local HEALING = { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = 0.3 }
+local FREE_ACTION = { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perPull = 0.15 }
 local pots = plan({ catalog = { TITANS, HEALING, FREE_ACTION }, stock = { [13446] = 3, [5634] = 4 } })
-T.eq("healing need", rowOf(pots, 13446) and rowOf(pots, 13446).need, 5)
+T.eq("healing need", rowOf(pots, 13446) and rowOf(pots, 13446).need, 6) -- 18 x 0.3 = 5.4
 T.eq("healing have", rowOf(pots, 13446) and rowOf(pots, 13446).have, 3)
+T.eq("free action need", rowOf(pots, 5634) and rowOf(pots, 5634).need, 3) -- 18 x 0.15 = 2.7
 T.eq("free action listed too", rowOf(pots, 5634) and rowOf(pots, 5634).slot, "potion")
 T.eq("potions add no points", pots.bis, 40)
+T.eq("longer night, more potions", rowOf(plan({ catalog = { HEALING }, raidHours = 4 }), 13446).need, 8) -- 24 x 0.3
+
+-- Dark and Demonic Runes share their own cooldown (Forever item category 1153, not the potions' 4):
+-- one row for the pool, the stock of both counted.
+local DEMONIC = { id = 12662, name = "Demonic Rune", family = "potion", pool = "rune", poolLabel = "Demonic or Dark Rune", stats = {}, perPull = 0.5 }
+local DARK = { id = 20520, name = "Dark Rune", family = "potion", pool = "rune", stats = {}, perPull = 0.5 }
+local runes = plan({ catalog = { DEMONIC, DARK, HEALING }, stock = { [12662] = 3, [20520] = 1 } })
+local runeRows = 0
+for _, r in ipairs(runes.rows) do if r.item and r.item.pool == "rune" then runeRows = runeRows + 1 end end
+T.eq("one rune row", runeRows, 1)
+T.eq("rune row need", rowOf(runes, 12662).need, 9)
+T.eq("rune row counts both", rowOf(runes, 12662).have, 4)
+T.eq("rune pool shows its members", rowOf(runes, 12662).pool and #rowOf(runes, 12662).pool, 2)
+T.eq("rune row label", rowOf(runes, 12662).label, "Demonic or Dark Rune")
+T.eq("potion beside runes", rowOf(runes, 13446).need, 6)
+
+-- Buffs lost on death: on prog each wipe takes one, so a night needs one per pull, or by duration if
+-- that's more. Buffs that persist (flasks, Forever's foods; weapon stones are item enchants) count by duration.
+local MONGOOSE = { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25 }, duration = 1800 }
+T.eq("elixir: one per pull", rowOf(plan({ catalog = { MONGOOSE } }), 13452).need, 18)
+local FLASK = { id = 13510, name = "Flask", family = "flask", stats = { Health = 120 }, duration = 7200, persists = true }
+T.eq("flask: by duration", rowOf(plan({ catalog = { FLASK } }), 13510).need, 2)
+local STEAK_P = { id = 250072, name = "Swiftstrike Steak", family = "food", stats = { Agility = 20 }, duration = 900, persists = true }
+T.eq("persisting food: by duration", rowOf(plan({ catalog = { STEAK_P } }), 250072).need, 12)
+local STONE = { id = 12643, name = "Dense Weightstone", family = "weapon", stats = { AttackPower = 112 }, duration = 1800 }
+T.eq("weapon buff: by duration (an item enchant)", rowOf(plan({ catalog = { STONE } }), 12643).need, 6)
+local QUICK = { id = 1, name = "Ten-minute buff", family = "buff", stats = { Agility = 1 }, duration = 300 }
+T.eq("short buff: duration wins", rowOf(plan({ catalog = { QUICK } }), 1).need, 36)
 
 -- Extra food (Dragonbreath Chili): no Well Fed, so it's its own family and never displaces food.
 local CHILI = { id = 12217, name = "Dragonbreath Chili", family = "extra", stats = { AttackPower = 39 }, duration = 600 }
@@ -165,27 +197,32 @@ do
     { id = 12404, name = "Dense Sharpening Stone", family = "weapon", damage = 8, edge = "sharp", stats = {}, duration = 1800, roles = ROLES },
     { id = 12643, name = "Dense Weightstone", family = "weapon", damage = 8, edge = "blunt", stats = {}, duration = 1800, roles = ROLES },
     { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 1800, roles = ROLES },
-    { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perNight = 5, roles = { caster = true } },
+    { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = 0.8, roles = { caster = true } },
+    { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = { default = 0.3, tank = 0.35 }, roles = { melee = true, tank = true } },
   }
   local function ids(list) local o = {} for _, e in ipairs(list) do o[#o + 1] = e.id end table.sort(o) return table.concat(o, ",") end
   local function byId(list, id) for _, e in ipairs(list) do if e.id == id then return e end end end
   -- Cat (feral, also melee) on a staff: weapon buffs are open now (a form takes the weapon's damage), only the
   -- blunt stone fits, and its +8 damage scores as 8 x 14 attack power.
-  local feral = C.forSpec(cat, { role = "feral", also = "melee", extra = { [13444] = 3 }, formAP = 14, weapon = { edge = "blunt", twoHand = true } })
-  T.eq("cat entries", ids(feral), "1,12643,13444,18262")
+  local feral = C.forSpec(cat, { role = "feral", also = "melee", extra = { [13444] = 0.5 }, formAP = 14, weapon = { edge = "blunt", twoHand = true } })
+  T.eq("cat entries", ids(feral), "1,12643,13444,13446,18262")
   T.eq("cat stone as AP", byId(feral, 12643).stats.AttackPower, 112)
-  T.eq("cat extra mana potions", byId(feral, 13444).perNight, 3)
+  T.eq("cat extra mana potions", byId(feral, 13444).perPull, 0.5)
+  -- A role's share: the role's own, else the role it also takes, else the default.
+  T.eq("cat healing share", byId(feral, 13446).perPull, 0.3)
+  local bear = C.forSpec(cat, { role = "bear", also = "tank" })
+  T.eq("bear healing share", byId(bear, 13446).perPull, 0.35)
   T.eq("catalog entry untouched", cat[4].stats.AttackPower, nil)
   -- A warrior with a two-hand sword: the sharp stone, its damage as two-hand DPS at the assumed 3.5 speed.
   local arms = C.forSpec(cat, { role = "melee", weapon = { edge = "sharp", twoHand = true } })
-  T.eq("arms entries", ids(arms), "1,12404,18262")
+  T.eq("arms entries", ids(arms), "1,12404,13446,18262")
   T.near("arms stone as 2H DPS", byId(arms, 12404).stats.TwoHandDps, 8 / 3.5)
   local rogue = C.forSpec(cat, { role = "melee", weapon = { edge = "sharp", twoHand = false } })
   T.near("one-hand stone as main-hand DPS", byId(rogue, 12404).stats.MainHandDps, 8 / 2.6)
   -- Weapon type unknown (fist weapon, nothing worn): both stones offered.
-  T.eq("unknown edge -> both", ids(C.forSpec(cat, { role = "melee" })), "1,12404,12643,18262")
+  T.eq("unknown edge -> both", ids(C.forSpec(cat, { role = "melee" })), "1,12404,12643,13446,18262")
   -- Unavailable items are left out of the list entirely.
-  T.eq("unavailable dropped", ids(C.forSpec(cat, { role = "melee", unavailable = { [18262] = true } })), "1,12404,12643")
+  T.eq("unavailable dropped", ids(C.forSpec(cat, { role = "melee", unavailable = { [18262] = true } })), "1,12404,12643,13446")
 end
 
 -- Always-planned buffs: no sim weighs health regen, so Troll's Blood scores 0 for every spec, yet it is
@@ -198,7 +235,7 @@ do
   T.eq("always: planned beside scored buffs", names(p, "buff"), "Elixir of the Mongoose, Major Troll's Blood Elixir")
   local r = rowOf(p, 20004)
   T.eq("always: worth 0", r.max, 0)
-  T.eq("always: needed per hour", r.need, 3)
+  T.eq("always: one per pull (lost on death)", r.need, 18)
   T.eq("always: bis unmoved", p.bis, 45)
   -- Excluded by a filter: the next one takes the stat.
   local q = plan({ catalog = { { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = 3600, always = true, source = "juju" }, TROLL },
@@ -249,7 +286,7 @@ end
 
 -- Class-only entries: Mighty Rage Potion is rage, so a Protection Paladin (tank role) never gets it.
 do
-  local RAGE = { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perNight = 3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } }
+  local RAGE = { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perPull = 0.5, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } }
   T.eq("class: paladin tank", #C.forSpec({ RAGE }, { role = "tank", class = "PALADIN" }), 0)
   T.eq("class: warrior tank", #C.forSpec({ RAGE }, { role = "tank", class = "WARRIOR" }), 1)
   T.eq("class: bear", #C.forSpec({ RAGE }, { role = "bear", also = "tank", class = "DRUID" }), 1)
@@ -283,6 +320,53 @@ do
   T.eq("data: hunter Cunning", has("MARKSMANSHIP", "HUNTER", "Elixir of Cunning"), true)
   T.eq("data: caster no chili", has("FIRE", "MAGE", "Dragonbreath Chili"), false)
   T.eq("data: hunter no chili", has("MARKSMANSHIP", "HUNTER", "Dragonbreath Chili"), false)
+end
+
+-- The real catalog on a prog night: shares of each cooldown, runes, and what survives death.
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local SPECS = {
+    FERAL_CAT = "DRUID", FERAL_BEAR = "DRUID", BALANCE = "DRUID", RESTORATION = "DRUID",
+    MARKSMANSHIP = "HUNTER", SURVIVAL_MELEE = "HUNTER", FIRE = "MAGE", HOLY = "PALADIN", PROTECTION = "PALADIN",
+    RETRIBUTION = "PALADIN", SHADOW = "PRIEST", DISCIPLINE = "PRIEST", COMBAT = "ROGUE", ELEMENTAL = "SHAMAN",
+    ENHANCEMENT = "SHAMAN", AFFLICTION = "WARLOCK", FURY = "WARRIOR", ARMS = "WARRIOR",
+  }
+  local function entries(spec, class)
+    local role = d.ConsumableRoles[spec]
+    return C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role],
+      extra = d.ConsumableExtraPotions[role], class = class, unavailable = d.Excluded })
+  end
+  for spec, class in pairs(SPECS) do
+    local potion, rune = 0, 0
+    for _, e in ipairs(entries(spec, class)) do
+      if e.family == "potion" then
+        T.eq("data: " .. spec .. " " .. e.name .. " has a share", type(e.perPull), "number")
+        if e.pool == "rune" then rune = math.max(rune, e.perPull) else potion = potion + e.perPull end
+      end
+    end
+    T.eq("data: " .. spec .. " potions fit one cooldown", potion <= 1 + 1e-9, true)
+    T.eq("data: " .. spec .. " runes fit one cooldown", rune <= 1 + 1e-9, true)
+  end
+  local function hasRune(spec, class)
+    for _, e in ipairs(entries(spec, class)) do if e.pool == "rune" then return true end end
+    return false
+  end
+  T.eq("data: cat runes", hasRune("FERAL_CAT", "DRUID"), true)
+  T.eq("data: mage runes", hasRune("FIRE", "MAGE"), true)
+  T.eq("data: healer runes", hasRune("HOLY", "PALADIN"), true)
+  T.eq("data: hunter runes", hasRune("MARKSMANSHIP", "HUNTER"), true)
+  T.eq("data: bear no runes", hasRune("FERAL_BEAR", "DRUID"), false)
+  T.eq("data: fury no runes", hasRune("FURY", "WARRIOR"), false)
+  T.eq("data: rogue no runes", hasRune("COMBAT", "ROGUE"), false)
+  local byName = {}
+  for _, e in ipairs(d.ConsumableCatalog) do byName[e.name] = e end
+  -- Forever client tables (SpellMisc death-persistent attribute, build 1.60.1.71139).
+  T.eq("data: flask persists", byName["Flask of the Titans"].persists, true)
+  T.eq("data: Forever food persists", byName["Swiftstrike Steak"].persists, true)
+  T.eq("data: Classic food drops", byName["Dirge's Kickin' Chimaerok Chops"].persists, nil)
+  T.eq("data: elixir drops", byName["Elixir of the Mongoose"].persists, nil)
+  T.eq("data: chili drops", byName["Dragonbreath Chili"].persists, nil)
+  T.eq("data: no perNight left", (function() for _, e in ipairs(d.ConsumableCatalog) do if e.perNight then return e.name end end end)(), nil)
 end
 
 -- A school SimGear has no stat for scores as spell power for a spec whose damage is that school

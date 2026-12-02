@@ -51,6 +51,10 @@ v = Tr.lines({ level = 60, prep = 0.5, consumables = { { slot = "buff", item = {
 T.eq("consumable item id", v.lines[1].itemID, 13452)
 T.eq("gear item id", v.lines[2].itemID, 11815)
 T.eq("enchant line has none", v.lines[3].itemID, nil)
+-- A pooled row (Dark and Demonic Runes) shows the pool's label, not the first member's name.
+v = Tr.lines({ level = 60, prep = 0.5, consumables = { { slot = "potion", item = { id = 12662, name = "Demonic Rune" },
+  label = "Demonic or Dark Rune", pool = { 12662, 20520 }, have = 4, need = 9 } } })
+T.eq("pooled consumable label", v.lines[1].text, "Demonic or Dark Rune 4/9")
 local ten = {}
 for i = 1, 10 do ten[i] = { label = "Item " .. i, gain = 0.01 } end
 v = Tr.lines({ level = 60, prep = 0.5, todos = ten })

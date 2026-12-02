@@ -11,6 +11,18 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   Voracity, Tenacity, Constitution, Rumination and Resilience. They're scored like any enchant and count toward readiness, and a worn
   one is recognised. Rapidity (attack speed), Constitution (health), Rumination (mana) and Resilience
   (fire resistance) have no weight in any sim, so they're listed by name but never ranked.
+- Demonic and Dark Runes for mana users (casters, healers, cat, hunters): one row for both, since
+  they share a cooldown of their own, separate from potions.
+
+### Changed
+
+- Consumable counts are for a prog night, where wipes are expected: a boss pull every 10 minutes
+  (18 in 3 hours). Potions are counted per pull as a share of the one potion cooldown, so a longer
+  night needs more. Elixirs, scrolls, Jujus, Firewater, chili and Classic foods are lost on death,
+  so each pull needs a fresh one; flasks, Forever's foods and weapon stones and oils stay through
+  death and are still counted by duration. A 3-hour night now asks for, for example, 18 Elixirs of
+  the Mongoose (was 6), 9 Major Mana Potions and 9 runes for a cat, 15 of each for a caster, and
+  9 Mighty Rage and 7 Major Healing Potions for a tank.
 
 ### Fixed
 

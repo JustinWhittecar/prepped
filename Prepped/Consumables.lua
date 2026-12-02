@@ -9,6 +9,26 @@ ns.Consumables = Consumables
 local SINGLE = { "flask", "food", "extra", "weapon" }
 Consumables.SINGLE = SINGLE
 
+-- Counts are for a prog night, where wipes are expected: a boss pull every MINUTES_PER_PULL minutes
+-- (the attempt, the wipe, the run back and rebuffing), so 18 pulls in 3 hours.
+Consumables.MINUTES_PER_PULL = 10
+
+-- Boss pulls in a night of `hours`.
+function Consumables.pulls(hours)
+  return math.ceil(hours * 60 / Consumables.MINUTES_PER_PULL - 1e-9)
+end
+
+-- How many of something a night needs at `share` per pull (a float like 18 x 0.3 rounds up, not past).
+local function perPull(pulls, share)
+  return math.ceil(pulls * share - 1e-9)
+end
+
+-- A buff that stays through death: flasks and Forever's foods (persists, from the client's
+-- death-persistent attribute) and weapon oils and stones (an enchant on the item, not an aura).
+local function persists(entry)
+  return entry.persists == true or entry.family == "weapon"
+end
+
 local function newRow(entry, slot, opts)
   local row = { slot = slot, item = entry, have = 0, points = 0, max = 0, need = 0 }
   if opts.auras then
@@ -22,7 +42,9 @@ local function newRow(entry, slot, opts)
       row.points = row.max * row.have
     end
   else
+    -- By duration; a buff lost on death also once per pull, since on prog each wipe takes one.
     row.need = math.ceil(opts.raidHours * 3600 / entry.duration)
+    if not persists(entry) then row.need = math.max(row.need, opts.pulls) end
     row.have = opts.stock[entry.id] or 0
     row.max = opts.score(entry.stats)
     row.points = row.max * math.min(row.have, row.need) / row.need
@@ -176,7 +198,7 @@ local function copyOf(e)
 end
 
 -- The catalog entries open to a spec. opts: role, also (a role whose items it takes too), extra
--- ({[itemID] = perNight}: potions it gets beyond its roles), formAP (AP per point of weapon damage in the
+-- ({[itemID] = perPull}: potions it gets beyond its roles), formAP (AP per point of weapon damage in the
 -- spec's form, nil outside forms), weapon ({ edge = "sharp" | "blunt" | nil, twoHand, speed? }: the worn
 -- weapon; a stone with another edge is left out, an unknown edge keeps both), unavailable ({[itemID] = true}),
 -- class (class token: an entry with `classes` is only for those classes), statAs ({[stat] = stat}: a school
@@ -228,18 +250,28 @@ function Consumables.forSpec(catalog, opts)
       end
     elseif extra[e.id] and classOK and not (opts.unavailable and opts.unavailable[e.id]) then
       local c = copyOf(e)
-      c.perNight = extra[e.id]
+      c.perPull = extra[e.id]
       out[#out + 1] = c
+    end
+    -- A potion's share per pull by role ({ tank = 0.35, default = 0.3 }): the role's, the role it also
+    -- takes, else the default.
+    local last = out[#out]
+    if open and last and last.id == e.id and type(last.perPull) == "table" then
+      local c = last == e and copyOf(e) or last
+      local t = e.perPull
+      c.perPull = t[role] or (also and t[also]) or t.default
+      out[#out] = c
     end
   end
   return out
 end
 
--- opts: catalog (entries: id, name, family, stats, duration, claims?, perNight? for potions), score (stats -> points),
--- stock ({[itemID] = count}), raidHours, filters ({[source] = true}: left out of defaults), picks ({[family or stat] = itemID | "none"}),
+-- opts: catalog (entries: id, name, family, stats, duration, claims?, persists?, perPull? and pool? for potions),
+-- score (stats -> points), stock ({[itemID] = count}), raidHours, pulls (default Consumables.pulls(raidHours)), filters ({[source] = true}: left out of defaults), picks ({[family or stat] = itemID | "none"}),
 -- auras ({[itemID] = true | false | "unknown"}: inside a raid), critStacks (two buffs' crit both count),
 -- unavailable ({[itemID] = true}: never a default, though a pick still wins).
--- Returns { rows = { slot, item, have, need, points, max, unknown? }, have, bis }.
+-- Returns { rows = { slot, item, have, need, points, max, unknown?, pool?, label? }, have, bis }. pool: the item IDs
+-- a pooled row counts (Dark and Demonic Runes), first is row.item; label: the pool's name (poolLabel).
 -- A buff, flask, food or weapon buff worth under FLOOR of the spec's best buff isn't planned: that is noise
 -- in the weights (Fury's 0.001 Stamina put Flask of the Titans on it), not a reason to buy it. Picks still win.
 Consumables.FLOOR = 0.05
@@ -253,7 +285,8 @@ function Consumables.plan(opts)
       if pts > top then top = pts end
     end
   end
-  opts = setmetatable({ floor = top * Consumables.FLOOR }, { __index = opts })
+  opts = setmetatable({ floor = top * Consumables.FLOOR, pulls = opts.pulls or Consumables.pulls(opts.raidHours or 0) },
+    { __index = opts })
   local function add(row)
     plan.rows[#plan.rows + 1] = row
     plan.have = plan.have + row.points
@@ -264,10 +297,21 @@ function Consumables.plan(opts)
     if e then add(newRow(e, family, opts)) end
   end
   for _, e in ipairs(bestBuffs(opts)) do add(newRow(e, "buff", opts)) end
-  -- Potions: stock only (a shared cooldown, not a buff), so a count per night and no points.
+  -- Potions: stock only (a shared cooldown, not a buff), so a count per night and no points. A pool
+  -- (Dark and Demonic Runes: one cooldown of their own) is one row counting every member's stock.
+  local pools = {}
   for _, e in ipairs(opts.catalog) do
     if e.family == "potion" then
-      add({ slot = "potion", item = e, need = e.perNight, have = opts.stock[e.id] or 0, points = 0, max = 0 })
+      local row = e.pool and pools[e.pool]
+      if row then
+        row.pool[#row.pool + 1] = e.id
+        row.have = row.have + (opts.stock[e.id] or 0)
+        row.need = math.max(row.need, perPull(opts.pulls, e.perPull or 0))
+      else
+        row = { slot = "potion", item = e, need = perPull(opts.pulls, e.perPull or 0), have = opts.stock[e.id] or 0, points = 0, max = 0 }
+        if e.pool then row.pool, row.label = { e.id }, e.poolLabel; pools[e.pool] = row end
+        add(row)
+      end
     end
   end
   return plan

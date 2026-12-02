@@ -731,7 +731,12 @@ local function buildOptions()
   hours:SetScript("OnEditFocusLost", applyHours)
   hours:SetScript("OnEscapePressed", function(self) self:SetText(ns.cdb.raidHours); self:ClearFocus() end)
   add({ refresh = function() if not hours:HasFocus() then hours:SetText(ns.cdb.raidHours) end end })
-  y = y - 28
+  y = y - 24
+  local progNote = text(consBody, 11, 0.6, 0.6, 0.6)
+  progNote:SetPoint("TOPLEFT", 18, y)
+  progNote:SetText(string.format("Counts assume prog: a pull every %d min, rebuffing after each wipe.",
+    ns.Consumables.MINUTES_PER_PULL))
+  y = y - 22
   -- The buff bar: never, in instances only (raids and 5-player dungeons), or always (anywhere out of combat, which doubles as a preview).
   local barLabel = text(consBody, 12)
   barLabel:SetPoint("TOPLEFT", 18, y - 4)

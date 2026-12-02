@@ -12,7 +12,15 @@
 --           Winterspring Jujus, Winterfall furbolg drops, ticked by default; seen on Forever 2026-11-29)
 --   always  planned for every spec even when the weights give it nothing (no sim weighs health
 --           regen): it scores what the weights say (0 for every preset), so it never moves readiness
---   perNight  potions only: how many one raid night calls for
+--   persists  the buff stays through death (Forever client SpellMisc, death-persistent attribute, build
+--           1.60.1.71139, read 2026-12-02): flasks and Forever's own foods. Elixirs, scrolls, Jujus,
+--           Firewater, chili, Rumsey Rum and the Classic foods are lost, so on a prog night each wipe
+--           costs one (Consumables.plan). Weapon oils and stones are item enchants and always stay.
+--   perPull  potions only: the share of the potion cooldown it takes per boss pull (a number, or by role
+--           with a default); a night needs pulls x share (Consumables.pulls: one pull every 10 minutes).
+--           A spec's shares add up to at most 1, one potion per pull (test/consumables_test.lua checks).
+--   pool     potions with a cooldown of their own, shared within the pool (runes): one row counts them all,
+--           named by the first member's poolLabel
 --   damage  weapon stones: flat weapon damage, turned into stats per spec (Consumables.forSpec)
 --   edge    weapon stones: "sharp" (sharpening stones) or "blunt" (weightstones), matched to the worn weapon
 -- Families: flask (one), buff (one per stat: elixirs, scrolls, Jujus, Firewater; a scroll and an elixir
@@ -31,9 +39,9 @@ local TANK = { tank = true }                 -- armor and health: what only a ta
 
 ns.ConsumableCatalog = {
   -- Flasks: 2 hours, stay on through death
-  { id = 13510, name = "Flask of the Titans", family = "flask", stats = { Stamina = 120 }, duration = 2 * H },
-  { id = 13512, name = "Flask of Supreme Power", family = "flask", stats = { SpellPower = 150 }, duration = 2 * H, roles = CASTER },
-  { id = 13511, name = "Flask of Distilled Wisdom", family = "flask", stats = { Intellect = 133 }, duration = 2 * H, roles = SPELL },
+  { id = 13510, name = "Flask of the Titans", family = "flask", stats = { Stamina = 120 }, duration = 2 * H, persists = true },
+  { id = 13512, name = "Flask of Supreme Power", family = "flask", stats = { SpellPower = 150 }, duration = 2 * H, persists = true, roles = CASTER },
+  { id = 13511, name = "Flask of Distilled Wisdom", family = "flask", stats = { Intellect = 133 }, duration = 2 * H, persists = true, roles = SPELL },
 
   -- Agility
   { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25, MeleeCrit = 2 }, duration = 30 * M },
@@ -81,13 +89,13 @@ ns.ConsumableCatalog = {
   { id = 250341, name = "Greater Mageblood Elixir", family = "buff", stats = { Mp5 = 20 }, duration = 30 * M, roles = SPELL },
   { id = 20007, name = "Mageblood Elixir", family = "buff", stats = { Mp5 = 12 }, duration = H, roles = SPELL },
 
-  -- Food: one Well Fed buff, 15 minutes
-  { id = 20452, name = "Smoked Desert Dumplings", family = "food", stats = { Strength = 20 }, duration = 15 * M },
-  { id = 250072, name = "Swiftstrike Steak", family = "food", stats = { Agility = 20 }, duration = 15 * M },
-  { id = 250068, name = "Savory Turtle Stew", family = "food", stats = { Stamina = 20 }, duration = 15 * M },
+  -- Food: one Well Fed buff, 15 minutes. Forever's foods keep Well Fed through death; Dirge's Chops (Classic) don't.
+  { id = 20452, name = "Smoked Desert Dumplings", family = "food", stats = { Strength = 20 }, duration = 15 * M, persists = true },
+  { id = 250072, name = "Swiftstrike Steak", family = "food", stats = { Agility = 20 }, duration = 15 * M, persists = true },
+  { id = 250068, name = "Savory Turtle Stew", family = "food", stats = { Stamina = 20 }, duration = 15 * M, persists = true },
   { id = 21023, name = "Dirge's Kickin' Chimaerok Chops", family = "food", stats = { Stamina = 25 }, duration = 15 * M },
-  { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, roles = SPELL },
-  { id = 249870, name = "Sage's Tea", family = "food", stats = { HealingPower = 44 }, duration = 15 * M, roles = HEALER },
+  { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, persists = true, roles = SPELL },
+  { id = 249870, name = "Sage's Tea", family = "food", stats = { HealingPower = 44 }, duration = 15 * M, persists = true, roles = HEALER },
 
   -- Extra food: no Well Fed, so it stacks with the food above (seen in game 2026-11-29: chili procced in
   -- Cat Form with Swiftstrike Steak up). A fire-damage proc, scored as an attack power equivalent: two procs
@@ -104,11 +112,17 @@ ns.ConsumableCatalog = {
   { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = SPELL },
   { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER },
 
-  -- Potions: stock only (one shared 2-minute cooldown), counted per night, never reminded
-  { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perNight = 5, roles = { melee = true, tank = true, ranged = true, feral = true } },
-  { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perNight = 5, roles = SPELL },
-  { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perNight = 2 },
-  { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perNight = 3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
+  -- Potions: stock only (one shared 2-minute cooldown, Forever item category 4), counted per prog pull,
+  -- never reminded. Shares: a mana user drinks on most pulls that last; a tank splits the cooldown between
+  -- rage (openers) and healing; everyone keeps Free Action for the fights that root or stun.
+  { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = { default = 0.3, tank = 0.35 }, roles = { melee = true, tank = true, ranged = true, feral = true } },
+  { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = 0.8, roles = SPELL },
+  { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perPull = 0.15 },
+  { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perPull = 0.5, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
+  -- Runes: their own 2-minute cooldown (item category 1153), shared by both, so a mana user takes one
+  -- beside a potion. Each costs 600-1000 health.
+  { id = 12662, name = "Demonic Rune", family = "potion", pool = "rune", poolLabel = "Demonic or Dark Rune", stats = {}, perPull = 0.8, roles = SPELL },
+  { id = 20520, name = "Dark Rune", family = "potion", pool = "rune", stats = {}, perPull = 0.8, roles = SPELL },
 }
 
 -- Each spec's role. A spec name some classes share (PROTECTION, HOLY, RESTORATION) gets one role; an
@@ -133,8 +147,10 @@ ns.ConsumableRoleAlso = { feral = "melee", bear = "tank" }
 -- Fist weapons (13) aren't listed: which stone they take isn't checked, so both are offered.
 ns.WeaponEdge = { [0] = "sharp", [1] = "sharp", [4] = "blunt", [5] = "blunt", [6] = "sharp", [7] = "sharp",
   [8] = "sharp", [10] = "blunt", [15] = "sharp" }
--- Extra potions for a role beyond the catalog's own roles (feral shifts on mana; hunters shoot on it).
-ns.ConsumableExtraPotions = { feral = { [13444] = 3 }, ranged = { [13444] = 3 } }
+-- Extra potions for a role beyond the catalog's own roles, as per-pull shares (feral shifts on mana;
+-- hunters shoot on it): about every other pull, a mana potion and a rune.
+local MANA_HALF = { [13444] = 0.5, [12662] = 0.5, [20520] = 0.5 }
+ns.ConsumableExtraPotions = { feral = MANA_HALF, ranged = MANA_HALF }
 
 -- Untested on Forever: whether two buffs' crit both count (Mongoose with Grizzly). Until tested,
 -- shared crit is a conflict; set to true once confirmed.

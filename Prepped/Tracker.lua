@@ -36,7 +36,7 @@ end
 local function addConsumables(lines, slots)
   for _, c in ipairs(slots or {}) do
     if c.item and not c.unknown and c.have < c.need then
-      lines[#lines + 1] = { kind = "consumable", text = c.item.name .. " " .. c.have .. "/" .. c.need, itemID = c.item.id }
+      lines[#lines + 1] = { kind = "consumable", text = (c.label or c.item.name) .. " " .. c.have .. "/" .. c.need, itemID = c.item.id }
     end
   end
 end
