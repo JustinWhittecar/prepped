@@ -399,6 +399,36 @@ do
   T.eq("data: bear Greater Fortitude", has("FERAL_BEAR", "DRUID", "Elixir of Greater Fortitude"), true)
 end
 
+-- The guild sheet's items (2026-12-02): Greater Stoneshield and Gift of Arthas for tanks, Major Frenzy for
+-- melee, Clam Linguine (Savory Turtle Stew's Well Fed spell, 1248398) for everyone.
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local function get(spec, class, name)
+    local role = d.ConsumableRoles[spec]
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role],
+      extra = d.ConsumableExtraPotions[role], class = class })) do
+      if e.name == name then return e end
+    end
+  end
+  T.eq("data: bear Stoneshield", get("FERAL_BEAR", "DRUID", "Greater Stoneshield Potion").perPull, 0.25)
+  T.eq("data: prot paladin Stoneshield", get("PROTECTION", "PALADIN", "Greater Stoneshield Potion") ~= nil, true)
+  T.eq("data: cat no Stoneshield", get("FERAL_CAT", "DRUID", "Greater Stoneshield Potion"), nil)
+  T.eq("data: bear rage share", get("FERAL_BEAR", "DRUID", "Mighty Rage Potion").perPull, 0.3)
+  T.eq("data: bear healing share", get("FERAL_BEAR", "DRUID", "Major Healing Potion").perPull, 0.3)
+  T.eq("data: cat Frenzy share", get("FERAL_CAT", "DRUID", "Major Frenzy Potion").perPull, 0.2)
+  T.eq("data: cat mana share", get("FERAL_CAT", "DRUID", "Major Mana Potion").perPull, 0.35)
+  T.eq("data: fury Frenzy share", get("FURY", "WARRIOR", "Major Frenzy Potion").perPull, 0.55)
+  T.eq("data: bear no Frenzy", get("FERAL_BEAR", "DRUID", "Major Frenzy Potion"), nil)
+  T.eq("data: mage no Frenzy", get("FIRE", "MAGE", "Major Frenzy Potion"), nil)
+  local gift = get("FERAL_BEAR", "DRUID", "Gift of Arthas")
+  T.eq("data: bear Gift of Arthas", gift and gift.always, true)
+  T.eq("data: Gift of Arthas drops on death", gift and gift.persists, nil)
+  T.eq("data: cat no Gift of Arthas", get("FERAL_CAT", "DRUID", "Gift of Arthas"), nil)
+  local clam = get("FERAL_BEAR", "DRUID", "Clam Linguine")
+  T.eq("data: Clam Linguine stamina food", clam and clam.family .. clam.stats.Stamina, "food20")
+  T.eq("data: Clam Linguine persists", clam and clam.persists, true)
+end
+
 -- Major Troll's Blood Elixir isn't in the game yet (user 2026-11-30): every spec gets the plain one.
 do
   local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")

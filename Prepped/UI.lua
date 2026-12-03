@@ -806,7 +806,8 @@ local function buildOptions()
     AttackPower = "Attack power", MeleeCrit = "Crit", SpellCrit = "Spell crit", Armor = "Armor", Health = "Health",
     Stamina = "Stamina", SpellPower = "Spell power", ShadowPower = "Shadow power", NaturePower = "Nature power",
     HolyPower = "Holy power", FrostPower = "Frost power", FirePower = "Fire power", HealingPower = "Healing",
-    Intellect = "Intellect", Spirit = "Spirit", Mp5 = "Mana regen", Hp5 = "Health regen" }
+    Intellect = "Intellect", Spirit = "Spirit", Mp5 = "Mana regen", Hp5 = "Health regen",
+    ShadowResistance = "Shadow resistance" }
   -- The choices for the spec: { key, label, ranked entries }, flask first, food, extra food and weapon last.
   local function choices(spec, ws)
     local catalog = Core.consumablesFor(spec)
