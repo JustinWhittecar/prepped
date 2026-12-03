@@ -66,6 +66,10 @@ ns.ConsumableCatalog = {
   { id = 10305, name = "Scroll of Protection IV", family = "buff", stats = { Armor = 240 }, duration = 30 * M, roles = TANK },
   { id = 10307, name = "Scroll of Stamina IV", family = "buff", stats = { Stamina = 16 }, duration = 30 * M, roles = TANK },
   { id = 21151, name = "Rumsey Rum Black Label", family = "buff", stats = { Stamina = 15 }, duration = 15 * M, roles = TANK },
+  -- Shadow resistance: no sim weighs it, so it's planned at 0 points like health regen (`always`). Its
+  -- other half (an attacker that strikes you has a 30% chance to take +8 damage per hit for 3 min) helps
+  -- the raid, which is why tanks take it (Forever tooltip, 2026-12-02).
+  { id = 9088, name = "Gift of Arthas", family = "buff", stats = { ShadowResistance = 10 }, duration = 30 * M, roles = TANK, always = true },
   -- Health regen: no sim weighs it, so these are always planned at 0 points (`always`). They are elixirs
   -- on Forever (ProfPlanner names them so), not potions: no potion cooldown. Major's 20 per 5 sec for an
   -- hour is RankedBoost's (2026-11-24); the plain one's 12 per 5 sec for an hour is its Forever tooltip
@@ -93,6 +97,8 @@ ns.ConsumableCatalog = {
   { id = 20452, name = "Smoked Desert Dumplings", family = "food", stats = { Strength = 20 }, duration = 15 * M, persists = true },
   { id = 250072, name = "Swiftstrike Steak", family = "food", stats = { Agility = 20 }, duration = 15 * M, persists = true },
   { id = 250068, name = "Savory Turtle Stew", family = "food", stats = { Stamina = 20 }, duration = 15 * M, persists = true },
+  -- Same Well Fed spell as Savory Turtle Stew (1248398, ItemEffect build 1.60.1.71139).
+  { id = 250081, name = "Clam Linguine", family = "food", stats = { Stamina = 20 }, duration = 15 * M, persists = true },
   { id = 21023, name = "Dirge's Kickin' Chimaerok Chops", family = "food", stats = { Stamina = 25 }, duration = 15 * M },
   { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, persists = true, roles = SPELL },
   { id = 249870, name = "Sage's Tea", family = "food", stats = { HealingPower = 44 }, duration = 15 * M, persists = true, roles = HEALER },
@@ -114,11 +120,16 @@ ns.ConsumableCatalog = {
 
   -- Potions: stock only (one shared 2-minute cooldown, Forever item category 4), counted per prog pull,
   -- never reminded. Shares: a mana user drinks on most pulls that last; a tank splits the cooldown between
-  -- rage (openers) and healing; everyone keeps Free Action for the fights that root or stun.
-  { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = { default = 0.3, tank = 0.35 }, roles = { melee = true, tank = true, ranged = true, feral = true } },
+  -- rage (openers), healing and Stoneshield; melee spend what's left on Frenzy (cat less: it shifts on
+  -- mana); everyone keeps Free Action for the fights that root or stun. Greater Stoneshield (item
+  -- category 4) and Major Frenzy (spell category 4, 2 min) share the cooldown: Forever client tables,
+  -- build 1.60.1.71139, read 2026-12-02. Major Frenzy is Forever's own: +80 attack power for 30 sec.
+  { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = 0.3, roles = { melee = true, tank = true, ranged = true, feral = true } },
   { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = 0.8, roles = SPELL },
   { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perPull = 0.15 },
-  { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perPull = 0.5, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
+  { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perPull = 0.3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
+  { id = 13455, name = "Greater Stoneshield Potion", family = "potion", stats = {}, perPull = 0.25, roles = TANK },
+  { id = 250943, name = "Major Frenzy Potion", family = "potion", stats = {}, perPull = { default = 0.55, feral = 0.2 }, roles = { melee = true } },
   -- Runes: their own 2-minute cooldown (item category 1153), shared by both, so a mana user takes one
   -- beside a potion. Each costs 600-1000 health.
   { id = 12662, name = "Demonic Rune", family = "potion", pool = "rune", poolLabel = "Demonic or Dark Rune", stats = {}, perPull = 0.8, roles = SPELL },
@@ -148,9 +159,12 @@ ns.ConsumableRoleAlso = { feral = "melee", bear = "tank" }
 ns.WeaponEdge = { [0] = "sharp", [1] = "sharp", [4] = "blunt", [5] = "blunt", [6] = "sharp", [7] = "sharp",
   [8] = "sharp", [10] = "blunt", [15] = "sharp" }
 -- Extra potions for a role beyond the catalog's own roles, as per-pull shares (feral shifts on mana;
--- hunters shoot on it): about every other pull, a mana potion and a rune.
-local MANA_HALF = { [13444] = 0.5, [12662] = 0.5, [20520] = 0.5 }
-ns.ConsumableExtraPotions = { feral = MANA_HALF, ranged = MANA_HALF }
+-- hunters shoot on it): a rune about every other pull, and a mana potion as often as the cooldown allows
+-- (cat leaves a share for Major Frenzy).
+ns.ConsumableExtraPotions = {
+  feral = { [13444] = 0.35, [12662] = 0.5, [20520] = 0.5 },
+  ranged = { [13444] = 0.5, [12662] = 0.5, [20520] = 0.5 },
+}
 
 -- Untested on Forever: whether two buffs' crit both count (Mongoose with Grizzly). Until tested,
 -- shared crit is a conflict; set to true once confirmed.

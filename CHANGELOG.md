@@ -4,6 +4,16 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Greater Stoneshield Potion for tanks and Major Frenzy Potion (Forever's +80 attack power for 30 sec)
+  for melee. Both share the potion cooldown, so the shares per pull move: a tank now splits it as
+  Mighty Rage 0.3, Major Healing 0.3, Stoneshield 0.25 and Free Action 0.15; other melee spend what's
+  left on Frenzy (0.55); a cat takes Frenzy on 0.2 of pulls and a mana potion on 0.35 (was 0.5).
+- Gift of Arthas for tanks: +10 shadow resistance, and attackers can catch a disease that makes them
+  take more damage. No sim weighs either, so like Troll's Blood it's planned at 0 points.
+- Clam Linguine: +20 Stamina, the same Well Fed buff as Savory Turtle Stew.
+
 ## [0.9.0-beta] - 2026-12-02
 
 Class buffs that clash with consumables: Arcane Intellect and Power Word: Fortitude.
