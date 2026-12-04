@@ -94,4 +94,9 @@ T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank
   stats = { StatAgility = 15, StatArmor = 120.5 } } }),
   '[\n{"filtered":"reputation","id":102,"name":"Rep \\"Helm\\"","slot":"head","stats":{"StatAgility":15,"StatArmor":120.5},"weightRank":1}\n]\n')
 
+-- A two-hander's flag goes over as a JSON boolean.
+local ok2, js = pcall(X.json, { { id = 18420, name = "Bonecrusher", slot = "main hand", weightRank = 1, twoHand = true, stats = {} } })
+T.eq("json boolean", ok2 and js or tostring(js),
+  '[\n{"id":18420,"name":"Bonecrusher","slot":"main hand","stats":{},"twoHand":true,"weightRank":1}\n]\n')
+
 T.done()

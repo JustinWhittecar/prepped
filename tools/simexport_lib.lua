@@ -70,6 +70,8 @@ local function encode(v)
   local t = type(v)
   if t == "number" then
     return v == math.floor(v) and string.format("%d", v) or string.format("%.14g", v)
+  elseif t == "boolean" then
+    return tostring(v)
   elseif t == "string" then
     local esc = v:gsub('[%c"\\]', function(ch)
       if ch == '"' or ch == "\\" then return "\\" .. ch end
