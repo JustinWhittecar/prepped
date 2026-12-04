@@ -60,4 +60,32 @@ function X.candidates(Bis, opts)
   return out
 end
 
+local function encode(v)
+  local t = type(v)
+  if t == "number" then
+    return v == math.floor(v) and string.format("%d", v) or string.format("%.14g", v)
+  elseif t == "string" then
+    local esc = v:gsub('[%c"\\]', function(ch)
+      if ch == '"' or ch == "\\" then return "\\" .. ch end
+      return string.format("\\u%04x", ch:byte())
+    end)
+    return '"' .. esc .. '"'
+  elseif t == "table" then
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local parts = {}
+    for _, k in ipairs(keys) do parts[#parts + 1] = encode(tostring(k)) .. ":" .. encode(v[k]) end
+    return "{" .. table.concat(parts, ",") .. "}"
+  end
+  error("can't encode a " .. t)
+end
+
+-- The candidates as JSON for prepped-sim (crosscheck.Candidate): one per line, keys sorted.
+function X.json(cands)
+  local lines = {}
+  for i, c in ipairs(cands) do lines[i] = encode(c) end
+  return "[\n" .. table.concat(lines, ",\n") .. "\n]\n"
+end
+
 return X

@@ -76,4 +76,9 @@ T.eq("candidates", table.concat(rows, " | "),
   "head 1 102 Rep Helm reputation StatAgility=15 | head 2 103 Strong Helm - StatStrength=25 | " ..
   "head 3 101 Plain Helm - StatAgility=10 | finger 1 301 Band - StatAgility=4")
 
+-- JSON for prepped-sim's crosscheck.Candidate (field names are its json tags). Keys sorted, so the file diffs cleanly.
+T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank = 1, filtered = "reputation",
+  stats = { StatAgility = 15, StatArmor = 120.5 } } }),
+  '[\n{"filtered":"reputation","id":102,"name":"Rep \\"Helm\\"","slot":"head","stats":{"StatAgility":15,"StatArmor":120.5},"weightRank":1}\n]\n')
+
 T.done()
