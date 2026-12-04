@@ -45,16 +45,22 @@ local FILTERS = { pvp = true, reputation = true, profession = true, darkmoon = t
 
 -- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
 -- with every filter on and showFiltered, so what a filter hides is kept, tagged `filtered` with its name.
--- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filtered, stats (upstream's) }.
+-- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filtered, stats (upstream's),
+-- setID (opts.sets: the item set it is in), twoHand }.
 function X.candidates(Bis, opts)
   local o = {}
   for k, v in pairs(opts) do o[k] = v end
   o.filters, o.showFiltered = FILTERS, true
+  local setOf = {}
+  for setID, set in pairs(opts.sets or {}) do
+    for id in pairs(set.items or {}) do setOf[id] = setID end
+  end
   local out = {}
   for _, g in ipairs(GROUPS) do
     for rank, c in ipairs(Bis.candidates(o, g[1])) do
       out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filtered = c.filtered,
-        stats = X.stats(c.item.stats or {}) }
+        stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
+        twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil }
     end
   end
   return out

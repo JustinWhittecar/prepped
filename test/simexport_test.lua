@@ -76,6 +76,19 @@ T.eq("candidates", table.concat(rows, " | "),
   "head 1 102 Rep Helm reputation StatAgility=15 | head 2 103 Strong Helm - StatStrength=25 | " ..
   "head 3 101 Plain Helm - StatAgility=10 | finger 1 301 Band - StatAgility=4")
 
+-- What the search groups by: a two-hander (it fills both hands) and the item set a piece belongs to.
+cands = X.candidates(ns.Bis, {
+  items = {
+    [401] = item("Big Club", "INVTYPE_2HWEAPON", { Strength = 30 }),
+    [402] = item("Set Hood", "INVTYPE_HEAD", { Agility = 5 }),
+  },
+  weightSet = CAT,
+  sets = { [77] = { items = { [402] = true }, bonuses = {} } },
+})
+rows = {}
+for _, c in ipairs(cands) do rows[#rows + 1] = c.id .. " twoHand=" .. tostring(c.twoHand) .. " setID=" .. tostring(c.setID) end
+T.eq("groups", table.concat(rows, " | "), "402 twoHand=nil setID=77 | 401 twoHand=true setID=nil")
+
 -- JSON for prepped-sim's crosscheck.Candidate (field names are its json tags). Keys sorted, so the file diffs cleanly.
 T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank = 1, filtered = "reputation",
   stats = { StatAgility = 15, StatArmor = 120.5 } } }),
