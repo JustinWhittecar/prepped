@@ -499,6 +499,12 @@ local function bisOpts(spec, set)
   }
 end
 
+-- The inputs Prepped ranks a spec's gear from (tools/sim_export.lua hands them to prepped-sim), or nil.
+function Core.bisOptions(spec)
+  local set = Core.data() and weightSet(spec)
+  return set and bisOpts(spec, set)
+end
+
 -- BiS with your picks (auto = true: Prepped's own, without them).
 local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
