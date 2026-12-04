@@ -35,4 +35,29 @@ function X.stats(stats)
   return out
 end
 
+-- One list per slot group, in paper-doll order: the second ring and trinket slots share the first's list.
+local GROUPS = {
+  { 1, "head" }, { 2, "neck" }, { 3, "shoulder" }, { 15, "back" }, { 5, "chest" }, { 9, "wrist" }, { 10, "hands" },
+  { 6, "waist" }, { 7, "legs" }, { 8, "feet" }, { 11, "finger" }, { 13, "trinket" },
+  { 16, "main hand" }, { 17, "off hand" }, { 18, "ranged" },
+}
+local FILTERS = { pvp = true, reputation = true, profession = true, darkmoon = true }
+
+-- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
+-- with every filter on and showFiltered, so what a filter hides is kept, tagged `filtered` with its name.
+-- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filtered, stats (upstream's) }.
+function X.candidates(Bis, opts)
+  local o = {}
+  for k, v in pairs(opts) do o[k] = v end
+  o.filters, o.showFiltered = FILTERS, true
+  local out = {}
+  for _, g in ipairs(GROUPS) do
+    for rank, c in ipairs(Bis.candidates(o, g[1])) do
+      out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filtered = c.filtered,
+        stats = X.stats(c.item.stats or {}) }
+    end
+  end
+  return out
+end
+
 return X

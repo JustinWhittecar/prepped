@@ -51,4 +51,29 @@ local ok, err = pcall(X.stats, { Agility = 3, Haste = 1 })
 T.eq("unknown stat fails", ok, false)
 T.eq("unknown stat named", tostring(err):match("no upstream rule for stat Haste") ~= nil, true)
 
+-- The candidate list: each slot's items best first by Prepped's weights, with what a filter hides kept and
+-- tagged with the filter, stats in upstream's terms. Rings are one list, not two.
+local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "Bis.lua")
+local CAT = { weights = { Agility = 2, Strength = 1 }, source = { kind = "sim" } }
+local function item(name, slot, stats)
+  return { name = name, slot = slot, stats = stats, req = 60, sources = { { type = "boss" } } }
+end
+local cands = X.candidates(ns.Bis, {
+  items = {
+    [101] = item("Plain Helm", "INVTYPE_HEAD", { Agility = 10 }),        -- 20
+    [102] = item("Rep Helm", "INVTYPE_HEAD", { Agility = 15 }),          -- 30, reputation
+    [103] = item("Strong Helm", "INVTYPE_HEAD", { Strength = 25 }),      -- 25
+    [301] = item("Band", "INVTYPE_FINGER", { Agility = 4 }),
+  },
+  weightSet = CAT,
+  tagged = { reputation = { [102] = true } },
+})
+local rows = {}
+for _, c in ipairs(cands) do
+  rows[#rows + 1] = table.concat({ c.slot, c.weightRank, c.id, c.name, c.filtered or "-", line(c.stats) }, " ")
+end
+T.eq("candidates", table.concat(rows, " | "),
+  "head 1 102 Rep Helm reputation StatAgility=15 | head 2 103 Strong Helm - StatStrength=25 | " ..
+  "head 3 101 Plain Helm - StatAgility=10 | finger 1 301 Band - StatAgility=4")
+
 T.done()
