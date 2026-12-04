@@ -19,15 +19,16 @@ local LEVEL = 60
 -- SimGear doesn't mark reputation or profession bind-on-pickup items, so those come from
 -- Prepped's lists (tagged.reputation, tagged.profession: {[id] = true}). tagged.unavailable
 -- is always excluded.
+-- Why an item is left out: "unavailable" (not obtainable before raids on Forever, whatever the filters:
+-- data/Excluded.lua), else the filter that hides it ("pvp", "reputation", "profession", "darkmoon"), or nil.
 local function excluded(id, item, filters, tagged)
-  -- Not obtainable before raids on Forever, whatever the filters (data/Excluded.lua).
-  if tagged and tagged.unavailable and tagged.unavailable[id] then return true end
-  if not filters then return false end
-  if filters.pvp and (item.pvp or item.pvpRank) then return true end
+  if tagged and tagged.unavailable and tagged.unavailable[id] then return "unavailable" end
+  if not filters then return nil end
+  if filters.pvp and (item.pvp or item.pvpRank) then return "pvp" end
   for _, kind in ipairs({ "reputation", "profession", "darkmoon" }) do
-    if filters[kind] and tagged and tagged[kind] and tagged[kind][id] then return true end
+    if filters[kind] and tagged and tagged[kind] and tagged[kind][id] then return kind end
   end
-  return false
+  return nil
 end
 
 local function value(id, item, weightSet)
@@ -174,8 +175,12 @@ local function rank(opts)
   for id, item in pairs(opts.items) do
     -- No known source: a test item, unreleased raid loot or a Forever item not yet found in game.
     local known = opts.owned or (type(item.sources) == "table" and #item.sources > 0)
-    if known and (item.req or 0) <= LEVEL and (opts.owned or not excluded(id, item, opts.filters, opts.tagged)) then
-      local c = { id = id, item = item, points = value(id, item, opts.weightSet), tie = opts.prefer and opts.prefer[id] and 1 or nil }
+    -- opts.showFiltered (the pick menu): what a filter hides is kept, marked with the filter's name.
+    local why = not opts.owned and excluded(id, item, opts.filters, opts.tagged) or nil
+    local shown = not why or (opts.showFiltered and why ~= "unavailable")
+    if known and (item.req or 0) <= LEVEL and shown then
+      local c = { id = id, item = item, points = value(id, item, opts.weightSet), tie = opts.prefer and opts.prefer[id] and 1 or nil,
+        filtered = why }
       local slots = SLOTS[item.slot]
       if slots then
         local list = ranked[slots[1]] or { slots = slots }
@@ -214,7 +219,8 @@ local function pins(opts)
   return out
 end
 
--- The choices for one inventory slot, best first: what the filters allow, for the pick menu.
+-- The choices for one inventory slot, best first: what the filters allow, for the pick menu, and with
+-- opts.showFiltered what they hide too (each marked `filtered`; items not in the game stay out).
 -- The main hand lists two-handers too; the off hand is valued as an off hand.
 function Bis.candidates(opts, inv)
   local ranked, weapons = rank(opts)

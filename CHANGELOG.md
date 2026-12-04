@@ -14,6 +14,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   take more damage. No sim weighs either, so like Troll's Blood it's planned at 0 points.
 - Clam Linguine: +20 Stamina, the same Well Fed buff as Savory Turtle Stew.
 
+### Changed
+
+- The slot panel's pick menu (right-click a slot) now lists the items your filters hide too, marked
+  with the filter, e.g. "(85%, filtered: reputation)", so you can pick one without typing
+  `/prep pick`. Prepped's own BiS still follows the filters. Items not in the game yet stay out.
+
 ## [0.9.0-beta] - 2026-12-02
 
 Class buffs that clash with consumables: Arcane Intellect and Power Word: Fortitude.

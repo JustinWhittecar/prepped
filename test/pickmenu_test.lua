@@ -22,7 +22,7 @@ _G.MenuUtil = { CreateContextMenu = function(_, build) entries = {}; build(nil, 
 
 local C = ns.Core
 C.view = { spec = "FERAL_CAT" }
-C.pickChoices = function() return { { id = 10, share = 1 }, { id = 20, share = 0.93 } }, 10 end
+C.pickChoices = function() return { { id = 10, share = 1 }, { id = 20, share = 0.93 }, { id = 40, share = 0.8, filtered = "reputation" } }, 10 end
 C.pickFor = function() return 30 end -- a pick typed with /prep pick, not in the list
 C.setPick = function() end
 T.load(ns, "SlotPanelUI.lua")
@@ -39,6 +39,7 @@ local function shown(text)
 end
 T.eq("BiS entry: its item's tooltip", shown("Prepped's BiS (Item10)"), 10)
 T.eq("listed item: its tooltip", shown("Item20 (93%)"), 20)
+T.eq("filtered item: listed with its filter", shown("Item40 (80%, filtered: reputation)"), 40)
 T.eq("typed pick: its tooltip", shown("Item30 (typed)"), 30)
 T.eq("title has no tooltip", entries["Others: /prep pick chest <item link>"].tooltip, nil)
 

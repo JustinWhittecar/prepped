@@ -223,8 +223,8 @@ local function build()
   end
 end
 
--- Your pick for a slot: Prepped's BiS, or one of the best items the filters allow (with its share
--- of the BiS's points). An item outside the list can be picked with /prep pick <slot> <item link>.
+-- Your pick for a slot: Prepped's BiS, or one of the best items (with its share of the BiS's points),
+-- those your filters hide included and marked with the filter. An item outside the list can be picked with /prep pick <slot> <item link>.
 function SlotPanelUI.pickMenu(owner, inv)
   local spec = Core.view and Core.view.spec
   if not spec then return end
@@ -250,7 +250,10 @@ function SlotPanelUI.pickMenu(owner, inv)
     local listed = false
     for _, c in ipairs(list) do
       if c.id ~= autoID then
-        local share = c.share and string.format(" (%d%%)", math.floor(c.share * 100 + 0.5)) or ""
+        local notes = {}
+        if c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
+        if c.filtered then notes[#notes + 1] = "filtered: " .. c.filtered end
+        local share = #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
         withTooltip(root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id)), c.id)
       end
       if c.id == current then listed = true end

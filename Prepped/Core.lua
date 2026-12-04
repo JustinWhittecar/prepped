@@ -535,8 +535,9 @@ function Core.pickFor(spec, inv)
   return p and p[inv]
 end
 
--- The pick menu for a slot: up to n of the best items the filters allow, each { id, name, points,
--- share = points / Prepped's BiS points }. Also says whether an item can be scored (/prep pick).
+-- The pick menu for a slot: up to n of the best items, each { id, name, points, share = points /
+-- Prepped's BiS points, filtered = the filter that keeps it out of BiS, if any }: a filtered item can
+-- still be your pick. Also says whether an item can be scored (/prep pick).
 function Core.pickChoices(spec, inv, n)
   local d = Core.data()
   local set = d and spec and weightSet(spec)
@@ -544,9 +545,12 @@ function Core.pickChoices(spec, inv, n)
   local auto = bisFor(spec, set, true)[inv]
   local top = auto and auto.points or 0
   local out = {}
-  for i, c in ipairs(ns.Bis.candidates(bisOpts(spec, set), inv)) do
+  local opts = bisOpts(spec, set)
+  opts.showFiltered = true
+  for i, c in ipairs(ns.Bis.candidates(opts, inv)) do
     if i > (n or 15) then break end
-    out[i] = { id = c.id, name = c.item.name or ("item " .. c.id), points = c.points, share = top > 0 and c.points / top or nil }
+    out[i] = { id = c.id, name = c.item.name or ("item " .. c.id), points = c.points, share = top > 0 and c.points / top or nil,
+      filtered = c.filtered }
   end
   return out, auto and auto.id
 end

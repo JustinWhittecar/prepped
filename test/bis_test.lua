@@ -275,6 +275,20 @@ T.eq("two-hander drops the off hand pin", bis[17], nil)
 local list = B.candidates({ items = pinItems, weightSet = CAT, filters = { pvp = true } }, 7)
 T.eq("candidates best first", list[1] and list[1].id, 901)
 T.eq("filtered item not offered", #list, 2)
+-- The pick menu also lists what the filters hide (you may want it anyway), named by the filter that hides
+-- it; items not in the game (tagged unavailable) stay out.
+local hidden = {}
+for id, it in pairs(pinItems) do hidden[id] = it end
+hidden[906] = item("INVTYPE_LEGS", { Agility = 15 }) -- 30, reputation
+hidden[907] = item("INVTYPE_LEGS", { Agility = 40 }) -- 80, not in the game
+local tagged = { reputation = { [906] = true }, unavailable = { [907] = true } }
+list = B.candidates({ items = hidden, weightSet = CAT, filters = { pvp = true, reputation = true }, tagged = tagged, showFiltered = true }, 7)
+local function line(l) local o = {} for _, c in ipairs(l) do o[#o + 1] = c.id .. (c.filtered and (":" .. c.filtered) or "") end return table.concat(o, ",") end
+T.eq("filtered items listed, named by filter", line(list), "901,902:pvp,906:reputation,905")
+list = B.candidates({ items = hidden, weightSet = CAT, filters = { pvp = true, reputation = true }, tagged = tagged }, 7)
+T.eq("without showFiltered: still hidden", line(list), "901,905")
+bis = B.pick({ items = hidden, weightSet = CAT, filters = { pvp = true, reputation = true }, tagged = tagged, locked = { [7] = 906 } })
+T.eq("a filtered item can be your pick", bis[7] and bis[7].id, 906)
 list = B.candidates({ items = pinWeapons, weightSet = CAT }, 16)
 T.eq("main hand offers two-handers too", list[1] and list[1].id, 921)
 T.eq("and main hands", #list, 2)
