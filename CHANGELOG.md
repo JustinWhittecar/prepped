@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.10.0-beta] - 2026-12-04
+
+More consumables, a pick menu that lists filtered items, and tooltips that say when you already have an item.
+
 ### Added
 
 - Greater Stoneshield Potion for tanks and Major Frenzy Potion (Forever's +80 attack power for 30 sec)
