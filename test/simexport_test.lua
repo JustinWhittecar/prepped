@@ -117,4 +117,20 @@ local ok2, js = pcall(X.json, { { id = 18420, name = "Bonecrusher", slot = "main
 T.eq("json boolean", ok2 and js or tostring(js),
   '[\n{"id":18420,"name":"Bonecrusher","slot":"main hand","stats":{},"twoHand":true,"weightRank":1}\n]\n')
 
+-- Consumables: Prepped's plan rows in order (class buffs come from the raid, so they aren't rows). The weapon row
+-- becomes every weapon buff open to the spec, the plan's pick first, then by score: the sim fits one to the main hand.
+do
+  local function e(id, name, family, ap) return { id = id, name = name, family = family, stats = { AttackPower = ap } } end
+  local steak, stone, weight, oil = e(1, "Steak", "food", 0), e(2, "Sharp Stone", "weapon", 112), e(3, "Weightstone", "weapon", 112), e(4, "Oil", "weapon", 40)
+  local plan = { rows = {
+    { slot = "food", item = steak }, { slot = "weapon", item = stone },
+    { slot = "potion", item = e(5, "Rune", "potion", 0), pool = { 5, 6 } },
+  }, classBuffs = { { id = "ai", name = "Arcane Intellect" } } }
+  local rows = {}
+  for _, c in ipairs(X.consumables(plan, { steak, oil, stone, weight }, function(st) return st.AttackPower or 0 end)) do
+    rows[#rows + 1] = c.id .. " " .. c.name .. " " .. c.family
+  end
+  T.eq("consumables", table.concat(rows, " | "), "1 Steak food | 2 Sharp Stone weapon | 3 Weightstone weapon | 4 Oil weapon | 5 Rune potion")
+end
+
 T.done()

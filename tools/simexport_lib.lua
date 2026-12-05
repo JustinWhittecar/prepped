@@ -77,6 +77,31 @@ function X.candidates(Bis, opts)
   return out
 end
 
+-- The consumables for the sim (spec §4): the plan's rows in order (Consumables.plan, so its role, floor and Jujus rules
+-- hold), each { id, name, family }. Class buffs come from the raid and aren't rows. The weapon row becomes every weapon
+-- buff in the spec's catalog, the plan's pick first, then best by score(stats): which one fits depends on the weapon
+-- the sim picks, so prepped-sim takes the first that fits the main hand.
+function X.consumables(plan, catalog, score)
+  local out = {}
+  local function add(e) out[#out + 1] = { id = e.id, name = e.name, family = e.family } end
+  for _, r in ipairs(plan.rows) do
+    add(r.item)
+    if r.slot == "weapon" then
+      local others = {}
+      for _, e in ipairs(catalog) do
+        if e.family == "weapon" and e.id ~= r.item.id then others[#others + 1] = e end
+      end
+      table.sort(others, function(a, b)
+        local sa, sb = score(a.stats or {}), score(b.stats or {})
+        if sa ~= sb then return sa > sb end
+        return a.id < b.id
+      end)
+      for _, e in ipairs(others) do add(e) end
+    end
+  end
+  return out
+end
+
 local function encode(v)
   local t = type(v)
   if t == "number" then
