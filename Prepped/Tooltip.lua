@@ -104,6 +104,11 @@ function Tooltip.isUpgrade(r)
   return type(r) == "table" and not r.worn and r.gain ~= nil and r.gain >= SHOWN_GAIN
 end
 
+-- For an item you have: where it is, said in place of its source. nil when worn (the Prepped line says
+-- "worn") or not owned. place: Core.itemPlace's "worn", "bags", "bank" or nil.
+local OWNED = { bags = "In your bags", bank = "In your bank" }
+function Tooltip.ownedLine(place) return OWNED[place] end
+
 -- The tooltip text. label: a spec's short name, for the other spec's line; nil for the active one.
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
 function Tooltip.line(label, r, arrow)

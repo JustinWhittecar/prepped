@@ -917,15 +917,22 @@ function Core.specContext(spec, choice, pkey)
   return ctx
 end
 
+-- Where you have an item: "worn", "bags", "bank" (and not in your bags), or nil.
+function Core.itemPlace(id)
+  local isEquipped = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem -- 12.x dropped the global
+  if isEquipped and isEquipped(id) then return "worn" end
+  if itemCount(id, false) > 0 then return "bags" end
+  if itemCount(id, true) > 0 then return "bank" end
+end
+
 -- The whole view ---------------------------------------------------------------------------------------------
 local function blockers()
   return ns.Attune.blockers({
     raids = { "ONYXIA" }, -- the raids open on Forever, whatever the content target
     faction = UnitFactionGroup("player"),
     itemPlace = function(id)
-      local isEquipped = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem -- 12.x dropped the global
-      if (isEquipped and isEquipped(id)) or itemCount(id, false) > 0 then return "bags" end
-      if itemCount(id, true) > 0 then return "bank" end
+      local place = Core.itemPlace(id)
+      return place == "worn" and "bags" or place -- worn is carried, as bags are
     end,
     questDone = function(q) return C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(q) or false end,
   })
