@@ -70,7 +70,7 @@ local cands = X.candidates(ns.Bis, {
 })
 local rows = {}
 for _, c in ipairs(cands) do
-  rows[#rows + 1] = table.concat({ c.slot, c.weightRank, c.id, c.name, c.filtered or "-", line(c.stats) }, " ")
+  rows[#rows + 1] = table.concat({ c.slot, c.weightRank, c.id, c.name, c.filters and table.concat(c.filters, ",") or "-", line(c.stats) }, " ")
 end
 T.eq("candidates", table.concat(rows, " | "),
   "head 1 102 Rep Helm reputation StatAgility=15 | head 2 103 Strong Helm - StatStrength=25 | " ..
@@ -89,10 +89,28 @@ rows = {}
 for _, c in ipairs(cands) do rows[#rows + 1] = c.id .. " twoHand=" .. tostring(c.twoHand) .. " setID=" .. tostring(c.setID) end
 T.eq("groups", table.concat(rows, " | "), "402 twoHand=nil setID=77 | 401 twoHand=true setID=nil")
 
+-- Every filter that hides an item, not just the first: a reputation recipe that binds on pickup is both.
+cands = X.candidates(ns.Bis, {
+  items = {
+    [601] = item("Rep Craft", "INVTYPE_HEAD", { Agility = 9 }),
+    [602] = item("Marshal's Cap", "INVTYPE_HEAD", { Agility = 8 }),
+  },
+  weightSet = CAT,
+  tagged = { reputation = { [601] = true }, profession = { [601] = true } },
+})
+rows = {}
+for _, c in ipairs(cands) do rows[#rows + 1] = c.id .. " " .. table.concat(c.filters or {}, ",") end
+T.eq("all filters", table.concat(rows, " | "), "601 profession,reputation | 602 ")
+do
+  local pvp = X.candidates(ns.Bis, { items = { [603] = (function() local i = item("PvP Cap", "INVTYPE_HEAD", { Agility = 8 }); i.pvpRank = 13; return i end)() },
+    weightSet = CAT })
+  T.eq("pvp filter", table.concat(pvp[1].filters or {}, ","), "pvp")
+end
+
 -- JSON for prepped-sim's crosscheck.Candidate (field names are its json tags). Keys sorted, so the file diffs cleanly.
-T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank = 1, filtered = "reputation",
+T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank = 1, filters = { "reputation" },
   stats = { StatAgility = 15, StatArmor = 120.5 } } }),
-  '[\n{"filtered":"reputation","id":102,"name":"Rep \\"Helm\\"","slot":"head","stats":{"StatAgility":15,"StatArmor":120.5},"weightRank":1}\n]\n')
+  '[\n{"filters":["reputation"],"id":102,"name":"Rep \\"Helm\\"","slot":"head","stats":{"StatAgility":15,"StatArmor":120.5},"weightRank":1}\n]\n')
 
 -- A two-hander's flag goes over as a JSON boolean.
 local ok2, js = pcall(X.json, { { id = 18420, name = "Bonecrusher", slot = "main hand", weightRank = 1, twoHand = true, stats = {} } })

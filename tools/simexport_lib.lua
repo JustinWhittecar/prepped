@@ -43,9 +43,20 @@ local GROUPS = {
 }
 local FILTERS = { pvp = true, reputation = true, profession = true, darkmoon = true }
 
+-- Every filter that would hide the item (Bis names only the first), sorted; nil for none.
+local function filtersOf(id, item, tagged)
+  local out = {}
+  if item.pvp or item.pvpRank then out[#out + 1] = "pvp" end
+  for _, kind in ipairs({ "reputation", "profession", "darkmoon" }) do
+    if tagged and tagged[kind] and tagged[kind][id] then out[#out + 1] = kind end
+  end
+  table.sort(out)
+  return #out > 0 and out or nil
+end
+
 -- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
--- with every filter on and showFiltered, so what a filter hides is kept, tagged `filtered` with its name.
--- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filtered, stats (upstream's),
+-- with every filter on and showFiltered, so what a filter hides is kept, tagged `filters` with every filter's name.
+-- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filters, stats (upstream's),
 -- setID (opts.sets: the item set it is in), twoHand }.
 function X.candidates(Bis, opts)
   local o = {}
@@ -58,7 +69,7 @@ function X.candidates(Bis, opts)
   local out = {}
   for _, g in ipairs(GROUPS) do
     for rank, c in ipairs(Bis.candidates(o, g[1])) do
-      out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filtered = c.filtered,
+      out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filters = filtersOf(c.id, c.item, opts.tagged),
         stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
         twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil }
     end
@@ -79,6 +90,11 @@ local function encode(v)
     end)
     return '"' .. esc .. '"'
   elseif t == "table" then
+    if #v > 0 then -- a list: a JSON array, in order
+      local parts = {}
+      for i, x in ipairs(v) do parts[i] = encode(x) end
+      return "[" .. table.concat(parts, ",") .. "]"
+    end
     local keys = {}
     for k in pairs(v) do keys[#keys + 1] = k end
     table.sort(keys)
