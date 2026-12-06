@@ -33,6 +33,8 @@ Blackhand's Breadth and ranged hit.
   to-do is Spell Power instead of Grand Sorcerer.
 - Off-hand-only weapons (Left-Handed Claw, for example) are suggested for the off hand only to a class
   that can dual wield; Druids and Paladins no longer get one as BiS or in the pick menu.
+- The same off-hand-only weapons no longer show a "% of BiS" tooltip line or a bag upgrade arrow
+  for a class that can't dual wield.
 
 ## [0.10.0-beta] - 2026-12-04
 
