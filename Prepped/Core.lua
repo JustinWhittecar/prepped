@@ -176,8 +176,9 @@ local function unavailableItems()
   return unavailable
 end
 
--- Enchant recipes whose formula only drops in a raid aren't targets. Prepped's own copy of the
--- enchant table is filtered once; the full list stays for reading what you wear.
+-- Enchant recipes whose formula only drops in a raid aren't targets, nor the hand-kept ExcludedEnchants
+-- (data/Excluded.lua). Prepped's own copy of the enchant table is filtered once; the full list stays for
+-- reading what you wear.
 local enchantByID
 local function prepareEnchants()
   if enchantByID then return end
@@ -185,7 +186,8 @@ local function prepareEnchants()
   local all, keep = ns.EnchantData.rows, {}
   for _, r in ipairs(all) do
     enchantByID[r.enchant] = enchantByID[r.enchant] or r
-    if not (r.formula and unavailableItems()[r.formula.item]) then keep[#keep + 1] = r end
+    local excluded = (ns.ExcludedEnchants or {})[r.spell] or (r.formula and unavailableItems()[r.formula.item])
+    if not excluded then keep[#keep + 1] = r end
   end
   ns.EnchantData.rows = keep
 end
