@@ -4,7 +4,14 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
-SimGear Forever 0.19.2-rc1, with fixes to off-hand weapons, Blackhand's Breadth and ranged hit.
+SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal enchants, and fixes to off-hand weapons,
+Blackhand's Breadth and ranged hit.
+
+### Added
+
+- Option "Exclude Nexus Crystal enchants": enchant to-dos suggest the best enchant that needs no Nexus
+  Crystal (Greater Agility on hands instead of Superior Agility, for example). A Nexus enchant you
+  already wear still counts. Off by default, so BiS stays BiS.
 
 ### Changed
 
@@ -21,6 +28,8 @@ SimGear Forever 0.19.2-rc1, with fixes to off-hand weapons, Blackhand's Breadth 
   on-use as a 0.33% average.
 - Ranged-only hit (Trueaim Gauntlets) now counts as hit for Hunters, and for every other spec but
   melee Survival, whose hit weight is for its swings.
+- Off-hand-only weapons (Left-Handed Claw, for example) are suggested for the off hand only to a class
+  that can dual wield; Druids and Paladins no longer get one as BiS or in the pick menu.
 
 ## [0.10.0-beta] - 2026-12-04
 
