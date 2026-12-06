@@ -837,6 +837,8 @@ local function enchantPart(spec, set, worn)
     local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
     if fits then
       local r = Core.enchantRanking(spec, s.key, set)
+      -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
+      if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)

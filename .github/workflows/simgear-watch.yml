@@ -1,58 +1,226 @@
 name: SimGear watch
 
 # Weekly: if SimGear Forever's newest release-type file (rc builds included) isn't tools/simgear-pin.txt's
-# version, open an issue (once per version). SimGear publishes on CurseForge only, read through the
-# CurseForge Core API, so this needs the CF_CORE_API_KEY secret; without it the job fails and says so.
+# version, download it, re-vendor Prepped/vendor/SimGear, rebuild the backup data, bump the pin and run
+# the tests (tools/simgear_update.sh). All green: a pull request from simgear/<version>. Anything red:
+# one issue per version with the failing output. Never merges, never releases. A version that already
+# has a simgear/<version> branch or pull request (open, merged or closed) is left alone.
+# SimGear publishes on CurseForge only, read through the CurseForge Core API: needs the CF_CORE_API_KEY
+# secret, and "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General).
 on:
   schedule:
     - cron: "23 7 * * 1" # Mondays 07:23 UTC
   workflow_dispatch:
+    inputs:
+      version:
+        description: "SimGear version to update to (blank: the newest release-type file on CurseForge)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Download, update and test (even the pinned version), but open no pull request or issue; the report is the run summary"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write # push simgear/<version>
+  pull-requests: write
   issues: write
+  actions: write # start Tests on the new branch (see "Run the tests on the pull request")
+
+concurrency:
+  group: simgear-watch
+  cancel-in-progress: false
 
 jobs:
-  check:
+  update:
     runs-on: ubuntu-latest
+    env:
+      DRY_RUN: ${{ inputs.dry_run || false }}
     steps:
+      # No stored token: SimGear's files run in a later step, and only the steps that need the
+      # token get it.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Compare SimGear's latest release with the pin
+        id: plan
         env:
           CF_CORE_API_KEY: ${{ secrets.CF_CORE_API_KEY }}
           GH_TOKEN: ${{ github.token }}
+          WANT: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          # The release, laid out as the game's Interface/AddOns; the report and its logs.
+          { echo "SG_DIR=$RUNNER_TEMP/simgear"; echo "REPORT=$RUNNER_TEMP/report/report.md"; } >>"$GITHUB_ENV"
           pinned=$(tools/simgear_cf.sh pinned)
-          latest=$(tools/simgear_cf.sh latest)
-          echo "SimGear Forever: pinned $pinned, latest on CurseForge $latest"
+          if [ -n "${WANT:-}" ]; then
+            [[ $WANT =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a version: $WANT"; exit 1; }
+            target=$WANT
+          else
+            target=$(tools/simgear_cf.sh latest)
+          fi
+          echo "SimGear Forever: pinned $pinned, target $target"
+          echo "version=$target" >>"$GITHUB_OUTPUT"
+          echo "pinned=$pinned" >>"$GITHUB_OUTPUT"
           # latest is the newest release-type upload (rc builds included, owner 2026-12-06), so any
           # other version is newer. No version sort: sort -V puts 0.19.2-rc1 after 0.19.2.
-          if [ "$latest" = "$pinned" ]; then
+          # A dry run goes on anyway: re-doing the pinned version should change nothing.
+          if [ "$target" = "$pinned" ] && [ "$DRY_RUN" != true ]; then
             echo "Up to date."
+            echo "go=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          title="SimGear Forever $latest released (pinned: $pinned)"
-          existing=$(gh issue list --state all --search "\"SimGear Forever $latest released\" in:title" --json number --jq '.[].number')
-          if [ -n "$existing" ]; then
-            echo "An issue for $latest already exists."
+          branch="simgear/$target"
+          prs=$(gh pr list --state all --head "$branch" --json number --jq '.[].number')
+          has_branch=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$branch" \
+            --jq "map(select(.ref == \"refs/heads/$branch\")) | length")
+          [ "$has_branch" = 0 ] && has_branch=
+          if [ -n "$prs$has_branch" ] && [ "$DRY_RUN" != true ]; then
+            echo "SimGear $target already has a branch or pull request ($branch${prs:+, #$prs}): nothing to do."
+            echo "go=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "go=true" >>"$GITHUB_OUTPUT"
+
+      - name: Install luajit
+        if: steps.plan.outputs.go == 'true'
+        run: sudo apt-get update -q && sudo apt-get install -y -q luajit
+
+      - name: Download SimGear ${{ steps.plan.outputs.version }}
+        id: fetch
+        if: steps.plan.outputs.go == 'true'
+        env:
+          CF_CORE_API_KEY: ${{ secrets.CF_CORE_API_KEY }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -uo pipefail
+          mkdir -p "$(dirname "$REPORT")"
+          if tools/simgear_cf.sh fetch "$VERSION" "$SG_DIR" 2>&1 | tee "$RUNNER_TEMP/fetch.log"; then
+            echo "ok=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >>"$GITHUB_OUTPUT"
+            { echo "SimGear Forever **$VERSION**: the download failed."; echo; echo '```'; cat "$RUNNER_TEMP/fetch.log"; echo '```'; } >"$REPORT"
+          fi
+
+      # SimGear's files run here, with no secrets in reach.
+      - name: Re-vendor, rebuild the backup, bump the pin, run the tests
+        id: update
+        if: steps.fetch.outputs.ok == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -uo pipefail
+          if tools/simgear_update.sh "$VERSION" "$SG_DIR" "$REPORT"; then ok=true; else ok=false; fi
+          # Only these may change; anything else is a failure, not part of the pull request.
+          stray=$(git status --porcelain -- . ':!Prepped/vendor/SimGear' ':!PreppedBackup_*' ':!tools/simgear-pin.txt' ':!tools/build_backup.lua')
+          if [ -n "$stray" ]; then
+            ok=false
+            { echo; echo "### Unexpected changes"; echo; echo '```'; echo "$stray"; echo '```'; } >>"$REPORT"
+          fi
+          echo "ok=$ok" >>"$GITHUB_OUTPUT"
+
+      - name: Report
+        if: steps.plan.outputs.go == 'true'
+        run: cat "$REPORT" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Open the pull request
+        if: steps.update.outputs.ok == 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          PINNED: ${{ steps.plan.outputs.pinned }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          branch="simgear/$VERSION"
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "SimGear $VERSION changes nothing here: no pull request."
+            exit 0
+          fi
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A -- Prepped/vendor/SimGear PreppedBackup_* tools/simgear-pin.txt tools/build_backup.lua
+          git commit -q -m "Prepped: SimGear Forever $VERSION" -m "Re-vendored, backup data rebuilt and pin bumped by .github/workflows/simgear-watch.yml (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          git push origin "$branch"
+          body=$(cat <<'EOF'
+          @REPORT@
+
+          ### For the owner
+
+          - [ ] Review the scoring changes: the vendored diff above (`Score.lua`, `HitCap.lua`, `Stats.lua`, ...) and SimGear's changelog. Does any Prepped override or effect now double-count or miss something?
+          - [ ] Check in game with SimGear @VERSION@ installed: `/prep`, BiS and scores look right
+          - [ ] Tests on this pull request: started automatically (Tests, workflow_dispatch on `@BRANCH@`); if no check shows here, close and reopen the pull request
+          - [ ] CHANGELOG entry under `[Unreleased]`
+          - [ ] Merge, then release when ready (never done by this workflow)
+
+          Opened by `.github/workflows/simgear-watch.yml` (pinned was @PINNED@): @RUN@
+          EOF
+          )
+          body=${body//@REPORT@/$(cat "$REPORT")}
+          body=${body//@VERSION@/$VERSION}
+          body=${body//@BRANCH@/$branch}
+          body=${body//@PINNED@/$PINNED}
+          body=${body//@RUN@/$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}
+          gh pr create --base "$BASE" --head "$branch" --title "SimGear Forever $VERSION" --body "${body:0:60000}"
+
+      # GITHUB_TOKEN's push and pull request start no workflows, except workflow_dispatch.
+      - name: Run the tests on the pull request
+        if: steps.update.outputs.ok == 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          if git rev-parse --verify -q "refs/heads/simgear/$VERSION" >/dev/null; then
+            gh workflow run test.yml --ref "simgear/$VERSION"
+          fi
+
+      - name: Open or update the issue
+        if: steps.plan.outputs.go == 'true' && steps.update.outputs.ok != 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          PINNED: ${{ steps.plan.outputs.pinned }}
+        run: |
+          set -euo pipefail
+          title="SimGear Forever $VERSION released (pinned: $PINNED)"
           # Quoted heredoc: the backticks below are Markdown, not shell.
           body=$(cat <<'EOF'
-          SimGear Forever **@LATEST@** is on [CurseForge](https://www.curseforge.com/wow/addons/simgearforever/files); Prepped is pinned to **@PINNED@** (`tools/simgear-pin.txt`).
+          SimGear Forever **@VERSION@** is on [CurseForge](https://www.curseforge.com/wow/addons/simgearforever/files); Prepped is pinned to **@PINNED@** (`tools/simgear-pin.txt`). The automatic update failed, so there's no pull request. Run: @RUN@
 
+          @REPORT@
+
+          ### By hand (README, "When SimGear releases")
+
+          - [ ] Fix what failed above, or what SimGear changed
+          - [ ] `tools/simgear_update.sh @VERSION@ <AddOns dir with SimGear @VERSION@>` until it passes
           - [ ] Read SimGear's changelog for data or scoring changes
-          - [ ] Diff the copied files in `Prepped/vendor/SimGear/` against the new release; copy any changes, update its README
-          - [ ] Rebuild the backup data addons (`tools/build_backup.lua`)
-          - [ ] Run `./run_tests.sh` and `luajit tools/smoke.lua` against the new install
-          - [ ] Bump `tools/simgear-pin.txt` to @LATEST@
-          - [ ] Add a CHANGELOG entry and tag a release
+          - [ ] Commit, CHANGELOG entry, release
 
           Opened by .github/workflows/simgear-watch.yml.
           EOF
           )
-          body=${body//@LATEST@/$latest}
-          body=${body//@PINNED@/$pinned}
-          gh issue create --title "$title" --body "$body"
+          body=${body//@REPORT@/$(cat "$REPORT")}
+          body=${body//@VERSION@/$VERSION}
+          body=${body//@PINNED@/$PINNED}
+          body=${body//@RUN@/$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}
+          body=${body:0:60000}
+          existing=$(gh issue list --state all --search "\"SimGear Forever $VERSION released\" in:title" --json number,state --jq '.[] | "\(.number) \(.state)"' | head -n1)
+          if [ -z "$existing" ]; then
+            gh issue create --title "$title" --body "$body"
+          elif [ "${existing#* }" = OPEN ]; then
+            gh issue edit "${existing%% *}" --body "$body"
+            echo "Updated issue #${existing%% *}."
+          else
+            echo "Issue #${existing%% *} for $VERSION is closed: left alone."
+          fi
+
+      - name: Fail the run when the update failed
+        if: steps.plan.outputs.go == 'true' && steps.update.outputs.ok != 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          echo "::error::SimGear $VERSION: the update failed; see the run summary"
+          exit 1

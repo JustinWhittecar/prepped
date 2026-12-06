@@ -123,7 +123,7 @@ local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "che
 
 -- The filters that would hide an enchant row (a set): its formula item tagged in Prepped's lists, as an item is; a ring
 -- enchant goes only on the enchanter's own ring, so it needs the profession; a recipe that needs Nexus Crystal
--- (nexus(row), Prepped's Nexus.needs) is hidden by "Skip Nexus Crystal enchants".
+-- (nexus(row), Prepped's Nexus.needs) is hidden by "Exclude Nexus Crystal enchants".
 local function enchantFilters(row, tagged, nexus)
   local out = {}
   local item = row.formula and row.formula.item

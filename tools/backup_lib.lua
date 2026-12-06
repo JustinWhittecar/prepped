@@ -56,7 +56,9 @@ local function topIDs(items, ws, Score, keep)
   local function add(group, id, points)
     local g = groups[group] or {}
     groups[group] = g
-    g[#g + 1] = { id = id, points = points }
+    -- Rounded to 1e-6: SimGear's stats sum in table order, which varies between runs, and the last
+    -- bits of the float with it. Unrounded, an item tied at the cut came and went between builds.
+    g[#g + 1] = { id = id, points = math.floor(points * 1e6 + 0.5) / 1e6 }
   end
   for id, item in pairs(items) do
     add(GROUP[item.slot], id, Score.value(item.stats, ws) + Score.effectOf(id, ws))

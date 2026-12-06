@@ -231,7 +231,7 @@ do
 end
 
 -- An enchant whose recipe needs Nexus Crystal (data/Nexus.lua, by recipe spell) is tagged "nexus": Prepped's
--- "Skip Nexus Crystal enchants" filter hides it. It stays in its place: it's BiS, the tag only says what hides it.
+-- "Exclude Nexus Crystal enchants" filter hides it. It stays in its place: it's BiS, the tag only says what hides it.
 do
   local got = enchantRows({ "hands" }, { nexus = ens.Nexus.needs, tagged = {} })
   local want = "hands:2564[nexus] hands:2563[nexus] hands:8206 "
