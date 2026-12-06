@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Tooltip.lua")
+local ns = T.load({}, "Bis.lua", "Tooltip.lua")
 local TT = ns.Tooltip
 
 -- Where an item can go -----------------------------------------------------------------------------
@@ -20,6 +20,15 @@ T.eq("one-hander without dual wield: main hand only", #p, 1)
 p = TT.placesFor("INVTYPE_WEAPON", true)
 T.eq("one-hander with dual wield: either hand", #p, 2)
 T.eq("second hand is the off hand", p[2].offHand, true)
+-- An off-hand-only weapon (Left-Handed Claw) is only gear for a dual wielder, by Bis's own rule.
+p = TT.placesFor("INVTYPE_WEAPONOFFHAND", true)
+T.eq("off-hand weapon with dual wield: one place", #p, 1)
+T.eq("off-hand weapon with dual wield goes on 17", p[1].inv, 17)
+T.eq("off-hand weapon with dual wield is valued as an off hand", p[1].offHand, true)
+T.eq("off-hand weapon without dual wield has no place", TT.placesFor("INVTYPE_WEAPONOFFHAND", false), nil)
+T.eq("off-hand weapon, dual wield not given: no place", TT.placesFor("INVTYPE_WEAPONOFFHAND"), nil)
+p = TT.placesFor("INVTYPE_HOLDABLE", false)
+T.eq("held in off hand without dual wield still on 17", p[1].inv, 17)
 p = TT.placesFor("INVTYPE_SHIELD")
 T.eq("shield on 17", p[1].inv, 17)
 T.eq("non-gear has no place", TT.placesFor("INVTYPE_TABARD"), nil)
