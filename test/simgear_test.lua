@@ -39,6 +39,14 @@ for _, c in ipairs(cases) do
   T.eq(c[1] .. " -> has a reason", type(reason), "string")
 end
 
+-- Weapon speeds and the dagger flag (SimGear 0.19: its extras, not its item records) come through as read.
+local wg = good()
+wg.DRUID.extras = { speeds = { [1] = 2.6 }, daggers = { [1] = true } }
+local wd = S.load(wg, "DRUID")
+T.eq("speeds from the extras", wd and wd.speeds and wd.speeds[1], 2.6)
+T.eq("daggers from the extras", wd and wd.daggers and wd.daggers[1], true)
+T.eq("no extras -> no speeds", S.load(good(), "DRUID").speeds, nil)
+
 -- Every installed class loads, not just Druid.
 for _, cls in ipairs({ "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior" }) do
   local key = cls:upper()
@@ -47,6 +55,10 @@ for _, cls in ipairs({ "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", 
   print(string.format("  %-8s items %5d  specs %d  %s", cls, n, count(d and d.specs), reason or ""))
   T.eq(cls .. " loads", reason, nil)
   T.eq(cls .. " has thousands of items", n > 1000, true)
+  -- Every class's data (and the backup, from the same) carries weapon speeds: a weapon-using class without
+  -- them would score no speed at all. Paladins can't use daggers, so theirs is empty.
+  T.eq(cls .. " has weapon speeds", count(d and d.speeds) > 100, true)
+  T.eq(cls .. " daggers", count(d and d.daggers) > 0, key ~= "PALADIN")
 end
 
 -- SimGear's item sets in Bis's shape for one weight set: each bonus worth its simmed value where

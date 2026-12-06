@@ -337,4 +337,94 @@ T.eq("fits: off-hand weapon, no dual wield", B.fits(offWeapons[15907], 17, false
 T.eq("fits: off-hand weapon, dual wield", B.fits(offWeapons[15907], 17, true), true)
 T.eq("fits: shield, no dual wield", B.fits(offWeapons[932], 17, false), true)
 
+-- Weapon speed, as SimGear Forever 0.19 scores it (Score.speedValue). SimGear's item records carry no
+-- speed: the class data's extras do (speeds, daggers), and Prepped passes them as opts.speeds and
+-- opts.daggers. Worked by hand from SimGear's formulas with real items and real 0.19.2-rc1 lines;
+-- the expected values below are arithmetic, not a call into Score.
+-- 1) A weight set with a speedSlope for the hand (Warrior Arms at 60: twoHand, at 3.6 s, 14.058 points
+--    per second): term = perSecond x (clamp(speed, 2.8, 3.9) - at), only for the slope's weapon kind.
+local ARMS = { weights = { TwoHandDps = 3, MainHandDps = 3 }, source = { kind = "sim" },
+  speedSlope = { mainHand = { kind = "twoHand", at = 3.6, perSecond = 14.058 } } }
+local armsItems = {
+  [12784] = item("INVTYPE_2HWEAPON", { TwoHandDps = 50 }, { name = "Arcanite Reaper" }),        -- 3.8 s
+  [13017] = item("INVTYPE_2HWEAPON", { TwoHandDps = 50 }, { name = "Hellslayer Battle Axe" }),  -- 2.9 s
+  [90001] = item("INVTYPE_2HWEAPON", { TwoHandDps = 50 }, { name = "Slow test two-hander" }),   -- 4.0 s
+  [811] = item("INVTYPE_WEAPONMAINHAND", { MainHandDps = 50 }, { name = "Axe of the Deep Woods" }), -- 2.7 s
+  [90002] = item("INVTYPE_2HWEAPON", { TwoHandDps = 50 }, { name = "No known speed" }),
+}
+local armsSpeeds = { [12784] = 3.8, [13017] = 2.9, [90001] = 4.0, [811] = 2.7 }
+local armsOpts = { speeds = armsSpeeds }
+T.near("slope: Arcanite Reaper 3.8 s = 150 + 14.058 x 0.2", B.points(12784, armsItems[12784], ARMS, armsOpts), 150 + 2.8116)
+T.near("slope: Hellslayer 2.9 s = 150 - 14.058 x 0.7", B.points(13017, armsItems[13017], ARMS, armsOpts), 150 - 9.8406)
+T.near("slope: 4.0 s clamps to 3.9", B.points(90001, armsItems[90001], ARMS, armsOpts), 150 + 4.2174)
+T.near("slope: another kind (one-hander) gets no term", B.points(811, armsItems[811], ARMS, armsOpts), 150)
+T.near("slope: no known speed, no term", B.points(90002, armsItems[90002], ARMS, armsOpts), 150)
+T.near("no speeds passed: stats only, as before", B.points(12784, armsItems[12784], ARMS), 150)
+local armsBis = B.pick({ items = armsItems, weightSet = ARMS, speeds = armsSpeeds })
+T.eq("slope: the slow two-hander wins on speed", armsBis[16] and armsBis[16].id, 90001)
+T.near("slope: BiS points carry the term", armsBis[16] and armsBis[16].points, 154.2174)
+-- Same result when SimGear's own data setup has already written the speed into the record (Data.lua
+-- copies extras.speeds into items that have none): Prepped's score doesn't depend on whether it ran.
+local setUp = item("INVTYPE_2HWEAPON", { TwoHandDps = 50 }, { speed = 3.8 })
+T.near("speed on the record (SimGear set up) = speed from extras", B.points(12784, setUp, ARMS, armsOpts), 150 + 2.8116)
+T.near("speed on the record alone", B.points(12784, setUp, ARMS), 150 + 2.8116)
+
+-- 2) A speedCurves set (Rogue Combat at 60: main hand +0.037, off hand -0.0137 per second): term =
+--    weapon DPS value x perSecond x (clamp(speed) - ref), ref and clamp by weapon kind: one-hander 2.4
+--    (1.5-2.9), dagger 1.7 (1.3-1.9). Thrash Blade 2.7 s, Alcor's Sunrazor 1.3 s (a dagger).
+local COMBAT = { weights = { MainHandDps = 2, OffHandDps = 0.8 }, source = { kind = "sim" },
+  speedCurves = { mainHand = { kind = "oneHand", ref = 2.4, perSecond = 0.037 }, offHand = { kind = "oneHand", ref = 2.4, perSecond = -0.0137 } } }
+local rogueItems = {
+  [17705] = item("INVTYPE_WEAPON", { MainHandDps = 35 }, { name = "Thrash Blade" }),
+  [14555] = item("INVTYPE_WEAPON", { MainHandDps = 45 }, { name = "Alcor's Sunrazor" }),
+}
+local rogueOpts = { speeds = { [17705] = 2.7, [14555] = 1.3 }, daggers = { [14555] = true } }
+-- 35 x 2 = 70; 70 x 0.037 x 0.3 = 0.777
+T.near("curve: Thrash Blade main hand", B.points(17705, rogueItems[17705], COMBAT, rogueOpts), 70.777)
+-- off hand: 35 x 0.8 = 28; 28 x -0.0137 x 0.3 = -0.11508
+T.near("curve: Thrash Blade off hand", B.points(17705, ns.Score.inOffHand(rogueItems[17705]), COMBAT, rogueOpts), 28 - 0.11508)
+-- dagger: 45 x 2 = 90; 90 x 0.037 x (1.3 - 1.7) = -1.332
+T.near("curve: a dagger counts from 1.7 s", B.points(14555, rogueItems[14555], COMBAT, rogueOpts), 90 - 1.332)
+-- not flagged a dagger: clamped to 1.5 against 2.4: 90 x 0.037 x -0.9 = -2.997
+T.near("curve: the dagger flag matters", B.points(14555, rogueItems[14555], COMBAT, { speeds = rogueOpts.speeds }), 90 - 2.997)
+-- Bag keys for random-suffix rolls ("id:suffix") find the item's speed by its ID.
+T.near("curve: an outfit key finds its ID's speed", B.points("17705:1200", rogueItems[17705], COMBAT, rogueOpts), 70.777)
+-- The pair: each hand scored with its own curve. Sunrazor 88.668 main + Thrash 27.88492 off = 116.55292
+-- beats Thrash 70.777 main + Sunrazor off (36 x (1 - 0.0137 x (1.3 - 1.7)) = 36.19728) = 106.97428.
+local pair = B.pick({ items = rogueItems, weightSet = COMBAT, dualWield = true, speeds = rogueOpts.speeds, daggers = rogueOpts.daggers })
+T.eq("curve pair: main hand", pair[16] and pair[16].id, 14555)
+T.eq("curve pair: off hand", pair[17] and pair[17].id, 17705)
+T.near("curve pair: off hand points", pair[17] and pair[17].points, 27.88492)
+
+-- 3) A spec whose main attack needs a dagger (SimGear 0.19.2 Classes mainDagger: Assassination, Mutilate):
+-- opts.mainDagger (the reason) keeps a non-dagger out of the main hand. A one-hander still goes in the
+-- off hand; a main-hand-only non-dagger goes nowhere.
+local ASSA = { weights = { MainHandDps = 2, OffHandDps = 0.8 }, source = { kind = "sim" } }
+local assaItems = {
+  [17705] = item("INVTYPE_WEAPON", { MainHandDps = 50 }, { name = "Thrash Blade" }),           -- 100, not a dagger
+  [811] = item("INVTYPE_WEAPONMAINHAND", { MainHandDps = 60 }, { name = "Axe of the Deep Woods" }), -- 120, main hand only
+  [12582] = item("INVTYPE_WEAPON", { MainHandDps = 40 }, { name = "Keris of Zul'Serak" }),     -- 80, dagger
+}
+local assaOpts = { items = assaItems, weightSet = ASSA, dualWield = true, daggers = { [12582] = true } }
+local free = B.pick(assaOpts)
+T.eq("no dagger rule: the axe in the main hand", free[16] and free[16].id, 811)
+assaOpts.mainDagger = "Mutilate needs a dagger"
+local assa = B.pick(assaOpts)
+T.eq("dagger rule: the dagger in the main hand", assa[16] and assa[16].id, 12582)
+T.eq("dagger rule: the non-dagger one-hander in the off hand", assa[17] and assa[17].id, 17705)
+local mhList = {}
+for _, c in ipairs(B.candidates(assaOpts, 16)) do mhList[#mhList + 1] = c.id end
+T.eq("dagger rule: the main-hand menu lists daggers only", table.concat(mhList, ","), "12582")
+local ohList = {}
+for _, c in ipairs(B.candidates(assaOpts, 17)) do ohList[#ohList + 1] = c.id end
+T.eq("dagger rule: the off-hand menu keeps one-handers", table.concat(ohList, ","), "17705,12582")
+-- A client-loaded item (subclass 15) is a dagger too, as Score.isDagger says.
+T.eq("dagger rule: subclass 15 counts", B.pick({ items = { [1] = item("INVTYPE_WEAPON", { MainHandDps = 1 }, { subclassID = 15, classID = 2 }) },
+  weightSet = ASSA, mainDagger = "x" })[16] ~= nil, true)
+
+-- The off-hand pick menu keeps the filter mark, as the other slots do (a PvP one-hander says "pvp").
+local ohMenu = B.candidates({ items = { [18838] = item("INVTYPE_WEAPON", { MainHandDps = 10 }, { pvpRank = 14 }) },
+  weightSet = ASSA, dualWield = true, filters = { pvp = true }, showFiltered = true }, 17)
+T.eq("off-hand menu: filter mark kept", ohMenu[1] and ohMenu[1].filtered, "pvp")
+
 T.done()
