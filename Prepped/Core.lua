@@ -759,6 +759,8 @@ local function enchantPart(spec, set, worn)
     if fits then
       local r = ns.Effects.formEnchants(ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 }),
         spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+      -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
+      if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)

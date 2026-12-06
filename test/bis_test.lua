@@ -310,4 +310,31 @@ T.eq("and main hands", #list, 2)
 list = B.candidates({ items = pinWeapons, weightSet = CAT }, 17)
 T.eq("off hand offers off hands", list[1] and list[1].id, 923)
 
+-- An off-hand-only weapon (Left-Handed Claw) needs Dual Wield: without it (a Druid, a Paladin) the off hand is a
+-- held item or a shield, in BiS, the pick menu and a typed pick alike; a Rogue still gets the claw.
+local offWeapons = {
+  [15907] = item("INVTYPE_WEAPONOFFHAND", { Agility = 20 }), -- 40
+  [931] = item("INVTYPE_HOLDABLE", { Agility = 7 }),         -- 14
+  [932] = item("INVTYPE_SHIELD", { Agility = 5 }),           -- 10
+  [933] = item("INVTYPE_WEAPONMAINHAND", { Agility = 20 }),  -- 40
+}
+local function offIDs(dualWield)
+  local o = {}
+  for _, c in ipairs(B.candidates({ items = offWeapons, weightSet = CAT, dualWield = dualWield }, 17)) do o[#o + 1] = c.id end
+  return table.concat(o, ",")
+end
+T.eq("no dual wield: off hand offers no off-hand weapon", offIDs(false), "931,932")
+T.eq("dual wield: off hand offers the off-hand weapon", offIDs(true), "15907,931,932")
+bis = B.pick({ items = offWeapons, weightSet = CAT, dualWield = false })
+T.eq("no dual wield: BiS off hand is a held item", bis[17] and bis[17].id, 931)
+bis = B.pick({ items = offWeapons, weightSet = CAT, dualWield = true })
+T.eq("dual wield: BiS off hand is the off-hand weapon", bis[17] and bis[17].id, 15907)
+bis = B.pick({ items = offWeapons, weightSet = CAT, dualWield = false, locked = { [16] = 933 } })
+T.eq("no dual wield, pinned main hand: off hand is a held item", bis[17] and bis[17].id, 931)
+bis = B.pick({ items = offWeapons, weightSet = CAT, dualWield = false, locked = { [17] = 15907 } })
+T.eq("no dual wield: an off-hand weapon can't be your pick", bis[17] and bis[17].id, 931)
+T.eq("fits: off-hand weapon, no dual wield", B.fits(offWeapons[15907], 17, false), false)
+T.eq("fits: off-hand weapon, dual wield", B.fits(offWeapons[15907], 17, true), true)
+T.eq("fits: shield, no dual wield", B.fits(offWeapons[932], 17, false), true)
+
 T.done()
