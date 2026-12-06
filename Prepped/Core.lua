@@ -421,7 +421,10 @@ local function weightSet(spec, choice, pkey)
   local area = ns.Effects.area(ns.AreaEffects, spec, aoe and ns.AREA_TARGETS or 1, ns.AREA_AP)
   ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey }
+  -- Sim rankings (data/SimRankings.lua) rank the gear when the weights are the default; a preset or Custom
+  -- sets them aside. An AoE setup reads the AoE run.
+  local sim = choice == "simgear" and ns.Sim.run(ns.SimRankings, spec, "preraid", aoe and "aoe" or "single") or nil
+  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -505,7 +508,8 @@ function Core.bisOptions(spec)
   return set and bisOpts(spec, set)
 end
 
--- BiS with your picks (auto = true: Prepped's own, without them).
+-- BiS with your picks (auto = true: Prepped's own, without them). With sim rankings, the filter case's
+-- best set fills the slots (Sim.locked) and weights only fill what it leaves.
 local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
   local picks = not auto and ns.cdb.picks[set.pkey] or {}
@@ -514,9 +518,31 @@ local function bisFor(spec, set, auto)
   if bisCache[key] then return bisCache[key] end
   local opts = bisOpts(spec, set)
   opts.locked = picks
-  bisCache[key] = ns.Bis.pick(opts)
-  return bisCache[key]
+  local fromSim
+  if set.sim then opts.locked, fromSim = ns.Sim.locked(ns.Sim.case(set.sim, f).best, picks, opts.items) end
+  local bis = ns.Bis.pick(opts)
+  for inv in pairs(fromSim or {}) do
+    if bis[inv] and bis[inv].id == opts.locked[inv] then bis[inv].locked = nil end
+  end
+  bisCache[key] = bis
+  return bis
 end
+
+-- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
+-- point, for items the sim didn't rank) }, or nil without them.
+local function simFor(spec, set)
+  if not set.sim then return nil end
+  if set.simInfo == nil then
+    local items = itemsFor(spec)
+    set.simInfo = { run = set.sim, perPoint = ns.Sim.perPoint(set.sim, function(inv, id)
+      local item = items[id]
+      if not item then return nil end
+      return points(id, inv == 17 and ns.Score.inOffHand(item) or item, set.ws)
+    end) }
+  end
+  return set.simInfo
+end
+Core.simFor = simFor
 
 -- Your pick for a slot: an item ID, or nil for Prepped's BiS. Rings and trinkets are per slot (11/12,
 -- 13/14). A two-hander in the main hand clears an off hand pick.
@@ -973,7 +999,8 @@ function Core.compute()
   state.prep, state.todos, state.consumables = r.pct, r.steps, shown
   view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
-  view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged }
+  view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged,
+    sim = simFor(spec, set) }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.
   if inRaid or inDungeon or ns.db.buffBar == "always" then
     local raidPlan, raidShown = consumablePlan(spec, set, true)

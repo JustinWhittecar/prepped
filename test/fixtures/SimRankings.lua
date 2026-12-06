@@ -1,0 +1,26 @@
+-- Test fixture in prepped-sim's data/SimRankings.lua format (emit.go). Made-up values, not a sim run:
+-- the best set is 600 DPS so differences read as round percentages (-12 DPS = -2%).
+local _, ns = ...
+ns.SimRankings = {
+  FERAL_CAT = {
+    preraid = {
+      single = {
+        upstream = "v1.0.25", run = "2026-12-06", seed = 20261204, tier = "Pre-raid", encounter = "single target",
+        dps = 600,
+        cases = {
+          { filters = { "darkmoon+profession+pvp", "profession+pvp" }, best = { [1] = 101, [11] = 301, [12] = 302, [13] = 401, [14] = 402, [16] = 501, [18] = 601, } },
+          { filters = { "", "pvp" }, best = { [1] = 102, [11] = 301, [12] = 302, [13] = 401, [14] = 402, [16] = 501, [18] = 601, } },
+        },
+        slots = {
+          [1] = { { 101, 0 }, { 103, -0.6, true }, { 104, -12 }, },
+          [11] = { { 301, 0 }, { 302, 0 }, { 303, -1.2, true }, { 304, -9 }, },
+          [13] = { { 401, 0 }, { 402, 0 }, { 403, -15 }, },
+          [16] = { { 501, 0 }, { 502, -30, nil, 701 }, { 503, -18 }, },
+          [18] = { { 601, 0 }, },
+        },
+        consumables = { [13452] = 18.5, },
+        estimated = { [105] = true, },
+      },
+    },
+  },
+}
