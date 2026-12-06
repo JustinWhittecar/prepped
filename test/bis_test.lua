@@ -142,6 +142,14 @@ print("lists: " .. ns.Lists.source)
 local UNAVAILABLE = {}
 for id, why in pairs(ns.Lists.raidOnly) do UNAVAILABLE[id] = why end
 for id, why in pairs(ns.Excluded) do UNAVAILABLE[id] = why end
+-- Season of Discovery Tailoring items in SimGear's data (recipes in the client), not in Forever (prepped-sim triage 2026-12-06).
+do
+  local sod = {}
+  for _, id in ipairs({ 210781, 215365, 215366 }) do
+    if not (ns.Excluded[id] or ""):match("^not on Forever: Season of Discovery") then sod[#sod + 1] = id end
+  end
+  T.eq("Season of Discovery items excluded", table.concat(sod, " "), "")
+end
 local TAGGED = os.getenv("NO_LISTS") and {} or { reputation = ns.Lists.reputation, profession = ns.Lists.profession, darkmoon = ns.Lists.darkmoon, unavailable = UNAVAILABLE }
 for _, spec in ipairs({ "FERAL_CAT", "FERAL_BEAR" }) do
   local real = B.pick({ items = data.items, weightSet = ns.Score.pickSet(data.specs[spec], 60),
