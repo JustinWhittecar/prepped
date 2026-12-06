@@ -1,5 +1,5 @@
 -- Hand-kept: the Enchanting recipes that need Nexus Crystal (item 20725), by recipe spell ID, with the crystals
--- each cast takes. They stay BiS; the "Skip Nexus Crystal enchants" filter (filters.nexus) leaves them out, for
+-- each cast takes. They stay BiS; the "Exclude Nexus Crystal enchants" filter (filters.nexus) leaves them out, for
 -- players who'd rather not pay for a few points. Keyed by spell, not enchant: one enchant can come from recipes
 -- with different reagents (2563, Strength +15: gloves need Nexus, the weapon recipe doesn't).
 --

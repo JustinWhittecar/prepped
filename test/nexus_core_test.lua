@@ -1,4 +1,4 @@
--- The "Skip Nexus Crystal enchants" filter in the addon: Prepped's enchant to-dos and the Enchants rows (Core.measure,
+-- The "Exclude Nexus Crystal enchants" filter in the addon: Prepped's enchant to-dos and the Enchants rows (Core.measure,
 -- through tools/smoke.lua's stubs and real SimGear Druid data). Feral cat, nothing worn.
 local T = dofile("test/lib.lua")
 local testName = arg and arg[0]
