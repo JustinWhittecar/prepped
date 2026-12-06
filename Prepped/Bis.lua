@@ -13,6 +13,14 @@ local SLOTS = {
 local MAIN_HAND = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 local OFF_HAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
 
+-- Whether an equip location can go in the off hand: a shield or held item for anyone; a weapon, off-hand-only
+-- (Left-Handed Claw) or one-hander, only for a dual wielder. Where it may go, not what it's worth there:
+-- Score.inOffHand's copy (item.offHand) values it as an off hand.
+local function fitsOffHand(loc, dualWield)
+  if loc == "INVTYPE_WEAPONOFFHAND" or loc == "INVTYPE_WEAPON" then return dualWield and true or false end
+  return OFF_HAND[loc] or false
+end
+
 local LEVEL = 60
 
 -- Whether the player's filters exclude this item. PvP comes from SimGear's own fields;
@@ -49,7 +57,7 @@ local function byPoints(a, b)
 end
 
 -- Slots 16 and 17: the best two-hander against the best main hand + off hand pair.
--- A one-hander goes in the off hand only for a dual wielder, valued as SimGear values an off hand.
+-- A weapon goes in the off hand only for a dual wielder, valued as SimGear values an off hand.
 local function offHandOf(c, weightSet)
   return { id = c.id, item = c.item, points = value(c.id, ns.Score.inOffHand(c.item), weightSet), locked = c.locked, tie = c.tie }
 end
@@ -62,7 +70,7 @@ local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17)
     for _, c in ipairs(cands) do
       local loc = c.item.slot
       if not pin16 and MAIN_HAND[loc] and c.id ~= (pin17 and pin17.id) and (not mainBest or c.points > mainBest.points) then mainBest = c end
-      if not pin17 and (OFF_HAND[loc] or (dualWield and loc == "INVTYPE_WEAPON")) and c.id ~= (pin16 and pin16.id) then
+      if not pin17 and fitsOffHand(loc, dualWield) and c.id ~= (pin16 and pin16.id) then
         local o = offHandOf(c, weightSet)
         if not offBest or o.points > offBest.points then offBest = o end
       end
@@ -78,7 +86,7 @@ local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17)
       if not twoHand or byPoints(c, twoHand) then twoHand = c end
     end
     if MAIN_HAND[loc] then mains[#mains + 1] = c end
-    if OFF_HAND[loc] or (dualWield and loc == "INVTYPE_WEAPON") then
+    if fitsOffHand(loc, dualWield) then
       offs[#offs + 1] = offHandOf(c, weightSet)
     end
   end
@@ -196,11 +204,11 @@ local function rank(opts)
   return ranked, weapons
 end
 
--- Whether an item can go in an inventory slot (a one-hander in the off hand only for a dual wielder).
+-- Whether an item can go in an inventory slot (a weapon in the off hand only for a dual wielder).
 function Bis.fits(item, inv, dualWield)
   local loc = item.slot
   if inv == 16 then return loc == "INVTYPE_2HWEAPON" or MAIN_HAND[loc] or false end
-  if inv == 17 then return OFF_HAND[loc] or (dualWield and loc == "INVTYPE_WEAPON") or false end
+  if inv == 17 then return fitsOffHand(loc, dualWield) end
   for _, s in ipairs(SLOTS[loc] or {}) do if s == inv then return true end end
   return false
 end
@@ -242,7 +250,7 @@ function Bis.candidates(opts, inv)
 end
 
 -- opts: items ({[id] = SimGear item}), weightSet, filters ({pvp, reputation, profession, darkmoon}), tagged,
--- dualWield (the class can use a one-hander in the off hand), unique ({[id] = group}: one per group),
+-- dualWield (the class can use a weapon in the off hand), unique ({[id] = group}: one per group),
 -- locked ({[inv] = id}: your picks, which take the slot), owned (the items are what you have: no source
 -- or filter checks), prefer ({[id] = true}: wins a tie, e.g. what you wear), sets ({[setID] = {items = {[id] = true},
 -- bonuses = {{count, points}}}}: bonuses in the spec's points).
