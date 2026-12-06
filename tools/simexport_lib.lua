@@ -124,10 +124,18 @@ local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "che
 -- The enchants for the sim's enchant pass (spec §5 step 4), per slot in Prepped's own order (its default pick first,
 -- so the first that fits an item is the seed). opts.slots: the spec's Enchants slot rows (Enchants.slotsFor);
 -- opts.rank(key): Prepped's ranking of a slot row (Enchants.forSlot's result, as the addon's enchant to-dos use it).
+-- opts.twoHandFirst: Prepped's BiS main hand is a two-hander, so the two-hand row's ranking leads the main hand (it
+-- holds the one-hand enchants too), as the addon's enchant to-do follows the BiS weapon; else the one-hand row's.
 -- Each: { id (SpellItemEnchantment, EnchantData's `enchant`), name, slot }. An enchant ID is listed once per slot.
 function X.enchants(opts)
+  local slots = {}
+  for i, s in ipairs(opts.slots) do slots[i] = s end
+  local first = opts.twoHandFirst and "twohand" or "weapon"
+  local function at(key) for i, s in ipairs(slots) do if s.key == key then return i end end end
+  local a, b = at("weapon"), at("twohand")
+  if a and b and slots[math.max(a, b)].key == first then slots[a], slots[b] = slots[b], slots[a] end
   local out, seen = {}, {}
-  for _, s in ipairs(opts.slots) do
+  for _, s in ipairs(slots) do
     local slot = ENCHANT_SLOT[s.key] or error("no export slot for enchant row " .. tostring(s.key), 2)
     seen[slot] = seen[slot] or {}
     local r = opts.rank(s.key)

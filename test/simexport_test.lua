@@ -189,4 +189,17 @@ do
     "wrist:1886 wrist:929 wrist:852 wrist:254 wrist:66 wrist:41")
 end
 
+-- Both weapon rows are the main hand and both off-hand rows the off hand. The main hand follows Prepped's BiS weapon,
+-- as the addon's enchant to-do does: a two-hander puts the two-hand ranking first (which holds the one-hand enchants
+-- too), a one-hander the one-hand ranking.
+do
+  local keys = { "weapon", "twohand", "shield", "offhand" }
+  T.eq("enchants: hands, two-hander", enchantRows(keys, { twoHandFirst = true }),
+    "main hand:2646 main hand:8215 main hand:2564 main hand:2563 main hand:2618 " ..
+    "off hand:7663 off hand:1886 off hand:929 off hand:852 off hand:66")
+  T.eq("enchants: hands, one-hander", enchantRows(keys, { twoHandFirst = false }),
+    "main hand:2564 main hand:2563 main hand:2646 main hand:8215 main hand:2618 " ..
+    "off hand:7663 off hand:1886 off hand:929 off hand:852 off hand:66")
+end
+
 T.done()
