@@ -36,8 +36,13 @@ Blackhand's Breadth and ranged hit.
   on-use as a 0.33% average.
 - Ranged-only hit (Trueaim Gauntlets) now counts as hit for Hunters, and for every other spec but
   melee Survival, whose hit weight is for its swings.
+- The four Grand weapon enchants (Grand Crusader, Grand Sorcerer, Grand Arcanist, Grand Inquisitor)
+  are on Forever's PTR only, so Prepped no longer suggests, lists or counts them. Fire Mage's weapon
+  to-do is Spell Power instead of Grand Sorcerer.
 - Off-hand-only weapons (Left-Handed Claw, for example) are suggested for the off hand only to a class
   that can dual wield; Druids and Paladins no longer get one as BiS or in the pick menu.
+- The same off-hand-only weapons no longer show a "% of BiS" tooltip line or a bag upgrade arrow
+  for a class that can't dual wield.
 - The off-hand pick menu now marks weapons your filters hide (PvP rank gear, for example), as the
   other slots' menus do.
 

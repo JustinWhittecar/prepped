@@ -16,10 +16,12 @@ local OFF_HAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPO
 -- Whether an equip location can go in the off hand: a shield or held item for anyone; a weapon, off-hand-only
 -- (Left-Handed Claw) or one-hander, only for a dual wielder. Where it may go, not what it's worth there:
 -- Score.inOffHand's copy (item.offHand) values it as an off hand.
+-- Bis.fitsOffHand is the one copy of this rule: the tooltip asks it too.
 local function fitsOffHand(loc, dualWield)
   if loc == "INVTYPE_WEAPONOFFHAND" or loc == "INVTYPE_WEAPON" then return dualWield and true or false end
   return OFF_HAND[loc] or false
 end
+Bis.fitsOffHand = fitsOffHand
 
 local LEVEL = 60
 

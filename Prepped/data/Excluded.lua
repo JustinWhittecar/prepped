@@ -76,6 +76,17 @@ ns.Excluded = {
   [22725] = "not on Forever: A Humble Offering (Silithus)", -- Band of Cenarius
 }
 
+-- Enchant recipes Prepped never recommends, lists or counts, by enchant spell ID (SimGear EnchantData's
+-- `spell`): [spell] = why. Core filters its enchant table once, so every consumer inherits it.
+-- The Grand weapon enchants are on Forever's PTR only: remove these once they reach live (SimGear may
+-- promote them; data/Nexus.lua keeps their Nexus Crystal entries, harmless while they're excluded).
+ns.ExcludedEnchants = {
+  [1231128] = "not in game yet: PTR only (owner, 2026-12-06)", -- Enchant Weapon - Grand Crusader (formula 241191)
+  [1231164] = "not in game yet: PTR only (owner, 2026-12-06)", -- Enchant Weapon - Grand Sorcerer (formula 241201)
+  [1231139] = "not in game yet: PTR only (owner, 2026-12-06)", -- Enchant 2H Weapon - Grand Arcanist (formula 241195)
+  [1232172] = "not in game yet: PTR only (owner, 2026-12-06)", -- Enchant 2H Weapon - Grand Inquisitor (formula 242361)
+}
+
 -- World bosses: their loot takes a raid group, so it's never a Pre-raid target. By NPC ID, so every
 -- item they drop is covered (SimGear has their tables from cMaNGOS). Azuregos isn't in SimGear's data.
 ns.WorldBosses = {
