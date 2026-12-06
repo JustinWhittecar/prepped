@@ -273,11 +273,21 @@ Classes.ROGUE = {
 	gearRules = {},
 	dualWield = { ASSASSINATION = true, COMBAT = true, SUBTLETY = true },
 	dualWieldFrom = 10, -- client SkillRaceClassInfo: Dual Wield, class mask 8, MinLevel 10
+	-- A spec whose main attack needs a dagger in the main hand (owner 2026-12-05, 0.19.2): its main-hand list holds only
+	-- daggers, and a non-dagger is scored in the off hand only. Assassination's simulated build attacks with Mutilate
+	-- from 40 (Sinister Strike at 30); client SpellEquippedItems gives every Mutilate rank the dagger-only mask (item
+	-- class 2, subclass mask 32768). In game the rule follows the spellbook (any of `spells` known, Spec.mainDagger);
+	-- a previewed level, or another class's view, follows the simulated build (`from`). The ranks: 1329 (the Classic
+	-- talent), then 1310707, 399956, 1241582, 1241584 (client SkillLineAbility 253; the engine's ranks, mutilate.go).
+	-- Subtlety's Ambush opener needs one too, but its main attack doesn't: no rule (owner, research/tickets.md T28).
+	mainDagger = {
+		ASSASSINATION = { from = 40, spells = { 1329, 1310707, 399956, 1241582, 1241584 }, reason = ns.N("Mutilate needs a dagger") },
+	},
 	equip = { weapons = { 0, 2, 3, 4, 7, 13, 15, 16, 18 }, armor = { 0, 1, 2 }, noHoldable = true },
 	gear = { armor = "cloth, leather",
 		weapons = "one-handed axes, maces and swords, fist weapons, daggers",
 		ranged = "bows, guns, crossbows, thrown",
-		note = ns.N("Assassination and Subtlety are simmed with daggers: Mutilate and Backstab need a dagger in the main hand, which the scores can't see. Your ranged weapon is scored on its stats only.") },
+		note = ns.N("Assassination's main hand lists only daggers once you know Mutilate (from level 40 in a preview): Mutilate needs a dagger. Subtlety is simmed with daggers too: its Ambush opener needs one in the main hand, which the scores can't see. Your ranged weapon is scored on its stats only.") },
 }
 
 -- Each class's `equip` is the item data's filter (pipeline/items/classes.go; a Go test keeps them equal):
@@ -355,15 +365,46 @@ function Classes.armorType(kind, equipLoc)
 	return nil
 end
 
+local ARMOR_KEY = { [3] = "mail", [4] = "plate" } -- names in the item data's meta.armorFrom
+
+-- The heaviest armor type (2 leather .. 4 plate; never cloth) the class (Classes[token]) wears at `level`, by its trainer
+-- levels (meta.armorFrom: mail = 40 for a Shaman or Hunter, plate = 40 for a Warrior or Paladin); nil when unknown.
+function Classes.heaviestArmor(info, level, meta)
+	if not (info and info.equip) then return nil end
+	local from = meta and meta.armorFrom or {}
+	for t = 4, 2, -1 do
+		local at = ARMOR_KEY[t] and from[ARMOR_KEY[t]]
+		if listed(info.equip.armor, t) and not (at and level and level < at) then return t end
+	end
+	return nil
+end
+
+-- Lighter-armour margin rule (owner 2026-12-04): for these specs, their dungeon sets included (the dungeon set scores
+-- under the same spec, Gear.weightSet), a list item lighter than the class's heaviest armor at that level keeps its
+-- place only when it scores at least MARGIN times the best item of that heaviest type in the slot; otherwise it moves
+-- below them (Advisor.applyMargin). Verdicts and % are not changed: the tooltip says the same, with a tag.
+Classes.MARGIN = 1.10
+local MARGIN_SPECS = { PALADIN = { RETRIBUTION = true }, DRUID = { FERAL_CAT = true } }
+Classes.ARMOR_NAME = { "cloth", "leather", "mail", "plate" } -- armor types stay English (Locales/roRO.lua)
+
+-- { own = heaviest type, ratio = MARGIN } for a spec the rule covers, or nil.
+function Classes.marginArmor(token, spec, level, meta)
+	local specs = MARGIN_SPECS[token]
+	if not (specs and specs[spec]) then return nil end
+	local own = Classes.heaviestArmor(Classes[token], level, meta)
+	return own and { own = own, ratio = Classes.MARGIN } or nil
+end
+
 -- "Best in your armor" (phase 86, owner 2026-11-07): melee and tank specs, where a cloth or lighter piece on
 -- top of a list may be a surprise. true: every spec of the class. Healers and casters wear what they like.
+-- Retribution left out (owner 2026-12-04): the line counts mail as its own from 40, the margin rule (marginArmor)
+-- counts only plate, so the two would disagree. Feral Cat keeps it: both count leather only.
 local OWN_ARMOR_SPECS = {
-	PALADIN = { PROTECTION = true, RETRIBUTION = true },
+	PALADIN = { PROTECTION = true },
 	SHAMAN = { ENHANCEMENT = true, ENHANCEMENT_DW = true },
 	WARRIOR = true, ROGUE = true, HUNTER = true,
 	DRUID = { FERAL_CAT = true, FERAL_BEAR = true },
 }
-local ARMOR_KEY = { [3] = "mail", [4] = "plate" } -- names in the item data's meta.armorFrom
 local OWN_LABEL = {
 	[4] = ns.N("Best in plate or mail:"), [3] = ns.N("Best in mail or leather:"), [2] = ns.N("Best in leather:"),
 }
@@ -374,12 +415,7 @@ local OWN_LABEL = {
 function Classes.ownArmor(token, spec, level, meta)
 	local specs, info = OWN_ARMOR_SPECS[token], Classes[token]
 	if not (specs and info and info.equip) or (specs ~= true and not specs[spec]) then return nil end
-	local from = meta and meta.armorFrom or {}
-	local heaviest
-	for t = 4, 2, -1 do
-		local at = ARMOR_KEY[t] and from[ARMOR_KEY[t]]
-		if listed(info.equip.armor, t) and not (at and level and level < at) then heaviest = t break end
-	end
+	local heaviest = Classes.heaviestArmor(info, level, meta)
 	if not heaviest then return nil end
 	local own = { [heaviest] = true }
 	if heaviest > 2 then own[heaviest - 1] = true end

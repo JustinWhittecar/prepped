@@ -88,6 +88,9 @@ Stats.CANONICAL = {
 	MainHandDps = true, OffHandDps = true, TwoHandDps = true,
 	RangedAttackPower = true, RangedDps = true,
 	Mp5 = true,
+	-- Hit with ranged weapons only (Trueaim Gauntlets' equip spell, pipeline/items/equipstats.go). On items only: no
+	-- weight set has it; Score.weightOf counts it as MeleeHit for every set but a melee Hunter one (owner 2026-12-05).
+	RangedHit = true,
 }
 
 -- Canonical key -> the client's item tooltip strings for it (global names; "%s" is the amount).

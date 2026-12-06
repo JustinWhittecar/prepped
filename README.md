@@ -137,9 +137,9 @@ SimGear before a release.
      The workflow passes it to the packager as `CF_API_TOKEN`, which replaces the deprecated
      `CF_API_KEY` variable name.
    - `WAGO_API_TOKEN` (only with Wago): a Wago Addons API token (Wago developer dashboard).
-   - `CF_CORE_API_KEY` (optional): a CurseForge **Core** API key (https://console.curseforge.com),
-     a different key from the upload token. Only the SimGear-watch workflow uses it; leave that
-     workflow disabled until the key exists.
+   - `CF_CORE_API_KEY`: a CurseForge **Core** API key (https://console.curseforge.com), a different
+     key from the upload token. Only the SimGear-watch workflow uses it. That workflow also needs
+     Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 
 ### Release steps
 
@@ -196,13 +196,41 @@ Sources:
 SimGear Forever publishes on CurseForge only (project 1754471). There's no public source repo or
 GitHub releases page; bug reports go to its Discord. `.github/workflows/simgear-watch.yml` runs
 weekly (and on demand). It reads the project's files through the CurseForge Core API
-(`tools/simgear_cf.sh latest`, release-type files only) and opens one issue per version newer than
-`tools/simgear-pin.txt`. The issue's checklist covers the update: diff `Prepped/vendor/SimGear/`,
-rebuild the backup data addons, run the tests and the smoke run, bump the pin, and release.
+(`tools/simgear_cf.sh latest`: the newest release-type file by upload date). SimGear uploads its
+release candidates (`0.19.2-rc1`) as release-type files, and Prepped follows them (owner 2026-12-06).
+When that version isn't `tools/simgear-pin.txt`'s, the workflow:
 
-The backup data addons are rebuilt with `luajit tools/build_backup.lua` (reads the installed
-SimGear, pinned by `PIN` in the script; `--any-version` to override), then `luajit test/backup_test.lua`
-checks that every spec's BiS from the backup matches the live data.
+1. downloads it (`tools/simgear_cf.sh fetch <version> <dir>`) into a folder laid out like the game's
+   `Interface/AddOns`;
+2. runs `tools/simgear_update.sh <version> <dir> <report.md>`, which copies the vendored files into
+   `Prepped/vendor/SimGear/` (the list is in the script and in that folder's README; SimGear's
+   `data/enchants.lua` becomes `EnchantData.lua`), sets `PIN` in `tools/build_backup.lua`, bumps the
+   pin, rebuilds the backup data addons, and runs `./run_tests.sh` against the download and with
+   `PREPPED_TEST_DATA=backup`, `test/backup_test.lua`, and the smoke run for every class;
+3. all green: pushes `simgear/<version>` and opens a pull request into the branch it ran on (`main`
+   on the schedule), with the vendored diff, the results and a checklist: review the scoring
+   changes, check in game, CHANGELOG, release. Anything red: opens one issue for that version with
+   the failing output, or updates it while it's open, and the run fails.
+
+It never merges or releases. A version that already has a `simgear/<version>` branch or pull request
+(open, merged or closed) is left alone, so re-runs do nothing; to redo one, update by hand (below).
+The `version` input picks a version, and `dry_run` does everything but the push, pull request and
+issue, even for the pinned version (the report is the run's summary; re-doing the pin should
+change nothing but the backup's built date): `gh workflow run simgear-watch.yml -f dry_run=true`.
+
+**Checks on the pull request.** GitHub starts no workflows for a push or pull request made with the
+workflow's own token, so Tests wouldn't run on it. The workflow starts Tests itself on the new branch
+(`gh workflow run test.yml --ref simgear/<version>`, the one event that token may trigger), and the
+run shows on the branch's commit. If no check shows on the pull request, close and reopen it (that
+`pull_request` event is yours, so Tests runs), or run `gh workflow run test.yml --ref simgear/<version>`.
+Pull requests from the workflow need **Settings > Actions > General > Workflow permissions > Allow
+GitHub Actions to create and approve pull requests** turned on, and the `CF_CORE_API_KEY` secret.
+
+By hand, with SimGear installed in the game: `tools/simgear_update.sh <version>
+~/WoW/_forever_/Interface/AddOns`. The backup data addons alone are rebuilt with
+`luajit tools/build_backup.lua [AddOns dir]` (pinned by `PIN` in the script; `--any-version` to
+override), then `luajit test/backup_test.lua` checks that every spec's BiS from the backup matches
+the live data. Rebuilding one release gives the same files every time, except the built date.
 
 ### Harvesting Forever items
 

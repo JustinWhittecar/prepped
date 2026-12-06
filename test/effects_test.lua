@@ -60,6 +60,14 @@ local sv = SYNTH and E.value(SYNTH, "RESTORATION", HWS, {}, hscore) or 0
 T.eq("Idol of Rejuvenation: resto", rv > 0, true)
 T.eq("Idol of Synthesis beats it", sv > rv, true)
 T.eq("Idol of Synthesis: nothing for cat", SYNTH and E.value(SYNTH, "FERAL_CAT", HWS, {}, hscore), 0)
+
+-- Blackhand's Breadth is worth 1.33% crit in all: its +1% crit, plus its on-use +5% crit for 20 s every 5
+-- min (0.33% average). SimGear 0.19 lists the +1% in the item's stats, so the override adds only the on-use
+-- part: counted once, whatever SimGear's data says. Checked against the real Druid data.
+local druid = T.simgearGlobal("Druid").DRUID.items.items[13965]
+local own = score(druid and druid.stats)
+T.near("Blackhand's Breadth: 1.33% crit, counted once", own + E.value(data[13965], "FERAL_CAT", WS, druid and druid.stats, score),
+  score({ MeleeCrit = 1.33 }))
 -- Forever's epic Enchanting idols take a raid reagent (Malleable Essence of Nature).
 local excluded = T.load({}, "data/Excluded.lua").Excluded
 T.eq("Idol of Swiftness not a Pre-raid target", type(excluded[279250]), "string")

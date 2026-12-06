@@ -126,6 +126,23 @@ T.eq("own side kept", other[4], nil)
 T.eq("no sources: not this rule's call", other[5], nil)
 T.eq("no side known: nothing", S.otherSide(sided, nil)[12544], nil)
 
+-- A weight set's item effects as SimGear's Data.attachItemEffects layers them: the set's own, then the
+-- effects simmed at its level for its spec, with each one's kind ("on hit": main hand only, Score.effectOf).
+local raw = { spec = "FURY_DW", source = { kind = "sim", maxLevel = 60 }, effects = { [1] = 10 }, effectKinds = { [1] = "on use" } }
+local sims = { [60] = { FURY_DW = { [1] = { v = 99, kind = "on hit" }, [2] = { v = 30, kind = "on hit" }, [3] = { v = 5 } },
+  FURY = { [4] = { v = 7, kind = "equip" } } }, [50] = { FURY_DW = { [5] = { v = 1, kind = "equip" } } } }
+local fx, kinds = S.effectsFor(raw, sims, "FURY")
+T.eq("set's own effect kept", fx[1], 10)
+T.eq("set's own kind kept", kinds[1], "on use")
+T.eq("simmed effect added", fx[2], 30)
+T.eq("simmed effect's kind", kinds[2], "on hit")
+T.eq("simmed effect with no kind", fx[3] == 5 and kinds[3] == nil, true)
+T.eq("set.spec names the sims, not the key", fx[4], nil)
+T.eq("other levels left out", fx[5], nil)
+T.eq("raw set untouched", raw.effects[2] == nil and raw.effectKinds[2] == nil, true)
+local fx2, kinds2 = S.effectsFor({ source = { kind = "imported" } }, sims, "FURY_DW")
+T.eq("not a sim set: no simmed effects", next(fx2) == nil and next(kinds2) == nil, true)
+
 -- PvP rank gear names its side only in the vendor's zone ("Horde PVP Barracks").
 local pvp = S.otherSide({
   [16550] = { name = "Warlord's Dragonhide Helmet", sources = { { type = "vendor", zone = "Horde PVP Barracks" } } },

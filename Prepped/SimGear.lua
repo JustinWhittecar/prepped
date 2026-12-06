@@ -67,6 +67,25 @@ function SimGear.setBonuses(bySet, sims, value)
   return out
 end
 
+-- A weight set's item effects as SimGear's Data.attachItemEffects layers them, without writing into
+-- SimGear's tables: { [itemID] = points } and { [itemID] = kind }. The set's own come first, then those
+-- simmed at its level for its spec (itemEffects: { [level] = { [specKey] = { [itemID] = { v, kind } } } }).
+-- The kind matters to Score.effectOf: an "on hit" or "equip" weapon effect counts in the main hand only.
+function SimGear.effectsFor(raw, itemEffects, key)
+  local effects, kinds = {}, {}
+  for id, v in pairs(raw.effects or {}) do effects[id] = v end
+  for id, k in pairs(raw.effectKinds or {}) do kinds[id] = k end
+  local src = raw.source
+  local byLevel = isTable(src) and src.kind == "sim" and isTable(itemEffects) and itemEffects[src.maxLevel]
+  local sims = isTable(byLevel) and byLevel[raw.spec or key]
+  for id, e in pairs(isTable(sims) and sims or {}) do
+    if isTable(e) and type(e.v) == "number" and effects[id] == nil then
+      effects[id], kinds[id] = e.v, e.kind
+    end
+  end
+  return effects, kinds
+end
+
 -- The set sims for one weight set: those simmed at its level for its spec, as SimGear's
 -- Data.attachSetBonuses picks them. raw: the class's setBonusSims; key: the spec's key in weights.sets.
 function SimGear.setSims(raw, weightSet, key)

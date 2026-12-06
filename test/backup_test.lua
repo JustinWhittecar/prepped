@@ -96,6 +96,17 @@ T.eq("set sims kept", type(out.setBonusSims[60].FERAL_CAT), "table")
 T.eq("item effects at the kept levels", out.itemEffects[60] ~= nil and out.itemEffects[40] == nil, true)
 T.eq("reps kept whole (recipes too)", out.extras.reps[99] ~= nil, true)
 T.eq("tradable: kept items only", #out.extras.tradable == 1 and out.extras.tradable[1], 11)
+-- Points that differ only by float rounding tie: SimGear's stats sum in table order, which changes
+-- from run to run, so an item at the cut must not come and go between two builds of one release.
+L.DEPTH = 1
+local noisy = setmetatable({ value = function(stats) return stats.Sum end }, { __index = ns.Score })
+local tied = L.trim({ items = { items = {
+    [21] = { name = "A", slot = "INVTYPE_WRIST", req = 30, ilvl = 35, stats = { Sum = 0.6 }, sources = {} },
+    [22] = { name = "B", slot = "INVTYPE_WRIST", req = 30, ilvl = 35, stats = { Sum = 0.1 + 0.2 + 0.3 }, sources = {} } } },
+  weights = { sets = { FERAL_CAT = { { source = { kind = "sim", minLevel = 60, maxLevel = 60 }, weights = { Agility = 1 } } } } } },
+  noisy, {})
+L.DEPTH = oldDepth
+T.eq("float-noise tie at the cut: both kept", tied.items.items[21] ~= nil and tied.items.items[22] ~= nil, true)
 T.eq("no item effects -> none", L.trim({ items = { items = {} }, weights = { sets = {} } }, ns.Score, {}).itemEffects, nil)
 T.eq("extras Prepped doesn't read dropped", out.extras.suffixes, nil)
 T.eq("snapshot stamp", out.snapshot.built, "2026-11-23")

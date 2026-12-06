@@ -24,9 +24,94 @@ local OFF_HAND_TYPES = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE
 -- Off-hand partners for a dual-wielder: a one-hander can go in the off hand too.
 local DW_PARTNER_TYPES = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_WEAPON = true }
 
+-- True when the weight set was simmed holding a melee weapon in each hand (phase 155): the pipeline writes
+-- hitPastCap only for such a reference (pipeline/weights/hitcap.go referenceDualWield), and the curated Lv10/20
+-- entries of those sets carry it too. Rogue, Fury and Enhancement DW; no other set, nor imported weights.
+function Score.dualWieldProfile(weightSet)
+	return type(weightSet) == "table" and weightSet.hitPastCap ~= nil
+end
+
+-- Talent conversions (Careful Aim, owner 2026-11-29; table-driven 2026-12-01): a talent that turns one stat into
+-- another. A sim set stores each one's share (pipeline/weights/talentparts.go):
+--   talentParts = { <talent> = { stat, base, part, rank, perRank, into } }, part = rank x perRank x weights[into] at the
+--   simulated build's rank, base = weights[stat] - part.
+-- Score.TALENTS names each talent's spell (Client.talentRank reads the player's rank by it) and maximum rank; a new
+-- conversion is a row here and one in the pipeline's table. A part with no row here is left as simulated.
+Score.TALENTS = {
+	carefulAim = { name = "Careful Aim", spell = 1223984, max = 5 }, -- Hunter: Intellect into attack power, 20% a rank
+}
+
+-- { <talent> = spell } for the parts a set carries that have a row in Score.TALENTS (for Gear to read the ranks).
+function Score.talentSpells(weightSet)
+	local parts = type(weightSet) == "table" and weightSet.talentParts
+	if type(parts) ~= "table" then return nil end
+	local out
+	for talent in pairs(parts) do
+		local def = Score.TALENTS[talent]
+		if def then
+			out = out or {}
+			out[talent] = def.spell
+		end
+	end
+	return out
+end
+
+-- ranks = { <talent> = n } (the player's, Client.talentRank) gives a copy where each part whose rank differs from the
+-- simulated one prices its stat as base + n x perRank x weights[into], with source.talentRanks = { <talent> = { rank =
+-- n, sim = rank } }. The set itself comes back when no part changes: no parts, ranks unknown, or the simulated ones.
+-- Cached per set and ranks.
+local talentCopies = setmetatable({}, { __mode = "k" })
+function Score.withTalentRanks(weightSet, ranks)
+	local parts = type(weightSet) == "table" and weightSet.talentParts
+	if type(parts) ~= "table" or type(ranks) ~= "table" or type(weightSet.weights) ~= "table" then return weightSet end
+	local talents = {}
+	for talent in pairs(parts) do talents[#talents + 1] = talent end
+	table.sort(talents)
+	local changes, key = {}, {}
+	for _, talent in ipairs(talents) do
+		local def, p, n = Score.TALENTS[talent], parts[talent], ranks[talent]
+		local into = type(p) == "table" and weightSet.weights[p.into]
+		if def and type(n) == "number" and n == n and type(into) == "number" and type(p.base) == "number"
+			and type(p.perRank) == "number" and type(p.stat) == "string" then
+			n = math.max(0, math.min(def.max, math.floor(n)))
+			if n ~= p.rank then
+				changes[#changes + 1] = { talent = talent, def = def, p = p, n = n, into = into }
+				key[#key + 1] = talent .. "=" .. n
+			end
+		end
+	end
+	if #changes == 0 then return weightSet end
+	key = table.concat(key, ";")
+	local byRanks = talentCopies[weightSet]
+	if byRanks and byRanks[key] then return byRanks[key] end
+	local out = {}
+	for k, v in pairs(weightSet) do out[k] = v end
+	out.weights, out.derivation, out.source = {}, {}, {}
+	for k, v in pairs(weightSet.weights) do out.weights[k] = v end
+	for k, v in pairs(weightSet.derivation or {}) do out.derivation[k] = v end
+	for k, v in pairs(weightSet.source or {}) do out.source[k] = v end
+	out.source.talentRanks = {}
+	for _, c in ipairs(changes) do
+		local p, def, n = c.p, c.def, c.n
+		out.weights[p.stat] = p.base + n * p.perRank * c.into
+		out.derivation[p.stat] = string.format("%s%s x %g, %s %d/%d counted (sim build %d/%d)",
+			out.derivation[p.stat] and (out.derivation[p.stat] .. "; ") or "", tostring(p.into), n * p.perRank,
+			def.name, n, def.max, p.rank or 0, def.max)
+		out.source.talentRanks[c.talent] = { rank = n, sim = p.rank }
+	end
+	talentCopies[weightSet] = byRanks or {}
+	talentCopies[weightSet][key] = out
+	return out
+end
+
 -- Picks the weight set from a spec's list whose level range is nearest to `level`.
 -- Sets without a level range apply at any level. Ties go to the lower bracket.
+-- Levels 56-59 pick as level 55 (owner 2026-12-02, level-56 gap option 3, until the casual Lv60 sets exist): the Lv50
+-- and Lv60 sets tie there and the tie goes to Lv50, so a leveling player isn't scored on the raid set's buffs, boss
+-- and hit cap. A spec with no Lv50 set picks as before.
+Score.RAID_SET_FROM = 60
 function Score.pickSet(sets, level)
+	if type(level) == "number" and level > 55 and level < Score.RAID_SET_FROM then level = 55 end
 	local best, bestDistance
 	for _, set in ipairs(sets or {}) do
 		local lo, hi = set.source.minLevel, set.source.maxLevel
@@ -52,7 +137,17 @@ end
 -- so a set that weighs healing doesn't count it on top. "Damage and healing up to 16" is SpellPower
 -- alone and heals by the same 16 (owner's dump, level 2 Paladin, 2026-10-23: healing 11 to 27,
 -- Holy damage 0 to 16).
+-- Ranged-only hit (RangedHit, owner 2026-12-05) counts as MeleeHit for every set but a melee Hunter one
+-- (SURVIVAL_MELEE and its dungeon set): their hit weight is for their swings.
+function Score.rangedHitCounts(weightSet)
+	local spec = weightSet and weightSet.spec
+	return not (type(spec) == "string" and spec:match("^SURVIVAL_MELEE") ~= nil)
+end
+
 function Score.weightOf(stats, key, weightSet)
+	if key == "RangedHit" then
+		return Score.rangedHitCounts(weightSet) and (weightSet.weights.MeleeHit or 0) or 0
+	end
 	local w = weightSet.weights[key] or 0
 	if key == "SpellPower" and (stats.HealingPower or 0) > 0 and (weightSet.weights.HealingPower or 0) > 0 then return 0 end
 	return w
@@ -71,8 +166,19 @@ end
 
 -- A trinket effect's worth beyond its stats, simmed at 60 for that set (set.effects, pipeline
 -- weights/trinkets.go), or 0.
-function Score.effectOf(itemID, weightSet)
+-- Weapon effects simmed in the main hand (phase 138: "on hit", "equip"; pipeline itemEffectSlot) count only
+-- there: in the off hand the proc differs (Thrash Blade's extra swing is a main-hand one), so offHand gives 0 and
+-- the item keeps its phase 42 effect mark (effectKind). Phase 139.
+Score.MAIN_HAND_EFFECT = { ["on hit"] = true, equip = true }
+
+local function mainHandOnly(itemID, weightSet)
+	local kinds = weightSet and weightSet.effectKinds
+	return kinds and itemID and Score.MAIN_HAND_EFFECT[kinds[itemID]] or false
+end
+
+function Score.effectOf(itemID, weightSet, offHand)
 	local effects = weightSet and weightSet.effects
+	if offHand and mainHandOnly(itemID, weightSet) then return 0 end
 	return effects and itemID and effects[itemID] or 0
 end
 
@@ -200,27 +306,145 @@ function Score.speedFactor(item, key, weightSet)
 	return 1 + curve.perSecond * (math.min(math.max(speed, k.min), k.max) - k.ref)
 end
 
--- What the item's speed adds to (or takes from) its value: its weapon DPS value x (factor - 1), and the key.
+-- Phase 156 line A (owner 2026-11-26): where a set carries speedSlope for a hand, speed is scored as the slope
+-- measured in the set's own fight, in the set's own units: perSecond x (clamp(speed) - at), at = the reference
+-- weapon's speed. Validated per set against direct sims of real weapons (research/speed-scoring-p156.md, 156b-d).
+-- Only the slope's own weapon kind is scored that way; another kind in that hand gets no speed term (no term and
+-- no inferred speed, phase 156). Hands without a slope keep speedCurves. false: today's speedCurves everywhere.
+Score.SPEED_SLOPE = true
+
+local function slopeOf(weightSet, hand)
+	local slopes = Score.SPEED_SLOPE and weightSet and weightSet.speedSlope
+	local s = type(slopes) == "table" and slopes[hand]
+	if type(s) == "table" and type(s.perSecond) == "number" and type(s.at) == "number" and Score.SPEED_KINDS[s.kind] then
+		return s
+	end
+end
+
+local function clampSpeed(speed, kind)
+	local k = Score.SPEED_KINDS[kind]
+	return math.min(math.max(speed, k.min), k.max)
+end
+
+-- What the item's speed adds to (or takes from) its value, and the key: with a slope (above) the line's
+-- value, else its weapon DPS value x (factor - 1).
 function Score.speedValue(item, weightSet)
 	local stats = item and item.stats
-	if not stats or not item.speed then return 0 end
+	if not stats or type(item.speed) ~= "number" or item.speed <= 0 then return 0 end
 	for key in pairs(CURVE_OF) do
 		local dps = stats[key]
 		if dps and dps > 0 then
+			local slope = slopeOf(weightSet, CURVE_OF[key])
+			if slope then
+				local kind = Score.speedKind(item, key)
+				if kind ~= slope.kind then return 0, key end
+				return slope.perSecond * (clampSpeed(item.speed, kind) - slope.at), key
+			end
 			return dps * Score.weightOf(stats, key, weightSet) * (Score.speedFactor(item, key, weightSet) - 1), key
 		end
 	end
 	return 0
 end
 
+-- The hand an item's weapon DPS counts in ("mainHand", "offHand", "ranged"), or nil for a non-weapon.
+function Score.handOf(item)
+	local stats = item and item.stats
+	if not stats then return nil end
+	for key, hand in pairs(CURVE_OF) do
+		if (stats[key] or 0) > 0 then return hand, key end
+	end
+end
+
+-- False when the item's hand has a speedSlope and the item gets no speed term from it: its speed is unknown, or
+-- it is another weapon kind than the slope's (phase 156e: such a weapon is ranked without the validated term, and
+-- the holdout never tested it). True otherwise, also in a hand without a slope (today's curve applies there).
+function Score.speedCounted(item, weightSet)
+	local hand, key = Score.handOf(item)
+	local slope = hand and slopeOf(weightSet, hand)
+	if not slope then return true end
+	if type(item.speed) ~= "number" or item.speed <= 0 then return false end
+	return Score.speedKind(item, key) == slope.kind
+end
+
+-- Classes whose weapon-type talents no scorer models (Warrior: Axe, Mace, Polearm and Sword Specialization;
+-- Rogue: Dagger, Fist, Mace and Sword Specialization): a swap between two weapon types is a tie on type (phase
+-- 156d, owner 2026-11-26), until weapon type is scored (data/GAPS.md).
+Score.TYPE_TIE_CLASSES = { WARRIOR = true, ROGUE = true }
+
+-- The one weapon a weapon swap replaces in one hand, with the hand ("mainHand", "offHand", "ranged") and both
+-- items as they count there; nil when the swap isn't one weapon for one (a pair, a partner, an empty hand).
+local function oneForOne(result, candidate, equipped)
+	if not result or result.partner or result.status == "equipped" or result.status == "empty-slot" then return nil end
+	local replaces = result.replaces or {}
+	local loc = candidate.equipLoc
+	if loc == "INVTYPE_RANGED" or loc == "INVTYPE_RANGEDRIGHT" or loc == "INVTYPE_THROWN" then
+		local old = equipped[18]
+		if not (old and old.stats and old.stats.RangedDps) then return nil end
+		return "ranged", candidate, old
+	end
+	local function oneHander(l) return MAIN_HAND_TYPES[l] or l == "INVTYPE_WEAPONOFFHAND" end
+	if loc == "INVTYPE_2HWEAPON" then
+		local old = equipped[MAINHAND]
+		if not old or old.equipLoc ~= "INVTYPE_2HWEAPON" or equipped[OFFHAND] then return nil end
+		return "mainHand", candidate, old
+	end
+	if #replaces ~= 1 or not oneHander(loc) then return nil end
+	local slot = replaces[1]
+	local old = equipped[slot]
+	if not old or not oneHander(old.equipLoc) then return nil end
+	if slot == OFFHAND then return "offHand", Score.inOffHand(candidate), Score.inOffHand(old) end
+	return "mainHand", candidate, old
+end
+
+-- Speed decides this swap within its uncertainty (phase 156b rule): the line's uncertainty at this speed
+-- difference, sigma = sqrt((se x ds)^2 + 2 x max(resid, sync)^2 + (workload x ds)^2), exceeds the score
+-- difference, and the speed term is what flips the winner. Both weapons of the slope's kind, with speeds.
+function Score.speedTie(hand, new, old, newValue, oldValue, weightSet)
+	local slope = slopeOf(weightSet, hand)
+	if not slope or type(new.speed) ~= "number" or type(old.speed) ~= "number" then return false end
+	local sNew, keyNew = Score.speedValue(new, weightSet)
+	local sOld, keyOld = Score.speedValue(old, weightSet)
+	if not keyNew or not keyOld or Score.speedKind(new, keyNew) ~= slope.kind or Score.speedKind(old, keyOld) ~= slope.kind then
+		return false
+	end
+	local ds = clampSpeed(new.speed, slope.kind) - clampSpeed(old.speed, slope.kind)
+	local res = math.max(slope.resid or 0, slope.sync or 0)
+	local sigma = math.sqrt(((slope.se or 0) * ds) ^ 2 + 2 * res * res + ((slope.workload or 0) * ds) ^ 2)
+	local total = newValue - oldValue
+	local without = total - (sNew - sOld)
+	return math.abs(total) < sigma and (total > 0) ~= (without > 0)
+end
+
+-- Marks a weapon swap's result: speedTie (above) and typeTie (opts.typeTies, the player's class in
+-- TYPE_TIE_CLASSES: the two weapons' client subclassIDs differ, or one is unknown: typeUnknown, phase 156f).
+local function markTies(result, candidate, equipped, weightSet, opts)
+	local hand, new, old = oneForOne(result, candidate, equipped)
+	if not hand or not new or not old then return end
+	if Score.speedTie(hand, new, old, result.newValue, result.oldValue, weightSet) then result.speedTie = true end
+	-- One of the two gets the validated speed term and the other none (Score.speedCounted): say so.
+	if slopeOf(weightSet, hand) and Score.speedCounted(new, weightSet) ~= Score.speedCounted(old, weightSet) then
+		result.speedMissing = true
+	end
+	if opts.typeTies then
+		local known = candidate.subclassID ~= nil and old.subclassID ~= nil
+		if not known then
+			-- Phase 156f (owner): an unknown type (the client hasn't loaded the item yet) can't be ranked on type either.
+			result.typeTie, result.typeUnknown = true, true
+		elseif candidate.subclassID ~= old.subclassID then
+			result.typeTie = true
+		end
+	end
+end
+Score.markTies = markTies
+
 local function itemValue(item, weightSet)
 	if not item then return 0 end
-	return Score.value(item.stats, weightSet) + Score.speedValue(item, weightSet) + Score.effectOf(item.itemID, weightSet)
+	return Score.value(item.stats, weightSet) + Score.speedValue(item, weightSet) + Score.effectOf(item.itemID, weightSet, item.offHand)
 end
 
 -- The item as it counts in the off hand: a one-hander's weapon DPS is filed as MainHandDps (Stats, by
 -- equip location), but in the off hand it weighs as OffHandDps (a dual-wielder's off hand is worth
--- 2-3.6x less per DPS, audit 2026-10-19). Other items come back unchanged.
+-- 2-3.6x less per DPS, audit 2026-10-19). The copy is marked offHand (Score.effectOf). Other items come back unchanged.
 function Score.inOffHand(item)
 	local dps = item and item.stats and item.stats.MainHandDps
 	if not dps then return item end
@@ -229,7 +453,7 @@ function Score.inOffHand(item)
 	stats.MainHandDps, stats.OffHandDps = nil, (stats.OffHandDps or 0) + dps
 	local copy = {}
 	for k, v in pairs(item) do copy[k] = v end
-	copy.stats = stats
+	copy.stats, copy.offHand = stats, true
 	return copy
 end
 local inOffHand = Score.inOffHand
@@ -249,17 +473,40 @@ local function finish(result)
 	return result
 end
 
+-- True for a dagger: our item data's flag (extras.daggers), or the client's weapon subclass 15 on a loaded item.
+function Score.isDagger(item)
+	return item ~= nil and (item.dagger == true or (item.subclassID == 15 and (item.classID == nil or item.classID == 2)))
+end
+local isDagger = Score.isDagger
+
+-- True when opts.mainDagger (Gear.mainDagger: the spec's main attack needs a dagger) keeps `item` out of the main hand.
+function Score.barredFromMainHand(item, opts)
+	return opts ~= nil and opts.mainDagger ~= nil and item ~= nil and MAIN_HAND_TYPES[item.equipLoc] == true and not isDagger(item)
+end
+local barredFromMainHand = Score.barredFromMainHand
+
+local function sameItem(a, b)
+	return a ~= nil and b ~= nil and a.itemID ~= nil and a.itemID == b.itemID
+end
+
 -- The best-scoring item in `bags` whose equip location is in `locs` and not in `excluded`, with its
--- value, or nil. off: valued as it counts in the off hand.
-local function bestFromBags(bags, locs, excluded, weightSet, off)
-	local best, bestValue
+-- value, or nil; then the best of another item ID (phase 155: a candidate is never its own partner, see
+-- compareWeapon). off: valued as it counts in the off hand.
+local function bestFromBags(bags, locs, excluded, weightSet, off, mainDagger)
+	local best, bestValue, second, secondValue
 	for _, item in ipairs(bags or {}) do
-		if locs[item.equipLoc] and not (excluded and excluded[item.equipLoc]) then
+		if locs[item.equipLoc] and not (excluded and excluded[item.equipLoc])
+			and not (not off and barredFromMainHand(item, { mainDagger = mainDagger })) then
 			local v = itemValue(off and inOffHand(item) or item, weightSet)
-			if not best or v > bestValue then best, bestValue = item, v end
+			if not best or v > bestValue then
+				if best and best.itemID ~= item.itemID then second, secondValue = best, bestValue end
+				best, bestValue = item, v
+			elseif best.itemID ~= item.itemID and (not second or v > secondValue) then
+				second, secondValue = item, v
+			end
 		end
 	end
-	return best, bestValue
+	return best, bestValue, second, secondValue
 end
 
 -- Weapons compare the whole main hand + off hand pair: a two-hander against both equipped hands,
@@ -267,6 +514,9 @@ end
 -- your bags (result.partner); with no partner in the bags it is scored alone ("needs-partner").
 -- With opts.dualWield a one-hander (INVTYPE_WEAPON) may also replace the off hand: opts.hand
 -- "main" or "off" picks the hand, otherwise the better of the two (result.hand = "off" when used).
+-- With opts.mainDagger (Gear.mainDagger) a non-dagger never goes in the main hand: a one-hander is scored in the off
+-- hand (dual wield, no two-hander worn), and otherwise there is no result (nil; callers give the rule's reason), and a
+-- main-hand partner from the bags is a dagger.
 local function compareWeapon(candidate, equipped, weightSet, opts)
 	local mh, oh = equipped[MAINHAND], equipped[OFFHAND]
 	local cand = itemValue(candidate, weightSet)
@@ -281,12 +531,22 @@ local function compareWeapon(candidate, equipped, weightSet, opts)
 		result.newValue = cand
 	elseif MAIN_HAND_TYPES[loc] then
 		result.replaces = { MAINHAND }
-		if isTwoHand(mh) then
+		if barredFromMainHand(candidate, opts) then
+			if not (opts.dualWield and loc == "INVTYPE_WEAPON" and not isTwoHand(mh)) or opts.hand == "main" then return nil end
+			result.replaces, result.hand = { OFFHAND }, "off"
+			result.newValue = itemValue(mh, weightSet) + itemValue(inOffHand(candidate), weightSet)
+			result.mainDagger = opts.mainDagger
+		elseif isTwoHand(mh) then
 			partnerLocs, partnerOff = opts.dualWield and DW_PARTNER_TYPES or OFF_HAND_TYPES, true
 		else
 			local asMain = cand + ohValue
 			local asOff = opts.dualWield and loc == "INVTYPE_WEAPON" and itemValue(mh, weightSet) + itemValue(inOffHand(candidate), weightSet) or nil
-			if asOff and (opts.hand == "off" or (opts.hand ~= "main" and asOff > asMain)) then
+			-- The rule's other side: your main hand isn't a dagger, so a dagger goes there (its stats against the
+			-- worn weapon's, which can't cast the main attack: result.wornNotDagger, Score.daggerDowngrade).
+			local wornBarred = mh ~= nil and barredFromMainHand(mh, opts) and isDagger(candidate) and opts.hand ~= "off"
+			if wornBarred then
+				result.newValue, result.wornNotDagger = asMain, opts.mainDagger
+			elseif asOff and (opts.hand == "off" or (opts.hand ~= "main" and asOff > asMain)) then
 				result.replaces, result.newValue, result.hand = { OFFHAND }, asOff, "off"
 			else
 				result.newValue = asMain
@@ -308,13 +568,16 @@ local function compareWeapon(candidate, equipped, weightSet, opts)
 		-- Advisor.top) keeps it per partner type instead of searching the bags for every candidate.
 		local memo = opts.partnerMemo
 		local known = memo and memo[partnerLocs]
-		local partner, value
+		local partner, value, second, secondValue
 		if known then
-			partner, value = known[1] or nil, known[2]
+			partner, value, second, secondValue = known[1] or nil, known[2], known[3] or nil, known[4]
 		else
-			partner, value = bestFromBags(opts.bags, partnerLocs, opts.excluded, weightSet, partnerOff)
-			if memo then memo[partnerLocs] = { partner or false, value } end
+			partner, value, second, secondValue = bestFromBags(opts.bags, partnerLocs, opts.excluded, weightSet, partnerOff, opts.mainDagger)
+			if memo then memo[partnerLocs] = { partner or false, value, second or false, secondValue } end
 		end
+		-- Phase 155: not the candidate itself. The item data has no unique-equipped flag (data/GAPS.md), so a
+		-- second copy isn't assumed: the best partner of another item, or none.
+		if partner and sameItem(partner, candidate) then partner, value = second, secondValue end
 		if partner then
 			result.partner, result.newValue, result.partnerOff = partner, cand + value, partnerOff
 		else
@@ -324,12 +587,13 @@ local function compareWeapon(candidate, equipped, weightSet, opts)
 	return finish(result)
 end
 
-local function sameItem(a, b)
-	return a ~= nil and b ~= nil and a.itemID ~= nil and a.itemID == b.itemID
-end
-
-local function hitOf(item, key)
-	return item and item.stats and item.stats[key] or 0
+-- weightSet: RangedHit joins MeleeHit where it counts (Score.rangedHitCounts).
+local function hitOf(item, key, weightSet)
+	local stats = item and item.stats
+	if not stats then return 0 end
+	local v = stats[key] or 0
+	if key == "MeleeHit" and stats.RangedHit and Score.rangedHitCounts(weightSet) then v = v + stats.RangedHit end
+	return v
 end
 
 -- One capped stat (HitCap pools for `key`): the replaced items' amount and the new items' amount are
@@ -337,8 +601,8 @@ end
 local function applyCap(result, candidate, equipped, weightSet, pools, key)
 	if not pools then return false end
 	local removed = 0
-	for _, slot in ipairs(result.replaces or {}) do removed = removed + hitOf(equipped[slot], key) end
-	local added = hitOf(candidate, key) + hitOf(result.partner, key)
+	for _, slot in ipairs(result.replaces or {}) do removed = removed + hitOf(equipped[slot], key, weightSet) end
+	local added = hitOf(candidate, key, weightSet) + hitOf(result.partner, key, weightSet)
 	local oldFix = ns.HitCap.correction(pools, key, weightSet, removed, removed)
 	local newFix = ns.HitCap.correction(pools, key, weightSet, removed, added)
 	if oldFix == 0 and newFix == 0 then return false end
@@ -383,8 +647,8 @@ function Score.wornValue(items, weightSet, hit, offHand)
 	end
 	for inv, item in pairs(items or {}) do
 		total = total + itemValue(offHand and offHand(inv, item) or item, weightSet)
-		if key then gearHit = gearHit + hitOf(item, key) end
-		if defKey then gearDef = gearDef + hitOf(item, defKey) end
+		if key then gearHit = gearHit + hitOf(item, key, weightSet) end
+		if defKey then gearDef = gearDef + hitOf(item, defKey, weightSet) end
 	end
 	if pools then total = total + ns.HitCap.correction(pools, key, weightSet, gearHit, gearHit) end
 	if defPools then total = total + ns.HitCap.correction(defPools, defKey, weightSet, gearDef, gearDef) end
@@ -424,19 +688,22 @@ local compareLinear
 local setFullySimmed
 
 -- An item's unscored-effect kind, or nil: a "set" mark goes once the sim scores every unscored bonus of its set
--- for this weight set (phase 129, Score.setBonusValue).
-local function effectKind(id, effects, weightSet, sets)
+-- for this weight set (phase 129, Score.setBonusValue); a "proc" or "equip" mark goes once this weight set
+-- counts the item's effect (set.effects: simmed weapon procs, phase 138), as Advisor.effectNote does for Use.
+local function effectKind(id, effects, weightSet, sets, offHand)
 	local kind = id and effects[id]
 	if kind == "set" and sets and setFullySimmed(id, sets, weightSet) then return nil end
+	if kind and kind ~= "set" and weightSet and type(weightSet.effects) == "table" and weightSet.effects[id]
+		and not (offHand and mainHandOnly(id, weightSet)) then return nil end
 	return kind
 end
 
 local function markEffects(result, candidate, equipped, effects, weightSet, sets)
 	if result.status == "equipped" then return end
-	result.effectNew = effectKind(candidate.itemID, effects, weightSet, sets)
+	result.effectNew = effectKind(candidate.itemID, effects, weightSet, sets, result.hand == "off")
 	for _, slot in ipairs(result.replaces or {}) do
 		local worn = equipped[slot]
-		local kind = worn and effectKind(worn.itemID, effects, weightSet, sets)
+		local kind = worn and effectKind(worn.itemID, effects, weightSet, sets, slot == OFFHAND)
 		if kind then
 			result.effectWorn = { kind = kind, slot = slot }
 			return
@@ -554,6 +821,12 @@ end
 -- without it hit counts linearly), and effects = { [itemID] = "proc"|"equip"|"set" } (the class
 -- data's extras: effects SimGear doesn't score; sets result.effectNew and effectWorn, above), and
 -- sets = the class's item sets (Data.lua; adds the bonuses a swap gains or breaks: setDelta, sets).
+-- True when a dagger would show as a downgrade against a worn non-dagger main hand while the spec's main attack needs
+-- a dagger (result.wornNotDagger): the stats alone can't say what the dagger is worth there, so no downgrade is shown.
+function Score.daggerDowngrade(result)
+	return result ~= nil and result.wornNotDagger ~= nil and result.status == "downgrade"
+end
+
 -- Returns { status, pct, newValue, oldValue, replaces, partner, hitCap } or nil if the item has no gear slot.
 -- status: "upgrade", "downgrade", "equipped", "empty-slot", "no-baseline", "needs-partner".
 function Score.compare(candidate, equipped, weightSet, opts)
@@ -570,6 +843,7 @@ function Score.compare(candidate, equipped, weightSet, opts)
 		result.rough = (kind ~= "sim" and kind ~= "imported") or src.pins ~= nil or (ns.Plan ~= nil and ns.Plan.adds(weightSet))
 		result.estimate = Score.isPlaceholder(weightSet) or nil
 		if opts and opts.effects then markEffects(result, candidate, equipped, opts.effects, weightSet, opts.sets) end
+		markTies(result, candidate, equipped, weightSet, opts or {})
 	end
 	return result
 end
@@ -660,6 +934,19 @@ local function sourceText(weightSet)
 	end
 	-- Adjusted for your race (Race.adjust): said next to every number, like the rest of the source.
 	if src.raceAdjust then origin = origin .. ", for " .. ns.Race.withArticle(src.raceAdjust.player) end
+	-- Your talent ranks (Score.withTalentRanks), where they aren't the simulated build's.
+	local tr = src.talentRanks
+	if type(tr) == "table" then
+		local talents = {}
+		for talent in pairs(tr) do talents[#talents + 1] = talent end
+		table.sort(talents)
+		for _, talent in ipairs(talents) do
+			local def, r = Score.TALENTS[talent], tr[talent]
+			if def and type(r) == "table" then
+				origin = origin .. string.format(", %s %d/%d counted (sim build %d/%d)", def.name, r.rank, def.max, r.sim or 0, def.max)
+			end
+		end
+	end
 	-- The leveling plan (Plan.apply): how much survival counts, and how far the handover to the raid
 	-- sim has gone; then the stats the player set (Plan.pin).
 	local plan = src.plan

@@ -1,6 +1,10 @@
 -- The pure part of tools/build_backup.lua: which of SimGear's class data the backup copy keeps,
 -- and writing it back out as Lua. Tested in test/backup_test.lua.
 local L = {}
+-- Prepped's SimGear adapter, for its effect layering (run from the repo root, as every tool is).
+local SimGear = {}
+assert(loadfile("Prepped/SimGear.lua"))("Prepped", SimGear)
+SimGear = SimGear.SimGear
 
 local LEVEL = 60
 -- A level-60 candidate is gear for a slot BiS fills, wearable at 60 (required level 60 or less), and
@@ -40,17 +44,10 @@ local function byLevel(t, levels)
   return out
 end
 
--- A weight set with its simmed item effects layered on, as Core.weightSetFor scores with.
+-- A weight set with its simmed item effects (and their kinds) layered on, as Core.weightSetFor scores with.
 local function withEffects(set, itemEffects, spec)
-  local src = set.source
-  local byLvl = src.kind == "sim" and type(itemEffects) == "table" and itemEffects[src.maxLevel]
-  local sims = type(byLvl) == "table" and byLvl[set.spec or spec]
-  local effects = {}
-  for id, v in pairs(set.effects or {}) do effects[id] = v end
-  for id, e in pairs(type(sims) == "table" and sims or {}) do
-    if type(e) == "table" and type(e.v) == "number" and effects[id] == nil then effects[id] = e.v end
-  end
-  return setmetatable({ effects = effects }, { __index = set })
+  local effects, kinds = SimGear.effectsFor(set, itemEffects, spec)
+  return setmetatable({ effects = effects, effectKinds = kinds }, { __index = set })
 end
 
 -- IDs among the best DEPTH of each group under one weight set (a one-hander also as an off hand).
@@ -59,12 +56,15 @@ local function topIDs(items, ws, Score, keep)
   local function add(group, id, points)
     local g = groups[group] or {}
     groups[group] = g
-    g[#g + 1] = { id = id, points = points }
+    -- Rounded to 1e-6: SimGear's stats sum in table order, which varies between runs, and the last
+    -- bits of the float with it. Unrounded, an item tied at the cut came and went between builds.
+    g[#g + 1] = { id = id, points = math.floor(points * 1e6 + 0.5) / 1e6 }
   end
   for id, item in pairs(items) do
-    local effect = Score.effectOf(id, ws)
-    add(GROUP[item.slot], id, Score.value(item.stats, ws) + effect)
-    if item.slot == "INVTYPE_WEAPON" then add("OFFHAND", id, Score.value(Score.inOffHand(item).stats, ws) + effect) end
+    add(GROUP[item.slot], id, Score.value(item.stats, ws) + Score.effectOf(id, ws))
+    if item.slot == "INVTYPE_WEAPON" then -- a main-hand-only effect counts 0 in the off hand (Score.effectOf)
+      add("OFFHAND", id, Score.value(Score.inOffHand(item).stats, ws) + Score.effectOf(id, ws, true))
+    end
   end
   for _, g in pairs(groups) do
     table.sort(g, function(a, b) if a.points ~= b.points then return a.points > b.points end return a.id < b.id end)

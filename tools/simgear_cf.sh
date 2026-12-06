@@ -3,14 +3,20 @@
 # read through the CurseForge Core API. SimGear publishes there only: no public GitHub releases.
 #
 #   tools/simgear_cf.sh pinned               the version in tools/simgear-pin.txt
-#   tools/simgear_cf.sh latest               the newest release-type file's version
-#   tools/simgear_cf.sh fetch <version> <dir> download that version's zip and unzip it into <dir>
+#   tools/simgear_cf.sh latest               the version of the newest release-type file (by upload date)
+#   tools/simgear_cf.sh fetch <version> <dir> download that version's zip and unzip it into <dir>,
+#                                            laid out as the game's AddOns (SimGearForever*/)
 #
 # Needs CF_CORE_API_KEY: a CurseForge Core API key from https://console.curseforge.com. That is not
 # the upload token the packager uses (CF_API_KEY); the upload API can't list another author's files.
 # Fails, never guesses: no key, an API error or no matching file all exit non-zero with the reason.
 #
-# Testing without the API: SIMGEAR_CF_FILES=<json> reads a /v1/mods/<id>/files response from a file.
+# Versions keep their suffix (0.19.2-rc1). SimGear uploads its release candidates as release-type
+# files, and Prepped follows them (owner 2026-12-06): the target is the newest release-type file,
+# whatever its name says, so "latest" goes by upload date, not by version order.
+#
+# Testing without the API: SIMGEAR_CF_FILES=<json> reads a /v1/mods/<id>/files response from a file
+# (a file:// downloadUrl in it makes fetch read a local zip).
 set -euo pipefail
 shopt -s inherit_errexit # a failed API call inside $(...) stops the script too
 
@@ -22,7 +28,7 @@ die() { echo "simgear_cf: $*" >&2; exit 1; }
 
 pinned() {
   local v
-  v=$(grep -v '^[[:space:]]*#' "$ROOT/tools/simgear-pin.txt" | grep -m1 -o '^[0-9][0-9.]*') || true
+  v=$(grep -v '^[[:space:]]*#' "$ROOT/tools/simgear-pin.txt" | grep -m1 -oE '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?') || true
   [[ -n $v ]] || die "no version in tools/simgear-pin.txt"
   echo "$v"
 }
@@ -50,16 +56,17 @@ files() {
   echo "$all"
 }
 
-# Release-type files (releaseType 1; 2 = beta, 3 = alpha) as "version<TAB>id<TAB>fileName<TAB>downloadUrl".
+# Release-type files (releaseType 1; 2 = beta, 3 = alpha), newest upload first, as
+# "version<TAB>id<TAB>fileName<TAB>downloadUrl". The version is the file name's, suffix and all.
 releases() {
-  files | jq -r '.[] | select(.releaseType == 1)
-    | (.fileName | capture("(?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v // empty) as $v
+  files | jq -r 'map(select(.releaseType == 1)) | sort_by(.fileDate) | reverse | .[]
+    | (.fileName | capture("(?<v>[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?)\\.zip$").v // empty) as $v
     | [$v, (.id | tostring), .fileName, (.downloadUrl // "")] | @tsv'
 }
 
 latest() {
   local v
-  v=$(releases | cut -f1 | sort -V | tail -n1)
+  v=$(releases | head -n1 | cut -f1)
   [[ -n $v ]] || die "no release files with a version in their name on CurseForge project $PROJECT_ID"
   echo "$v"
 }
@@ -69,8 +76,12 @@ fetch() {
   line=$(releases | awk -F'\t' -v v="$want" '$1 == v { print; exit }')
   [[ -n $line ]] || die "no SimGear Forever $want release file on CurseForge project $PROJECT_ID"
   IFS=$'\t' read -r _ id name url <<<"$line"
-  # A null downloadUrl means the author turned off third-party downloads; the CDN path is the
-  # documented fallback for public files (files/<id / 1000>/<id % 1000>/<name>).
+  # The file list's downloadUrl, else the API's own /files/<id>/download-url; both are empty when
+  # the author turned off third-party downloads. Then the CDN path, the documented fallback for
+  # public files (files/<id / 1000>/<id % 1000>/<name>).
+  if [[ -z $url && -z ${SIMGEAR_CF_FILES:-} ]]; then
+    url=$(api "/mods/$PROJECT_ID/files/$id/download-url" | jq -r '.data // empty') || url=
+  fi
   [[ -n $url ]] || url="https://edge.forgecdn.net/files/$((id / 1000))/$((id % 1000))/$name"
   tmp=$(mktemp -d)
   curl -fsSL --retry 3 -o "$tmp/$name" "$url" || die "download failed: $url"
