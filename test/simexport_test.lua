@@ -214,4 +214,20 @@ T.eq("enchants: chest procs after the ranked", enchantRows({ "chest" }),
 T.eq("enchants: head arcanums, utility last", enchantRows({ "head" }),
   "head:1508 head:1506 head:1507 head:2543 head:1503 head:1505 head:1483")
 
+-- filters: the Prepped filters that would hide the enchant, from its formula item in the same tagged lists the gear
+-- uses (a Timbermaw or Argent Dawn formula is reputation). An enchant ID one row gives without a filter isn't hidden.
+do
+  local tagged = { reputation = { [22392] = true, [19444] = true, [19445] = true }, profession = {}, darkmoon = {} }
+  local got = enchantRows({ "twohand" }, { tagged = tagged, twoHandFirst = true })
+  local want = "main hand:2646[reputation] main hand:8215 main hand:2564[reputation] main hand:2563 main hand:2618 "
+  T.eq("enchants: rep formulas tagged", got:sub(1, #want), want)
+end
+-- A ring enchant goes on your own ring only: it needs Enchanting, so the profession filter hides it.
+do
+  local ring = { enchant = 9001, name = "Enchant Ring - Test", slot = "finger" }
+  local rows = X.enchants({ slots = { { key = "finger" } }, rows = { ring },
+    rank = function() return { list = { { row = ring } } } end, tagged = {} })
+  T.eq("enchants: ring needs Enchanting", rows[1] and table.concat(rows[1].filters or {}, ","), "profession")
+end
+
 T.done()

@@ -121,13 +121,27 @@ local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "che
   legs = "legs", feet = "feet", finger = "finger", weapon = "main hand", twohand = "main hand",
   shield = "off hand", offhand = "off hand" }
 
+-- The filters that would hide an enchant row (a set): its formula item tagged in Prepped's lists, as an item is; a ring
+-- enchant goes only on the enchanter's own ring, so it needs the profession.
+local function enchantFilters(row, tagged)
+  local out = {}
+  local item = row.formula and row.formula.item
+  for _, kind in ipairs({ "reputation", "profession", "darkmoon" }) do
+    if item and tagged and tagged[kind] and tagged[kind][item] then out[kind] = true end
+  end
+  if row.slot == "finger" then out.profession = true end
+  return out
+end
+
 -- The enchants for the sim's enchant pass (spec §5 step 4), per slot in Prepped's own order (its default pick first,
 -- so the first that fits an item is the seed). opts.slots: the spec's Enchants slot rows (Enchants.slotsFor);
 -- opts.rank(key): Prepped's ranking of a slot row (Enchants.forSlot's result, as the addon's enchant to-dos use it);
 -- opts.rows: the enchant rows it ranked (EnchantData.rows), for the ones it names but can't score.
 -- opts.twoHandFirst: Prepped's BiS main hand is a two-hander, so the two-hand row's ranking leads the main hand (it
 -- holds the one-hand enchants too), as the addon's enchant to-do follows the BiS weapon; else the one-hand row's.
--- Each: { id (SpellItemEnchantment, EnchantData's `enchant`), name, slot }. An enchant ID is listed once per slot.
+-- opts.tagged: Prepped's filter lists by item ID (Core.bisOptions' tagged).
+-- Each: { id (SpellItemEnchantment, EnchantData's `enchant`), name, slot, filters (sorted, nil for none) }. An enchant
+-- ID is listed once per slot, at its first place; it's hidden only by the filters every recipe for it has.
 function X.enchants(opts)
   local slots = {}
   for i, s in ipairs(opts.slots) do slots[i] = s end
@@ -151,11 +165,22 @@ function X.enchants(opts)
       end
     end
     for _, row in ipairs(rows) do
-      if not seen[slot][row.enchant] then
-        seen[slot][row.enchant] = true
-        out[#out + 1] = { id = row.enchant, name = row.name, slot = slot }
+      local hides = enchantFilters(row, opts.tagged)
+      local e = seen[slot][row.enchant]
+      if not e then
+        e = { id = row.enchant, name = row.name, slot = slot, hides = hides }
+        seen[slot][row.enchant] = e
+        out[#out + 1] = e
+      else -- the same enchant from another recipe: hidden only by what hides both
+        for k in pairs(e.hides) do if not hides[k] then e.hides[k] = nil end end
       end
     end
+  end
+  for _, e in ipairs(out) do
+    local f = {}
+    for k in pairs(e.hides) do f[#f + 1] = k end
+    table.sort(f)
+    e.hides, e.filters = nil, #f > 0 and f or nil
   end
   return out
 end
