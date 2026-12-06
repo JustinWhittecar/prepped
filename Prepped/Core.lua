@@ -853,7 +853,7 @@ local function enchantCands(r, key)
     local nexus = ns.Nexus.needs(row)
     local c = at[row.enchant]
     if not c then
-      c = { id = row.enchant, name = ns.Enchants.shortName(row), value = value, nexus = nexus }
+      c = { id = row.enchant, name = ns.Enchants.shortName(row), value = value, nexus = nexus, row = row }
       at[row.enchant] = c
       out[#out + 1] = c
     else
@@ -864,6 +864,15 @@ local function enchantCands(r, key)
   for _, e in ipairs(r.list) do add(e.row, e.value) end
   for _, row in ipairs(ns.EnchantData.rows) do
     if row.slot == key or (key == "twohand" and row.slot == "weapon") then add(row, nil) end
+  end
+  -- Two enchants under one name (Forever's +9 and +5 "Enchant Bracer - Agility", a two-hander's row with the 1H
+  -- "Agility") get their stat amount: "Agility +9". A name no other option shares stays as it is.
+  local count = {}
+  for _, c in ipairs(out) do count[c.name] = (count[c.name] or 0) + 1 end
+  for _, c in ipairs(out) do
+    local stat, amount = next(c.row.stats or {})
+    if count[c.name] > 1 and stat and next(c.row.stats, stat) == nil then c.name = c.name .. " +" .. amount end
+    c.row = nil
   end
   return out
 end

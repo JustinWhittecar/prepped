@@ -97,6 +97,34 @@ T.eq("worn sim top: no to-do", todo(10), nil)
 T.eq("worn sim top: row full", row("hands").pct, 1)
 _G.GetInventoryItemID, _G.GetInventoryItemLink = itemID, itemLink
 
+-- Two enchants a row lists under one name get their stat amount: Forever's two "Enchant Bracer - Agility" recipes
+-- (7656: +9 Agility, also sold as Superior Agility; 904: +5) and, on a two-hander's row, the 2H and 1H "Agility".
+-- A name no other option shares stays as it is. The to-do names its target the same way.
+simWith({ [9] = { { 7656, 8 }, { 904, 5 }, { 247, 1 } } })
+local function optionName(key, id)
+  for _, o in ipairs(row(key).options or {}) do if o.id == id then return o.name end end
+end
+T.eq("same name: +9 Agility bracer", optionName("wrist", 7656), "Agility +9")
+T.eq("same name: +5 Agility bracer", optionName("wrist", 904), "Agility +5")
+T.eq("unique name kept", optionName("wrist", 247), "Minor Agility")
+T.eq("same name: to-do", todo(9), "Agility +9 on wrist")
+-- Every row with sim values lists each name once (the weapon row is a two-hander's here, with the 1H recipes too).
+simWith({ [9] = { { 7656, 8 } }, [15] = { { 849, 1 } }, [5] = { { 1891, 1 } }, [8] = { { 904, 1 } }, [10] = { { 2564, 1 } },
+  [16] = { { 2646, 5 } } })
+do
+  local dup, n = nil, 0
+  for _, e in ipairs(ns.Core.measure("FERAL_CAT").enchants) do
+    local seen = {}
+    for _, o in ipairs(e.options or {}) do
+      n = n + 1
+      if seen[o.name] then dup = e.key .. ": " .. o.name end
+      seen[o.name] = true
+    end
+  end
+  T.eq("rows with options", n > 100, true)
+  T.eq("no row lists a name twice", dup, nil)
+end
+
 ns.SimRankings = {}
 ns.Core.changed(true)
 T.eq("data removed: weights again", todo(10), "Superior Agility on hands")
