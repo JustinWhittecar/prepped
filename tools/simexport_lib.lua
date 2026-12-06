@@ -61,6 +61,12 @@ function X.dualWield(Spec, spec, class)
   return Spec.canDualWield(spec, class, false, 60, 0)
 end
 
+-- Why a non-dagger can't be the spec's main hand in the sim, or nil: as Dual Wield, the level-60 simulated build seen
+-- from no character (Spec.mainDagger's baseline view), so Assassination's main hand is daggers only (Mutilate).
+function X.mainDagger(Spec, spec, class)
+  return Spec.mainDagger(spec, class, nil, 60, 0)
+end
+
 -- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
 -- with every filter on and showFiltered, so what a filter hides is kept, tagged `filters` with every filter's name.
 -- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filters, stats (upstream's),

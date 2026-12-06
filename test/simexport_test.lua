@@ -120,6 +120,16 @@ do
     "COMBAT=true FURY=true PROTECTION=false SURVIVAL_MELEE=true ENHANCEMENT=false FERAL_CAT=false")
 end
 
+-- The dagger rule for the export: as Dual Wield, the level-60 simulated build seen from no character (Spec.mainDagger's
+-- baseline view), so Assassination's main hand is daggers only, as Prepped's BiS has it once Mutilate is known. The
+-- export runs on smoke.lua's stubs, which know no spells: Core's own mainDagger would say nil there.
+do
+  local sns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua")
+  T.eq("dagger rule: Assassination", X.mainDagger(sns.Spec, "ASSASSINATION", "ROGUE") ~= nil, true)
+  T.eq("dagger rule: Combat", X.mainDagger(sns.Spec, "COMBAT", "ROGUE"), nil)
+  T.eq("dagger rule: Fury", X.mainDagger(sns.Spec, "FURY", "WARRIOR"), nil)
+end
+
 -- The off hand: an off-hand-only weapon needs Dual Wield (opts.dualWield, Spec.canDualWield), so a Druid gets
 -- held-in-off-hand items and shields only (prepped-sim triage 2026-12-06: 15906/15907 were cat's top-5 "misses").
 do
