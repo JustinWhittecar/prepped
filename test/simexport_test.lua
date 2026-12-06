@@ -169,7 +169,7 @@ end
 -- (Enchants.forSlot: rows worth nothing to the spec are left out), its default pick first. id is the
 -- SpellItemEnchantment effect (EnchantData's `enchant`), slot the candidate export's name.
 local ens = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua",
-  "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua")
+  "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua", "data/Nexus.lua")
 local catW = { source = { kind = "test" }, weights = { Agility = 2.75, Strength = 2.43, Stamina = 0.1, AttackPower = 1, Dodge = 0, Armor = 0 } }
 local function enchantRows(keys, extra)
   local slots = {}
@@ -228,6 +228,18 @@ do
   local rows = X.enchants({ slots = { { key = "finger" } }, rows = { ring },
     rank = function() return { list = { { row = ring } } } end, tagged = {} })
   T.eq("enchants: ring needs Enchanting", rows[1] and table.concat(rows[1].filters or {}, ","), "profession")
+end
+
+-- An enchant whose recipe needs Nexus Crystal (data/Nexus.lua, by recipe spell) is tagged "nexus": Prepped's
+-- "Skip Nexus Crystal enchants" filter hides it. It stays in its place: it's BiS, the tag only says what hides it.
+do
+  local got = enchantRows({ "hands" }, { nexus = ens.Nexus.needs, tagged = {} })
+  local want = "hands:2564[nexus] hands:2563[nexus] hands:8206 "
+  T.eq("enchants: Nexus gloves tagged", got:sub(1, #want), want)
+  -- Strength +15 (enchant 2563) on a weapon is a recipe without Nexus Crystal; Grand Crusader needs it.
+  local mh = enchantRows({ "weapon" }, { nexus = ens.Nexus.needs, tagged = {} })
+  T.eq("enchants: weapon Strength untagged", mh:sub(1, 30), "main hand:2564 main hand:2563 ")
+  T.eq("enchants: Grand Crusader tagged", mh:find("main hand:7940[nexus]", 1, true) ~= nil, true)
 end
 
 T.done()

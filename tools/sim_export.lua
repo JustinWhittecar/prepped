@@ -39,7 +39,7 @@ if what == "enchants" then
   local bis = ns.Bis.pick(opts)
   local main = bis[16] and bis[16].item
   local rows = X.enchants({ slots = slots, rank = function(key) return ranked[key] end, rows = ns.EnchantData.rows,
-    tagged = opts.tagged, twoHandFirst = main and main.slot == "INVTYPE_2HWEAPON" })
+    tagged = opts.tagged, nexus = ns.Nexus.needs, twoHandFirst = main and main.slot == "INVTYPE_2HWEAPON" })
   io.write(X.json(rows))
   io.stderr:write(string.format("%s %s: %d enchants (main hand BiS %s)\n", class, spec, #rows, main and main.name or "none"))
   os.exit(0)

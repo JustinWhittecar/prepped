@@ -122,14 +122,16 @@ local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "che
   shield = "off hand", offhand = "off hand" }
 
 -- The filters that would hide an enchant row (a set): its formula item tagged in Prepped's lists, as an item is; a ring
--- enchant goes only on the enchanter's own ring, so it needs the profession.
-local function enchantFilters(row, tagged)
+-- enchant goes only on the enchanter's own ring, so it needs the profession; a recipe that needs Nexus Crystal
+-- (nexus(row), Prepped's Nexus.needs) is hidden by "Skip Nexus Crystal enchants".
+local function enchantFilters(row, tagged, nexus)
   local out = {}
   local item = row.formula and row.formula.item
   for _, kind in ipairs({ "reputation", "profession", "darkmoon" }) do
     if item and tagged and tagged[kind] and tagged[kind][item] then out[kind] = true end
   end
   if row.slot == "finger" then out.profession = true end
+  if nexus and nexus(row) then out.nexus = true end
   return out
 end
 
@@ -139,7 +141,8 @@ end
 -- opts.rows: the enchant rows it ranked (EnchantData.rows), for the ones it names but can't score.
 -- opts.twoHandFirst: Prepped's BiS main hand is a two-hander, so the two-hand row's ranking leads the main hand (it
 -- holds the one-hand enchants too), as the addon's enchant to-do follows the BiS weapon; else the one-hand row's.
--- opts.tagged: Prepped's filter lists by item ID (Core.bisOptions' tagged).
+-- opts.tagged: Prepped's filter lists by item ID (Core.bisOptions' tagged). opts.nexus(row): the recipe needs Nexus
+-- Crystal (Nexus.needs).
 -- Each: { id (SpellItemEnchantment, EnchantData's `enchant`), name, slot, filters (sorted, nil for none) }. An enchant
 -- ID is listed once per slot, at its first place; it's hidden only by the filters every recipe for it has.
 function X.enchants(opts)
@@ -165,7 +168,7 @@ function X.enchants(opts)
       end
     end
     for _, row in ipairs(rows) do
-      local hides = enchantFilters(row, opts.tagged)
+      local hides = enchantFilters(row, opts.tagged, opts.nexus)
       local e = seen[slot][row.enchant]
       if not e then
         e = { id = row.enchant, name = row.name, slot = slot, hides = hides }
