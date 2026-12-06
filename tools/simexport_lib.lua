@@ -54,6 +54,13 @@ local function filtersOf(id, item, tagged)
   return #out > 0 and out or nil
 end
 
+-- Whether the spec holds a weapon in each hand in the sim: at level 60, seen from no character (Spec.canDualWield's
+-- baseline view, ownLevel 0), so a class that trains Dual Wield has it and a Shaman, who has to know the spell, doesn't.
+-- The export runs on smoke.lua's stubs, which know no spells, so the addon's own `knows(674)` is always false there.
+function X.dualWield(Spec, spec, class)
+  return Spec.canDualWield(spec, class, false, 60, 0)
+end
+
 -- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
 -- with every filter on and showFiltered, so what a filter hides is kept, tagged `filters` with every filter's name.
 -- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filters, stats (upstream's),

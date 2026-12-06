@@ -107,6 +107,19 @@ do
   T.eq("pvp filter", table.concat(pvp[1].filters or {}, ","), "pvp")
 end
 
+-- Dual Wield for the export: the spec at level 60 seen from no character (Spec.canDualWield's baseline view), so the
+-- trainer classes have it and a Shaman (who needs the spell known) and a Druid don't.
+do
+  local sns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua")
+  local got = {}
+  for _, cs in ipairs({ { "ROGUE", "COMBAT" }, { "WARRIOR", "FURY" }, { "WARRIOR", "PROTECTION" }, { "HUNTER", "SURVIVAL_MELEE" },
+    { "SHAMAN", "ENHANCEMENT" }, { "DRUID", "FERAL_CAT" } }) do
+    got[#got + 1] = cs[2] .. "=" .. tostring(X.dualWield(sns.Spec, cs[2], cs[1]))
+  end
+  T.eq("dual wield at 60", table.concat(got, " "),
+    "COMBAT=true FURY=true PROTECTION=false SURVIVAL_MELEE=true ENHANCEMENT=false FERAL_CAT=false")
+end
+
 -- JSON for prepped-sim's crosscheck.Candidate (field names are its json tags). Keys sorted, so the file diffs cleanly.
 T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank = 1, filters = { "reputation" },
   stats = { StatAgility = 15, StatArmor = 120.5 } } }),

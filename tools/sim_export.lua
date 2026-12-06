@@ -17,6 +17,7 @@ ns.cdb.weights = {} -- SimGear's own weights: the seed ranking (spec §5 step 1)
 ns.Core.changed(true)
 local opts = ns.Core.bisOptions(spec)
 if not opts then io.stderr:write("no weights for " .. spec .. "\n") os.exit(1) end
+opts.dualWield = X.dualWield(ns.Spec, spec, class:upper())
 if what == "consumables" then
   -- Prepped's own plan with its default filters (Jujus left out): no stock, so the rows are what it would buy.
   local set = ns.Core.weightSetFor(spec)
