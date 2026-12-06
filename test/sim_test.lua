@@ -114,6 +114,8 @@ T.eq("score unknown: nothing", S.score({ run = run }, best, function() return ni
 -- Provenance (panel header, About) and the tooltip's scope line.
 T.eq("provenance", S.provenance(run), "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
 T.eq("provenance without a run", S.provenance(nil), "Rankings: estimated from weights")
+-- A preset or Custom weights chosen for a simmed spec set the sim aside, and the header says so.
+T.eq("provenance set aside", S.provenance(nil, "MythicSim"), "Rankings: estimated from MythicSim weights (sim set aside)")
 T.eq("scope", S.scope(run), "vs the best Pre-raid set, single target, 5-min boss, full raid buffs, no world buffs; "
   .. "assumes the rest of that set is worn, not your own picks")
 T.eq("scope aoe", S.scope({ tier = "Pre-raid", encounter = "AoE" }), "vs the best Pre-raid set, 4 targets, 1 min, full raid buffs, "

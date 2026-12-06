@@ -46,6 +46,12 @@ T.eq("named for its addon", list[1].name, "SimGear Forever")
 T.eq("preset next, named for its site", list[2].name, "MythicSim")
 T.eq("custom last", list[3].id, "custom")
 T.eq("a spec with no preset: SimGear and Custom", #W.choices("BALANCE", presets), 2)
+-- A spec with sim rankings: the default choice is the sim (same id, so saved choices keep meaning the default);
+-- the presets and Custom set it aside.
+list = W.choices("FERAL_CAT", presets, true)
+T.eq("simmed: default is the sim", list[1].name, "Sim rankings (wowsims/forever)")
+T.eq("simmed: same id", list[1].id, "simgear")
+T.eq("simmed: presets kept", list[2].name, "MythicSim")
 T.eq("SimGear's -> nil", W.resolve("simgear", "FERAL_CAT", presets, {}, SIMGEAR), nil)
 T.eq("preset's weights", W.resolve("mythicsim", "FERAL_CAT", presets, {}, SIMGEAR).weights.Agility, 2.5)
 T.eq("custom: yours", W.resolve("custom", "FERAL_CAT", presets, { FERAL_CAT = { AttackPower = 1, Agility = 9 } }, SIMGEAR).weights.Agility, 9)

@@ -229,6 +229,8 @@ T.eq("legend help: sim", simPanel.legendHelp,
   .. "Readiness gain (green) is in weight points, as Prep % is.")
 T.eq("provenance: sim", simPanel.provenance, "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
 T.eq("provenance: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).provenance, "Rankings: estimated from weights")
+T.eq("provenance: sim set aside", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simSetAside = "Custom" } }).provenance,
+  "Rankings: estimated from Custom weights (sim set aside)")
 T.eq("legend help: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legendHelp, nil)
 
 T.done()

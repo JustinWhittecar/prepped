@@ -456,7 +456,7 @@ end
 
 local function weightEntries(spec)
   local out = {}
-  for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets) or {}) do out[#out + 1] = { value = c.id, label = c.name } end
+  for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec)) or {}) do out[#out + 1] = { value = c.id, label = c.name } end
   return out
 end
 
@@ -944,7 +944,7 @@ local function buildOptions()
     local d = Core.data()
     options.about:SetText("Gear data and scoring: SimGear Forever" .. (d and d.generated and (" (weights " .. d.generated .. ")") or "")
       .. ", simmed on the MythicSim engine. Sources: cMaNGOS classic-db. "
-      .. ((v and v.slotData) and (ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run)
+      .. ((v and v.slotData) and (ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside)
         .. (v.slotData.sim and " (wowsims/forever, MIT)" or "") .. ". ") or "")
       .. "Status: " .. ((v and v.state and v.state.badge) or "?")
       .. ". Issues: github.com/JustinWhittecar/prepped")
@@ -1013,7 +1013,7 @@ function UI.weights(arg)
   local simgear = set.raw.weights or {}
   local function current() return set.weights and set.weights.weights or ns.Weights.inAP(simgear) end
   arg = arg or ""
-  for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do
+  for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do
     if arg == c.id then
       Core.setWeightChoice(spec, c.id)
       Core.settingsChanged()
@@ -1034,13 +1034,13 @@ function UI.weights(arg)
     Core.print(string.format("weights: Custom, %s = %g", stat, v))
     return
   end
-  local name = set.weights and set.weights.name or ns.Weights.SIMGEAR
+  local name = set.weights and set.weights.name or (set.sim and ns.Weights.SIM or ns.Weights.SIMGEAR)
   local parts = {}
   for k, w in pairs(current()) do if w ~= 0 then parts[#parts + 1] = string.format("%s %.3g", k, w) end end
   table.sort(parts)
   Core.print("weights (" .. name .. ", attack power = 1): " .. table.concat(parts, ", "))
   local ids = {}
-  for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do ids[#ids + 1] = c.id end
+  for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do ids[#ids + 1] = c.id end
   Core.print("/prep weights " .. table.concat(ids, "|") .. " to switch · /prep weights <stat> <value> to edit Custom")
 end
 
@@ -1059,7 +1059,7 @@ function UI.setup(args)
   local token = select(2, UnitClass("player"))
   local list = ns.cdb.setups
   local function weightName(spec, choice)
-    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do
+    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do
       if c.id == (choice or "simgear") then return c.name end
     end
     return choice or ns.Weights.SIMGEAR
@@ -1085,7 +1085,7 @@ function UI.setup(args)
   end
   local function weightIds(spec)
     local ids = {}
-    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets)) do ids[c.id] = true end
+    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do ids[c.id] = true end
     return ids
   end
   local st, why = ns.Setups.parse(args, parseSpec, weightIds)

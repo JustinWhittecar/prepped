@@ -164,8 +164,10 @@ function Sim.score(sim, best, weigh)
   end
 end
 
--- Where the rankings come from, for the slot panel's header and About.
-function Sim.provenance(run)
+-- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
+-- player chose a preset or Custom over the sim.
+function Sim.provenance(run, setAsideBy)
+  if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
   if not run then return "Rankings: estimated from weights" end
   return "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. tostring(run.encounter)

@@ -423,8 +423,10 @@ local function weightSet(spec, choice, pkey)
     function(stats) return ns.Score.value(stats, ws) end)
   -- Sim rankings (data/SimRankings.lua) rank the gear when the weights are the default; a preset or Custom
   -- sets them aside. An AoE setup reads the AoE run.
-  local sim = choice == "simgear" and ns.Sim.run(ns.SimRankings, spec, "preraid", aoe and "aoe" or "single") or nil
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim }
+  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", aoe and "aoe" or "single")
+  local sim = choice == "simgear" and run or nil
+  local setAside = run and not sim and chosen and chosen.name or nil
+  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -543,6 +545,9 @@ local function simFor(spec, set)
   return set.simInfo
 end
 Core.simFor = simFor
+
+-- Whether a spec has sim rankings (single target), so its default weights choice is the sim.
+function Core.simmed(spec) return ns.Sim.run(ns.SimRankings, spec) ~= nil end
 
 -- Weight points for Sim.score and Sim.versus: an item by ID (item nil: the spec's record), as an off hand or not.
 local function weigher(spec, set)
@@ -1029,7 +1034,7 @@ function Core.compute()
   view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
   view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged,
-    sim = simFor(spec, set) }
+    sim = simFor(spec, set), simSetAside = set.simSetAside }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.
   if inRaid or inDungeon or ns.db.buffBar == "always" then
     local raidPlan, raidShown = consumablePlan(spec, set, true)
