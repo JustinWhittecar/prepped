@@ -165,4 +165,28 @@ do
   T.eq("consumables", table.concat(rows, " | "), "1 Steak food | 2 Sharp Stone weapon | 3 Weightstone weapon | 4 Oil weapon | 5 Rune potion")
 end
 
+-- Enchants for the sim's enchant pass (spec §5 step 4): per slot, what Prepped's own enchant rules rank
+-- (Enchants.forSlot: rows worth nothing to the spec are left out), its default pick first. id is the
+-- SpellItemEnchantment effect (EnchantData's `enchant`), slot the candidate export's name.
+local ens = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua",
+  "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua")
+local catW = { source = { kind = "test" }, weights = { Agility = 2.75, Strength = 2.43, Stamina = 0.1, AttackPower = 1, Dodge = 0, Armor = 0 } }
+local function enchantRows(keys, extra)
+  local slots = {}
+  for i, k in ipairs(keys) do slots[i] = { key = k } end
+  local o = { slots = slots, rank = function(k) return ens.Enchants.forSlot(k, catW, { n = 50 }) end, rows = ens.EnchantData.rows }
+  for k, v in pairs(extra or {}) do o[k] = v end
+  local out = {}
+  for _, e in ipairs(X.enchants(o)) do
+    out[#out + 1] = e.slot .. ":" .. e.id .. (e.filters and ("[" .. table.concat(e.filters, ",") .. "]") or "")
+  end
+  return table.concat(out, " ")
+end
+do
+  local ok, got = pcall(enchantRows, { "wrist" })
+  T.eq("enchants: wrist in Prepped's order", ok and got or tostring(got),
+    "wrist:7656 wrist:1885 wrist:1887 wrist:927 wrist:904 wrist:856 wrist:8204 wrist:823 wrist:247 wrist:248 " ..
+    "wrist:1886 wrist:929 wrist:852 wrist:254 wrist:66 wrist:41")
+end
+
 T.done()

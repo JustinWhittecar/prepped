@@ -115,6 +115,33 @@ function X.consumables(plan, catalog, score)
   return out
 end
 
+-- Prepped's enchant slot rows (Enchants.SLOTS keys) -> the candidate export's slot names. Both weapon rows are the
+-- main hand and both off-hand rows the off hand: which one applies depends on the item the sim puts there.
+local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "chest", wrist = "wrist", hands = "hands",
+  legs = "legs", feet = "feet", finger = "finger", weapon = "main hand", twohand = "main hand",
+  shield = "off hand", offhand = "off hand" }
+
+-- The enchants for the sim's enchant pass (spec §5 step 4), per slot in Prepped's own order (its default pick first,
+-- so the first that fits an item is the seed). opts.slots: the spec's Enchants slot rows (Enchants.slotsFor);
+-- opts.rank(key): Prepped's ranking of a slot row (Enchants.forSlot's result, as the addon's enchant to-dos use it).
+-- Each: { id (SpellItemEnchantment, EnchantData's `enchant`), name, slot }. An enchant ID is listed once per slot.
+function X.enchants(opts)
+  local out, seen = {}, {}
+  for _, s in ipairs(opts.slots) do
+    local slot = ENCHANT_SLOT[s.key] or error("no export slot for enchant row " .. tostring(s.key), 2)
+    seen[slot] = seen[slot] or {}
+    local r = opts.rank(s.key)
+    for _, e in ipairs(r.list) do
+      local row = e.row
+      if not seen[slot][row.enchant] then
+        seen[slot][row.enchant] = true
+        out[#out + 1] = { id = row.enchant, name = row.name, slot = slot }
+      end
+    end
+  end
+  return out
+end
+
 local function encode(v)
   local t = type(v)
   if t == "number" then
