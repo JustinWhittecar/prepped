@@ -251,7 +251,8 @@ function SlotPanelUI.pickMenu(owner, inv)
     for _, c in ipairs(list) do
       if c.id ~= autoID then
         local notes = {}
-        if c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
+        if c.simText then notes[#notes + 1] = c.simText
+        elseif c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
         if c.filtered then notes[#notes + 1] = "filtered: " .. c.filtered end
         local share = #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
         withTooltip(root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id)), c.id)

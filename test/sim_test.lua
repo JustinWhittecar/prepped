@@ -92,4 +92,23 @@ locked = S.locked(best, { [11] = 302 }, items)
 T.eq("picked ring drops the same ring from the other slot", locked[12], nil)
 T.eq("picked ring kept", locked[11], 302)
 
+-- Points for Bis.pick from the sim (Equip best, the pick menu): the best set's DPS plus the item's difference from
+-- the case's best item in its slot, a tie counting as 0; twice the DPS for a two-hander, which fills both hands.
+-- weigh(id, item, offHand): weight points, for items the sim didn't rank.
+local weights = { [101] = 40, [999] = 30, [301] = 20, [304] = 14 }
+local score = S.score(sim, best, function(id) return weights[id] end)
+local HEAD, RING, TWO = { slot = "INVTYPE_HEAD" }, { slot = "INVTYPE_FINGER" }, { slot = "INVTYPE_2HWEAPON" }
+T.eq("score ranked", score(104, HEAD), 588)
+T.eq("score tie", score(103, HEAD), 600)
+T.eq("score estimated", score(999, HEAD), 585)
+T.eq("score ring tie", score(303, RING), 600)
+T.eq("score ring", score(304, RING), 591)
+T.eq("score two-hander", score(502, TWO), 1170)
+-- An off hand when the best set has a two-hander: what it adds by weights over an empty hand (the main hand is
+-- weighed against the two-hander), so a main hand plus off hand weighs as their weight points against it.
+weights[701] = 8
+T.eq("score off hand against a two-hand best", S.score(sim, { [16] = 501 }, function(id) return weights[id] end)(701, { slot = "INVTYPE_HOLDABLE" }, true), 612)
+T.eq("score with no best item in the slot: weights over an empty slot", S.score(sim, {}, function(id) return weights[id] end)(999, HEAD), 645)
+T.eq("score unknown: nothing", S.score({ run = run }, best, function() return nil end)(999, HEAD), 0)
+
 T.done()

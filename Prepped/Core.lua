@@ -544,6 +544,24 @@ local function simFor(spec, set)
 end
 Core.simFor = simFor
 
+-- Weight points for Sim.score and Sim.versus: an item by ID (item nil: the spec's record), as an off hand or not.
+local function weigher(spec, set)
+  local items = itemsFor(spec)
+  return function(id, item, offHand)
+    item = item or items[id]
+    if not item then return nil end
+    return points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)
+  end
+end
+
+-- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.
+local function simScore(spec, set)
+  local sim = simFor(spec, set)
+  if not sim then return nil end
+  local best = ns.Sim.case(sim.run, ns.cdb.filters).best
+  return ns.Sim.score(sim, best, weigher(spec, set)), best
+end
+
 -- Your pick for a slot: an item ID, or nil for Prepped's BiS. Rings and trinkets are per slot (11/12,
 -- 13/14). A two-hander in the main hand clears an off hand pick.
 function Core.setPick(spec, inv, id)
@@ -579,10 +597,18 @@ function Core.pickChoices(spec, inv, n)
   local out = {}
   local opts = bisOpts(spec, set)
   opts.showFiltered = true
+  -- With sim rankings: ordered by the sim, each with its difference from Prepped's BiS as the slot panel words it.
+  local sim, weigh = simFor(spec, set), weigher(spec, set)
+  if sim then opts.score = simScore(spec, set) end
   for i, c in ipairs(ns.Bis.candidates(opts, inv)) do
     if i > (n or 15) then break end
     out[i] = { id = c.id, name = c.item.name or ("item " .. c.id), points = c.points, share = top > 0 and c.points / top or nil,
       filtered = c.filtered }
+    if sim and auto then
+      local off = inv == 17
+      local v = ns.Sim.versus(sim, inv, { id = c.id, points = weigh(c.id, c.item, off) }, { id = auto.id, points = weigh(auto.id, nil, off) })
+      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, sim.run.dps, v.tie, v.estimated) end
+    end
   end
   return out, auto and auto.id
 end
@@ -687,6 +713,9 @@ function Core.bestOwned(spec)
   end
   local opts = bisOpts(spec, set)
   opts.items, opts.owned, opts.prefer, opts.locked = pool, true, prefer, locked
+  -- With sim rankings: scored by the sim, whose rows already count set bonuses.
+  local score = simScore(spec, set)
+  if score then opts.score, opts.sets = score, nil end
   -- A bind-on-equip item that would make the outfit stays in the bags (you may mean to sell it):
   -- pick again without it, and say so.
   local skipped, best = {}, nil
@@ -921,7 +950,7 @@ function Core.specContext(spec, choice, pkey)
   local plan = consumablePlan(spec, set, false)
   local bis = bisFor(spec, set)
   local ctx = { spec = spec, token = token, total = gear.bis + ench.bis + plan.bis, bis = {}, bisIDs = {}, worn = {}, wornIDs = {},
-    sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token),
+    sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token), sim = simFor(spec, set),
     dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL) }
   for inv = 1, 18 do
     if bis[inv] then ctx.bis[inv], ctx.bisIDs[inv] = bis[inv].points, bis[inv].id end

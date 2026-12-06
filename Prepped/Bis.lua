@@ -49,11 +49,13 @@ end
 
 -- Slots 16 and 17: the best two-hander against the best main hand + off hand pair.
 -- A one-hander goes in the off hand only for a dual wielder, valued as SimGear values an off hand.
-local function offHandOf(c, weightSet)
-  return { id = c.id, item = c.item, points = value(c.id, ns.Score.inOffHand(c.item), weightSet), locked = c.locked, tie = c.tie }
+-- score: opts.score, points from elsewhere (sim rankings) in place of the weights.
+local function offHandOf(c, weightSet, score)
+  local p = score and score(c.id, c.item, true) or value(c.id, ns.Score.inOffHand(c.item), weightSet)
+  return { id = c.id, item = c.item, points = p, locked = c.locked, tie = c.tie }
 end
 
-local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17)
+local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17, score)
   -- Your picks: a pinned two-hander fills both hands; a pinned hand keeps the best item for the other.
   if pin16 and pin16.item.slot == "INVTYPE_2HWEAPON" then bis[16] = pin16; return end
   if pin16 or pin17 then
@@ -62,12 +64,12 @@ local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17)
       local loc = c.item.slot
       if not pin16 and MAIN_HAND[loc] and c.id ~= (pin17 and pin17.id) and (not mainBest or c.points > mainBest.points) then mainBest = c end
       if not pin17 and (OFF_HAND[loc] or (dualWield and loc == "INVTYPE_WEAPON")) and c.id ~= (pin16 and pin16.id) then
-        local o = offHandOf(c, weightSet)
+        local o = offHandOf(c, weightSet, score)
         if not offBest or o.points > offBest.points then offBest = o end
       end
     end
     bis[16] = pin16 or mainBest
-    bis[17] = pin17 and offHandOf(pin17, weightSet) or offBest
+    bis[17] = pin17 and offHandOf(pin17, weightSet, score) or offBest
     return
   end
   local twoHand, mains, offs = nil, {}, {}
@@ -78,7 +80,7 @@ local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17)
     end
     if MAIN_HAND[loc] then mains[#mains + 1] = c end
     if OFF_HAND[loc] or (dualWield and loc == "INVTYPE_WEAPON") then
-      offs[#offs + 1] = offHandOf(c, weightSet)
+      offs[#offs + 1] = offHandOf(c, weightSet, score)
     end
   end
   table.sort(mains, byPoints)
@@ -179,7 +181,8 @@ local function rank(opts)
     local why = not opts.owned and excluded(id, item, opts.filters, opts.tagged) or nil
     local shown = not why or (opts.showFiltered and why ~= "unavailable")
     if known and (item.req or 0) <= LEVEL and shown then
-      local c = { id = id, item = item, points = value(id, item, opts.weightSet), tie = opts.prefer and opts.prefer[id] and 1 or nil,
+      local c = { id = id, item = item, points = opts.score and opts.score(id, item) or value(id, item, opts.weightSet),
+        tie = opts.prefer and opts.prefer[id] and 1 or nil,
         filtered = why }
       local slots = SLOTS[item.slot]
       if slots then
@@ -213,7 +216,8 @@ local function pins(opts)
   for inv, id in pairs(opts.locked or {}) do
     local item = opts.items[id]
     if item and fits(item, inv, opts.dualWield) then
-      out[inv] = { id = id, item = item, points = value(id, item, opts.weightSet), locked = true }
+      local p = opts.score and opts.score(id, item, inv == 17) or value(id, item, opts.weightSet)
+      out[inv] = { id = id, item = item, points = p, locked = true }
     end
   end
   return out
@@ -227,7 +231,7 @@ function Bis.candidates(opts, inv)
   local out = {}
   if inv == 16 or inv == 17 then
     for _, c in ipairs(weapons) do
-      if fits(c.item, inv, opts.dualWield) then out[#out + 1] = inv == 17 and offHandOf(c, opts.weightSet) or c end
+      if fits(c.item, inv, opts.dualWield) then out[#out + 1] = inv == 17 and offHandOf(c, opts.weightSet, opts.score) or c end
     end
     table.sort(out, byPoints)
     return out
@@ -244,7 +248,8 @@ end
 -- dualWield (the class can use a one-hander in the off hand), unique ({[id] = group}: one per group),
 -- locked ({[inv] = id}: your picks, which take the slot), owned (the items are what you have: no source
 -- or filter checks), prefer ({[id] = true}: wins a tie, e.g. what you wear), sets ({[setID] = {items = {[id] = true},
--- bonuses = {{count, points}}}}: bonuses in the spec's points).
+-- bonuses = {{count, points}}}}: bonuses in the spec's points), score (function(id, item, offHand): an item's
+-- points from elsewhere, sim rankings, in place of the weights).
 -- Returns {[inventory slot] = { id, item, points }}, plus sets = {[setID] = {count, points}}.
 function Bis.pick(opts)
   local ranked, weapons = rank(opts)
@@ -276,7 +281,7 @@ function Bis.pick(opts)
   end
   -- A pinned slot with no other candidates in its group (a filtered-out item, say).
   for inv, c in pairs(pinned) do if inv ~= 16 and inv ~= 17 then bis[inv] = c end end
-  pickWeapons(bis, weapons, opts.weightSet, opts.dualWield, pinned[16], pinned[17])
+  pickWeapons(bis, weapons, opts.weightSet, opts.dualWield, pinned[16], pinned[17], opts.score)
   applySets(bis, ranked, opts.sets)
   return bis
 end

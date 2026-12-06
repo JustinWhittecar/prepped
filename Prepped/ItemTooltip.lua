@@ -89,7 +89,8 @@ function IT.evaluate(spec, id, link, lines, choice, pkey)
     pl.worn = worn
     pl.setGain = setGain(ctx, id, pl.inv, pl.twoHand)
   end
-  return TT.evaluate({ id = id, bisIDs = ctx.bisIDs, places = places, bis = ctx.bis, worn = ctx.worn, wornTwoHand = ctx.wornTwoHand, total = ctx.total }) or SKIP
+  return TT.evaluate({ id = id, bisIDs = ctx.bisIDs, places = places, bis = ctx.bis, worn = ctx.worn, wornTwoHand = ctx.wornTwoHand, total = ctx.total,
+    sim = ctx.sim, wornIDs = ctx.wornIDs }) or SKIP
 end
 
 -- An item's result for a spec, kept until the next recompute. Bag icons ask without the tooltip's

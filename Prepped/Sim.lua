@@ -134,3 +134,32 @@ function Sim.locked(best, picks, items)
   if picks and picks[16] and twoHand(picks[16]) and fromSim[17] then locked[17], fromSim[17] = nil, nil end
   return locked, fromSim
 end
+
+-- Equip location -> the slot whose rows rank it.
+local SLOT = {
+  INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WAIST = 6,
+  INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10, INVTYPE_CLOAK = 15, INVTYPE_FINGER = 11,
+  INVTYPE_TRINKET = 13, INVTYPE_RANGED = 18, INVTYPE_RANGEDRIGHT = 18, INVTYPE_THROWN = 18, INVTYPE_RELIC = 18,
+  INVTYPE_2HWEAPON = 16, INVTYPE_WEAPON = 16, INVTYPE_WEAPONMAINHAND = 16,
+  INVTYPE_SHIELD = 17, INVTYPE_HOLDABLE = 17, INVTYPE_WEAPONOFFHAND = 17,
+}
+
+-- Bis.pick's opts.score from the sim: function(id, item, offHand) -> the best set's DPS plus the item's difference
+-- from best's item in its slot (Sim.versus; a tie counts as 0), twice the DPS for a two-hander (it fills both
+-- hands, so it weighs against a main hand plus an off hand). An off hand beside a best two-hander, or any item
+-- for a slot the case leaves empty, is estimated against an empty slot. 0 when it can't be told. weigh(id, item, offHand):
+-- weight points (item may be nil), for items the sim didn't rank.
+function Sim.score(sim, best, weigh)
+  local dps = sim.run.dps
+  return function(id, item, offHand)
+    local inv = offHand and 17 or SLOT[item.slot]
+    if not inv then return 0 end
+    local tid, target = best[inv], nil
+    if tid then target = { id = tid, points = weigh(tid, nil, inv == 17) }
+    else target = { points = 0 } end -- an off hand beside a two-hander, or a slot the case leaves empty
+    local v = Sim.versus(sim, inv, { id = id, points = weigh(id, item, offHand) }, target)
+    if not v then return 0 end
+    local base = (not offHand and item.slot == "INVTYPE_2HWEAPON") and 2 * dps or dps
+    return base + (v.tie and 0 or v.diff)
+  end
+end
