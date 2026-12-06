@@ -324,4 +324,9 @@ T.eq("off hand scored as an off hand", bis[17] and bis[17].points, 595)
 list = B.candidates({ items = scored, weightSet = CAT, score = score }, 1)
 T.eq("candidates by score: weights' best last", list[3] and list[3].id, 951)
 
+-- Why the filters hide an item (for the sim's best set when no filter case fits): the filter's name, or nil.
+T.eq("hiddenBy pvp", B.hiddenBy(1, { pvp = true }, { pvp = true }), "pvp")
+T.eq("hiddenBy reputation", B.hiddenBy(2, {}, { reputation = true }, { reputation = { [2] = true } }), "reputation")
+T.eq("hiddenBy none", B.hiddenBy(2, {}, { reputation = false }, { reputation = { [2] = true } }), nil)
+
 T.done()

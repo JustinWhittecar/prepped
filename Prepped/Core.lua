@@ -521,7 +521,10 @@ local function bisFor(spec, set, auto)
   local opts = bisOpts(spec, set)
   opts.locked = picks
   local fromSim
-  if set.sim then opts.locked, fromSim = ns.Sim.locked(ns.Sim.case(set.sim, f).best, picks, opts.items) end
+  if set.sim then
+    local function hidden(id) local item = opts.items[id]; return item and ns.Bis.hiddenBy(id, item, f, opts.tagged) ~= nil end
+    opts.locked, fromSim = ns.Sim.locked(ns.Sim.case(set.sim, f).best, picks, opts.items, hidden)
+  end
   local bis = ns.Bis.pick(opts)
   for inv in pairs(fromSim or {}) do
     if bis[inv] and bis[inv].id == opts.locked[inv] then bis[inv].locked = nil end

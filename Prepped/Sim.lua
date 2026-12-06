@@ -57,10 +57,13 @@ function Sim.text(diff, dps, tie, estimated)
   return pct(x)
 end
 
--- The ticked filters ({ pvp = true, ... }) as a case's filter combination: names sorted, joined by "+".
+-- The gear filters prepped-sim's cases are keyed by; the saved filters also hold consumable ones (juju).
+local GEAR_FILTERS = { "darkmoon", "profession", "pvp", "reputation" }
+
+-- The ticked gear filters ({ pvp = true, ... }) as a case's filter combination: names sorted, joined by "+".
 function Sim.filterKey(filters)
   local on = {}
-  for name, v in pairs(filters or {}) do if v then on[#on + 1] = name end end
+  for _, name in ipairs(GEAR_FILTERS) do if filters and filters[name] then on[#on + 1] = name end end
   table.sort(on)
   return table.concat(on, "+")
 end
@@ -120,10 +123,14 @@ end
 local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- BiS from the sim: best (a case's best set, { [inv] = id }) with picks ({ [inv] = id }) over it, as Bis.pick's
--- locked items. items: { [id] = { slot } }. Returns locked and fromSim ({ [inv] = true }: the sim's slots).
-function Sim.locked(best, picks, items)
+-- locked items. items: { [id] = { slot } }. hidden(id): true for an item the player's filters hide (the reference
+-- case stands in for a filter combination no case lists), left for the weights to fill. Returns locked and fromSim
+-- ({ [inv] = true }: the sim's slots).
+function Sim.locked(best, picks, items, hidden)
   local locked, fromSim = {}, {}
-  for inv, id in pairs(best or {}) do locked[inv], fromSim[inv] = id, true end
+  for inv, id in pairs(best or {}) do
+    if not (hidden and hidden(id)) then locked[inv], fromSim[inv] = id, true end
+  end
   local function twoHand(id) return id and items[id] and items[id].slot == "INVTYPE_2HWEAPON" end
   for inv, id in pairs(picks or {}) do
     locked[inv], fromSim[inv] = id, nil

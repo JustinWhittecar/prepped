@@ -31,6 +31,9 @@ local function excluded(id, item, filters, tagged)
   return nil
 end
 
+-- Why the filters hide an item: the filter's name, "unavailable", or nil.
+Bis.hiddenBy = excluded
+
 local function value(id, item, weightSet)
   -- SimGear's data has no weapon speeds, so speed adds nothing here (Score.speedValue is 0).
   return ns.Score.value(item.stats, weightSet) + ns.Score.effectOf(id, weightSet)
