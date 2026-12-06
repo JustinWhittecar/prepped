@@ -456,14 +456,37 @@ local function mainDagger(spec)
 end
 Core.mainDagger = mainDagger
 
--- The items a spec can be given: its class data less the equip locations it never uses (gear rules).
+-- The equip locations a spec never uses, or nil: its gear rule's (Prot's two-handers), and the hand slots SimGear
+-- gives the class no enchant row for (Enchants.slotsFor: two-hand only for a class with a two-handed weapon type,
+-- shield only with shields, held off-hand unless noHoldable). SimGear's class data filters weapons by type but
+-- armor-class items by armor type, so Torch of Retribution (a two-hand quest torch, miscellaneous armor) is in
+-- the Rogue data: without this a Rogue's main hand listed it.
+local function excludedLocs(spec)
+  local token = classToken()
+  local out
+  for loc in pairs(ns.Spec.gearRule(spec, token) or {}) do out = out or {}; out[loc] = true end
+  local rows = {}
+  for _, s in ipairs(ns.Enchants.slotsFor(token, spec)) do rows[s.key] = true end
+  for _, key in ipairs({ "twohand", "shield", "offhand" }) do
+    if not rows[key] then
+      for loc in pairs(ns.Enchants.LOCS[key]) do out = out or {}; out[loc] = true end
+    end
+  end
+  return out
+end
+Core.excludedLocs = excludedLocs
+
+-- The items a spec can be given: its class data less the equip locations it never uses (excludedLocs).
 local itemsCache = {}
 local function itemsFor(spec)
   if itemsCache[spec] then return itemsCache[spec] end
   local d = Core.data()
-  local excluded = ns.Spec.gearRule(spec, classToken())
+  local excluded = excludedLocs(spec)
   local out = d.items
-  if excluded then
+  local any = false
+  for _, item in pairs(excluded and d.items or {}) do if excluded[item.slot] then any = true break end end
+  -- A copy only when something goes: a copy's order breaks exact ties in Bis differently.
+  if any then
     out = {}
     for id, item in pairs(d.items) do if not excluded[item.slot] then out[id] = item end end
   end
@@ -903,6 +926,7 @@ function Core.specContext(spec, choice, pkey)
   local ctx = { spec = spec, token = token, total = gear.bis + ench.bis + plan.bis, bis = {}, bisIDs = {}, worn = {}, wornIDs = {},
     sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token),
     dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL), mainDagger = mainDagger(spec) }
+  ctx.excluded = excludedLocs(spec) -- the gear rule's and the hands the class can't fill
   for inv = 1, 18 do
     if bis[inv] then ctx.bis[inv], ctx.bisIDs[inv] = bis[inv].points, bis[inv].id end
     local w = worn[inv]
