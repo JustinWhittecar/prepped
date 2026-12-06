@@ -48,4 +48,13 @@ root.CreateRadio = function(_, text) entries[text] = { text = text }; return ent
 ns.SlotPanelUI.pickMenu(nil, 5)
 T.eq("no SetTooltip: menu still builds", entries["Item20 (93%)"] ~= nil, true)
 
+-- With sim rankings each entry shows its difference from Prepped's BiS as the slot panel words it (simText).
+root.CreateRadio = function(_, text) return newDesc(text) end
+C.pickChoices = function() return { { id = 10, simText = "BiS" }, { id = 20, simText = "≈ BiS" }, { id = 40, simText = "-2%", filtered = "reputation" },
+  { id = 50, simText = "~-3%" } }, 10 end
+ns.SlotPanelUI.pickMenu(nil, 5)
+T.eq("sim: tie entry", entries["Item20 (≈ BiS)"] ~= nil, true)
+T.eq("sim: filtered entry", entries["Item40 (-2%, filtered: reputation)"] ~= nil, true)
+T.eq("sim: estimated entry", entries["Item50 (~-3%)"] ~= nil, true)
+
 T.done()

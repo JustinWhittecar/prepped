@@ -37,7 +37,9 @@ data\VendorSources.lua
 data\Sources.lua
 data\Overrides.lua
 data\Weights.lua
+data\SimRankings.lua
 SimGear.lua
+Sim.lua
 Backup.lua
 ForeverItems.lua
 TradeIns.lua

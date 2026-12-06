@@ -303,4 +303,30 @@ T.eq("and main hands", #list, 2)
 list = B.candidates({ items = pinWeapons, weightSet = CAT }, 17)
 T.eq("off hand offers off hands", list[1] and list[1].id, 923)
 
+-- opts.score(id, item, offHand): points from somewhere else (sim rankings, for Equip best and the pick menu)
+-- in place of the weights; the off hand is scored as an off hand. Equal scores keep what you wear (prefer).
+local scored = {
+  [951] = item("INVTYPE_HEAD", { Agility = 30 }), -- best by weights
+  [952] = item("INVTYPE_HEAD", { Agility = 10 }),
+  [953] = item("INVTYPE_HEAD", { Agility = 5 }),
+  [961] = item("INVTYPE_2HWEAPON", {}),
+  [962] = item("INVTYPE_WEAPON", {}),
+  [963] = item("INVTYPE_HOLDABLE", {}),
+}
+local S = { [951] = 590, [952] = 600, [953] = 600, [961] = 1190, [962] = 600, [963] = 595 }
+local offScore = { [963] = 595 }
+local function score(id, _, offHand) return offHand and (offScore[id] or 0) or S[id] end
+bis = B.pick({ items = scored, weightSet = CAT, score = score, prefer = { [953] = true } })
+T.eq("score decides, not weights", bis[1] and bis[1].id, 953)
+T.eq("score is the points", bis[1] and bis[1].points, 600)
+T.eq("pair beats the two-hander on score", bis[16] and bis[16].id, 962)
+T.eq("off hand scored as an off hand", bis[17] and bis[17].points, 595)
+list = B.candidates({ items = scored, weightSet = CAT, score = score }, 1)
+T.eq("candidates by score: weights' best last", list[3] and list[3].id, 951)
+
+-- Why the filters hide an item (for the sim's best set when no filter case fits): the filter's name, or nil.
+T.eq("hiddenBy pvp", B.hiddenBy(1, { pvp = true }, { pvp = true }), "pvp")
+T.eq("hiddenBy reputation", B.hiddenBy(2, {}, { reputation = true }, { reputation = { [2] = true } }), "reputation")
+T.eq("hiddenBy none", B.hiddenBy(2, {}, { reputation = false }, { reputation = { [2] = true } }), nil)
+
 T.done()

@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "SlotPanel.lua")
+local ns = T.load({}, "Sim.lua", "SlotPanel.lua")
 local SP = ns.SlotPanel
 
 local function item(name, sources, slot) return { name = name, sources = sources or {}, slot = slot } end
@@ -178,5 +178,59 @@ T.eq("detail wearing pick, BiS line", texts[3], "Prepped's BiS: Stormshroud Pant
 -- A pick that is also Prepped's BiS: no second line.
 legs = byInv(SP.build({ state = {}, slotData = { bis = { [7] = pick }, auto = { [7] = pick }, worn = {}, total = 200 } }).rows)[7]
 T.eq("pick = auto: no BiS name", legs.autoName, nil)
+
+-- Sim rankings (slotData.sim = { run, perPoint }): each row shows the worn item's DPS difference from the slot's
+-- BiS as % of the best set's DPS (fixture: 600 DPS), "≈ BiS" for a tie, "~N%" estimated from weights for an item
+-- the sim didn't rank. The readiness gain stays in weight points.
+assert(loadfile("test/fixtures/SimRankings.lua"))("Prepped", ns)
+local sim = { run = ns.Sim.run(ns.SimRankings, "FERAL_CAT"), perPoint = 1.5 }
+local function simRow(inv, bisTable, wornTable)
+  return byInv(SP.build({ state = {}, slotData = { bis = bisTable, worn = wornTable, total = 200, sim = sim } }).rows)[inv]
+end
+local function detailText(r)
+  local out = {}
+  for i, l in ipairs(SP.detail(r)) do out[i] = l.text end
+  return table.concat(out, " | ")
+end
+local simBis = { [1] = b(101, "Helm of Bis", 40) }
+local h = simRow(1, simBis, { [1] = { id = 104, name = "Old Helm", points = 30 } })
+T.eq("sim: % of best set DPS", h.pctText, "-2%")
+T.eq("sim: diff kept", h.simDiff, -12)
+T.eq("sim: readiness gain stays in points", h.gainText, "+5%")
+T.eq("sim: detail adds the DPS", detailText(h), "Head | Worn: Old Helm (-2% vs BiS, -12 DPS) | BiS: Helm of Bis | Upgrade: +5% readiness | Source: Source unknown")
+h = simRow(1, simBis, { [1] = { id = 103, name = "Near Helm", points = 39 } })
+T.eq("sim: tie", h.pctText, "≈ BiS")
+T.eq("sim: tie detail", detailText(h):match("Worn: [^|]*"), "Worn: Near Helm (≈ BiS, -0.6 DPS) ")
+h = simRow(1, simBis, { [1] = { id = 999, name = "Odd Helm", points = 30 } })
+T.eq("sim: estimated", h.pctText, "~-3%")
+T.eq("sim: estimated detail", detailText(h):match("Worn: [^|]*"), "Worn: Odd Helm (~-3% vs BiS, estimated from weights) ")
+h = simRow(1, simBis, { [1] = { id = 101, name = "Helm of Bis", points = 40 } })
+T.eq("sim: wearing BiS", h.pctText, "BiS")
+T.eq("sim: wearing BiS detail", detailText(h):match("Worn: [^|]*"), "Worn: ★ Helm of Bis (BiS) ")
+h = simRow(1, simBis, {})
+T.eq("sim: empty slot estimated", h.pctText, "~-10%")
+local ringRow = simRow(12, { [11] = b(301, "Ring A", 20), [12] = b(302, "Ring B", 20) }, { [12] = { id = 304, name = "Ring X", points = 14 } })
+T.eq("sim: ring 2 reads the ring list", ringRow.pctText, "-1.5%")
+local mainRow = simRow(16, { [16] = b(501, "Best Sword", 50, nil, "INVTYPE_WEAPON") }, { [16] = { id = 502, name = "Old Sword", points = 30 } })
+T.eq("sim: main hand", mainRow.pctText, "-5%")
+-- A BiS worth nothing in weights (Wolfshead Helm's effect) still has its sim difference.
+h = simRow(1, { [1] = b(101, "Wolfshead", 0) }, { [1] = { id = 104, name = "Old Helm", points = 30 } })
+T.eq("sim: zero-point BiS still compared", h.pctText, "-2%")
+
+-- The legend says what the numbers are: % of BiS by weights, or the sim's DPS difference, ties and estimates.
+T.eq("legend: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legend,
+  "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain")
+local simPanel = SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, sim = sim } })
+T.eq("legend: sim", simPanel.legend, "★ wearing BiS · ⚑ your pick · % DPS vs BiS · readiness gain")
+-- Its hover explains the sim's marks: the unit, ≈ and the estimated ~.
+T.eq("legend help: sim", simPanel.legendHelp,
+  "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, with the rest of the best set equipped. "
+  .. "≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. "
+  .. "Readiness gain (green) is in weight points, as Prep % is.")
+T.eq("provenance: sim", simPanel.provenance, "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
+T.eq("provenance: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).provenance, "Rankings: estimated from weights")
+T.eq("provenance: sim set aside", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simSetAside = "Custom" } }).provenance,
+  "Rankings: estimated from Custom weights (sim set aside)")
+T.eq("legend help: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legendHelp, nil)
 
 T.done()

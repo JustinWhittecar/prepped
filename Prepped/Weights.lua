@@ -53,9 +53,13 @@ function Weights.migrate(choice)
   return RENAMED[choice] or choice
 end
 
--- The choices for a spec: SimGear's, the spec's presets, then Custom. { id, name }.
-function Weights.choices(spec, presets)
-  local out = { { id = "simgear", name = Weights.SIMGEAR } }
+-- The default for a spec with sim rankings (data/SimRankings.lua): the sim ranks its gear, SimGear's weights only
+-- estimate what the sim didn't rank. Its id stays "simgear", the default.
+Weights.SIM = "Sim rankings (wowsims/forever)"
+
+-- The choices for a spec: SimGear's (the sim's when simmed), the spec's presets, then Custom. { id, name }.
+function Weights.choices(spec, presets, simmed)
+  local out = { { id = "simgear", name = simmed and Weights.SIM or Weights.SIMGEAR } }
   for _, p in ipairs(presets and presets[spec] or {}) do out[#out + 1] = { id = p.id, name = p.name } end
   out[#out + 1] = { id = "custom", name = "Custom" }
   return out

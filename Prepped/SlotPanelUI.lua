@@ -36,6 +36,14 @@ local function star(s) return (s:gsub("★", STAR_ICON):gsub("⚑", PICK_ICON)) 
 
 local function tier(r)
   if r.isBis then return GOLD end
+  -- Sim rankings: by the DPS difference (a tie is as good as BiS).
+  if r.simDiff and built and built.simDps then
+    if r.simTie then return PURPLE end
+    local share = r.simDiff / built.simDps
+    if share >= -0.01 then return PURPLE end
+    if share >= -0.03 then return BLUE end
+    return GREY
+  end
   if not r.pct then return GREY end
   if r.pct >= 0.85 then return PURPLE end
   if r.pct >= 0.5 then return BLUE end
@@ -144,17 +152,35 @@ local function build()
   end)
   panel.badge = badge
 
-  panel.legend = text(panel, 12, 0.7, 0.7, 0.7)
-  panel.legend:SetPoint("TOPLEFT", PAD, -PAD - 20)
-  panel.legend:SetText(star("★ wearing BiS · ⚑ your pick · % of BiS · readiness gain"))
+  -- The legend; with sim rankings its hover explains ≈ and the estimated ~ (SlotPanel.build's legendHelp).
+  local legend = CreateFrame("Button", nil, panel)
+  legend:SetPoint("TOPLEFT", PAD, -PAD - 20)
+  legend:SetSize(WIDTH - 2 * PAD, 16)
+  legend.text = text(legend, 12, 0.7, 0.7, 0.7)
+  legend.text:SetPoint("LEFT")
+  legend:SetScript("OnEnter", function(self)
+    if not (built and built.legendHelp) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Slot panel")
+    GameTooltip:AddLine(built.legendHelp, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  legend:SetScript("OnLeave", GameTooltip_Hide)
+  panel.legend = legend
 
   panel.note = text(panel, 12, 0.8, 0.8, 0.8)
-  panel.note:SetPoint("TOPLEFT", PAD, -PAD - 42)
+  -- Where the rankings come from: the sim run, or weights (SlotPanel.build's provenance).
+  panel.provenance = text(panel, 11, 0.6, 0.6, 0.6)
+  panel.provenance:SetPoint("TOPLEFT", PAD, -PAD - 36)
+  panel.provenance:SetWidth(WIDTH - 2 * PAD)
+  panel.provenance:SetWordWrap(false)
+
+  panel.note:SetPoint("TOPLEFT", PAD, -PAD - 58)
   panel.note:SetWidth(WIDTH - 2 * PAD)
   panel.note:SetWordWrap(true)
 
   panel.rows = {}
-  local top = -PAD - 40
+  local top = -PAD - 56
   for i, inv in ipairs(SP.ORDER) do
     local row = CreateFrame("Button", nil, panel)
     row.inv = inv
@@ -251,7 +277,8 @@ function SlotPanelUI.pickMenu(owner, inv)
     for _, c in ipairs(list) do
       if c.id ~= autoID then
         local notes = {}
-        if c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
+        if c.simText then notes[#notes + 1] = c.simText
+        elseif c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
         if c.filtered then notes[#notes + 1] = "filtered: " .. c.filtered end
         local share = #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
         withTooltip(root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id)), c.id)
@@ -277,7 +304,10 @@ function SlotPanelUI.refresh(view)
   panel.badge.text:SetText(built.badge or "")
   panel.badge:SetWidth(math.max(20, panel.badge.text:GetStringWidth() or 0))
   local has = #built.rows > 0
+  panel.legend.text:SetText(star(built.legend or ""))
   panel.legend:SetShown(has)
+  panel.provenance:SetText(built.provenance or "")
+  panel.provenance:SetShown(has)
   panel.note:SetText(built.note or "")
   panel.note:SetShown(not has)
   local byInv = {}
@@ -297,7 +327,7 @@ function SlotPanelUI.refresh(view)
   if not has then
     for _, fs in ipairs(panel.detail) do fs:Hide() end
     panel.equip:Hide()
-    panel:SetHeight(PAD + 42 + math.max(ROW_H, (panel.note:GetStringHeight() or 0)) + PAD)
+    panel:SetHeight(PAD + 58 + math.max(ROW_H, (panel.note:GetStringHeight() or 0)) + PAD)
     return
   end
   -- Keep the slot last hovered; a new character sheet opens on the biggest gain.
