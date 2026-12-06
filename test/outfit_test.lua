@@ -1,6 +1,6 @@
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua",
-  "Bis.lua", "Outfit.lua")
+  "Rank.lua", "Bis.lua", "Outfit.lua")
 local O, B = ns.Outfit, ns.Bis
 
 local function c(key, slot) return { id = key, item = { slot = slot or "INVTYPE_HEAD" }, points = 1 } end

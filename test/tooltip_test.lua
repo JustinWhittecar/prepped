@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Bis.lua", "Tooltip.lua")
+local ns = T.load({}, "Rank.lua", "Bis.lua", "Tooltip.lua")
 local TT = ns.Tooltip
 
 -- Where an item can go -----------------------------------------------------------------------------

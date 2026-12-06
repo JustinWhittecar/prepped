@@ -111,7 +111,8 @@ function Effects.formEnchants(r, spec, rule, ws, score)
   end
   local kept = {}
   for _, e in ipairs(r.list) do if e.value > 0 then kept[#kept + 1] = e end end
-  table.sort(kept, function(x, y) return x.value > y.value end)
+  -- Best first; ties go to the lower spell ID (Rank.ahead), as Enchants.forSlot breaks its own.
+  table.sort(kept, function(x, y) return ns.Rank.ahead(x.value, x.row.spell, y.value, y.row.spell) end)
   r.list, r.best = kept, kept[1]
   r.nothing = r.best == nil
   return r

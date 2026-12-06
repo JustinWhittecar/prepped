@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Consumables.lua")
+local ns = T.load({}, "Rank.lua", "Consumables.lua")
 local C = ns.Consumables
 
 -- Stat weights for these tests (SimGear keys): 1 point per Agility or Strength, 10 per % crit,

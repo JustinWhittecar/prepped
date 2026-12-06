@@ -5,6 +5,11 @@ local L = {}
 local SimGear = {}
 assert(loadfile("Prepped/SimGear.lua"))("Prepped", SimGear)
 SimGear = SimGear.SimGear
+-- Prepped's ranking rule (Rank.ahead: points rounded to 1e-6, ties to the lower item ID), so the backup
+-- ranks as BiS does.
+local Rank = {}
+assert(loadfile("Prepped/Rank.lua"))("Prepped", Rank)
+Rank = Rank.Rank
 
 local LEVEL = 60
 -- A level-60 candidate is gear for a slot BiS fills, wearable at 60 (required level 60 or less), and
@@ -62,9 +67,10 @@ local function topIDs(items, ws, Score, keep, Bis, weapons)
   local function add(group, id, points)
     local g = groups[group] or {}
     groups[group] = g
-    -- Rounded to 1e-6: SimGear's stats sum in table order, which varies between runs, and the last
-    -- bits of the float with it. Unrounded, an item tied at the cut came and went between builds.
-    g[#g + 1] = { id = id, points = math.floor(points * 1e6 + 0.5) / 1e6 }
+    -- Rounded to 1e-6 (Rank.round, as BiS compares): SimGear's stats sum in table order, which varies
+    -- between runs, and the last bits of the float with it. Unrounded, an item tied at the cut came and
+    -- went between builds.
+    g[#g + 1] = { id = id, points = Rank.round(points) }
   end
   local daggers = weapons and weapons.daggers or {}
   for id, item in pairs(items) do
@@ -76,8 +82,9 @@ local function topIDs(items, ws, Score, keep, Bis, weapons)
     end
   end
   for _, g in pairs(groups) do
-    table.sort(g, function(a, b) if a.points ~= b.points then return a.points > b.points end return a.id < b.id end)
-    -- Ties at the cut stay in: BiS picks among equals in table order.
+    table.sort(g, function(a, b) return Rank.ahead(a.points, a.id, b.points, b.id) end)
+    -- Ties at the cut stay in: BiS gives a tie to the lower item ID, but a filter can hide that one, and
+    -- then BiS takes the next of the equals.
     local cut = g[math.min(L.DEPTH, #g)].points
     for _, c in ipairs(g) do
       if c.points < cut then break end
