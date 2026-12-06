@@ -227,6 +227,8 @@ T.eq("legend help: sim", simPanel.legendHelp,
   "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, with the rest of the best set equipped. "
   .. "≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. "
   .. "Readiness gain (green) is in weight points, as Prep % is.")
+T.eq("provenance: sim", simPanel.provenance, "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
+T.eq("provenance: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).provenance, "Rankings: estimated from weights")
 T.eq("legend help: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legendHelp, nil)
 
 T.done()

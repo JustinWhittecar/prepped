@@ -140,6 +140,7 @@ function SlotPanel.build(view)
   local sd = view.slotData
   if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
+  out.provenance = ns.Sim.provenance(sd.sim and sd.sim.run)
   if sd.sim then
     out.legend, out.legendHelp, out.simDps = SIM_LEGEND, SIM_LEGEND_HELP, sd.sim.run.dps
   else

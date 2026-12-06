@@ -163,3 +163,17 @@ function Sim.score(sim, best, weigh)
     return base + (v.tie and 0 or v.diff)
   end
 end
+
+-- Where the rankings come from, for the slot panel's header and About.
+function Sim.provenance(run)
+  if not run then return "Rankings: estimated from weights" end
+  return "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
+    .. tostring(run.tier) .. ", " .. tostring(run.encounter)
+end
+
+-- What a sim difference is measured against, for the item tooltip.
+function Sim.scope(run)
+  local fight = (run.encounter or ""):find("single", 1, true) and "single target, 5-min boss" or "4 targets, 1 min"
+  return "vs the best " .. tostring(run.tier) .. " set, " .. fight .. ", full raid buffs, no world buffs; "
+    .. "assumes the rest of that set is worn, not your own picks"
+end

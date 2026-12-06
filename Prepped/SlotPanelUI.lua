@@ -169,12 +169,18 @@ local function build()
   panel.legend = legend
 
   panel.note = text(panel, 12, 0.8, 0.8, 0.8)
-  panel.note:SetPoint("TOPLEFT", PAD, -PAD - 42)
+  -- Where the rankings come from: the sim run, or weights (SlotPanel.build's provenance).
+  panel.provenance = text(panel, 11, 0.6, 0.6, 0.6)
+  panel.provenance:SetPoint("TOPLEFT", PAD, -PAD - 36)
+  panel.provenance:SetWidth(WIDTH - 2 * PAD)
+  panel.provenance:SetWordWrap(false)
+
+  panel.note:SetPoint("TOPLEFT", PAD, -PAD - 58)
   panel.note:SetWidth(WIDTH - 2 * PAD)
   panel.note:SetWordWrap(true)
 
   panel.rows = {}
-  local top = -PAD - 40
+  local top = -PAD - 56
   for i, inv in ipairs(SP.ORDER) do
     local row = CreateFrame("Button", nil, panel)
     row.inv = inv
@@ -300,6 +306,8 @@ function SlotPanelUI.refresh(view)
   local has = #built.rows > 0
   panel.legend.text:SetText(star(built.legend or ""))
   panel.legend:SetShown(has)
+  panel.provenance:SetText(built.provenance or "")
+  panel.provenance:SetShown(has)
   panel.note:SetText(built.note or "")
   panel.note:SetShown(not has)
   local byInv = {}
@@ -319,7 +327,7 @@ function SlotPanelUI.refresh(view)
   if not has then
     for _, fs in ipairs(panel.detail) do fs:Hide() end
     panel.equip:Hide()
-    panel:SetHeight(PAD + 42 + math.max(ROW_H, (panel.note:GetStringHeight() or 0)) + PAD)
+    panel:SetHeight(PAD + 58 + math.max(ROW_H, (panel.note:GetStringHeight() or 0)) + PAD)
     return
   end
   -- Keep the slot last hovered; a new character sheet opens on the biggest gain.

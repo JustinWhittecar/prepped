@@ -111,4 +111,12 @@ T.eq("score off hand against a two-hand best", S.score(sim, { [16] = 501 }, func
 T.eq("score with no best item in the slot: weights over an empty slot", S.score(sim, {}, function(id) return weights[id] end)(999, HEAD), 645)
 T.eq("score unknown: nothing", S.score({ run = run }, best, function() return nil end)(999, HEAD), 0)
 
+-- Provenance (panel header, About) and the tooltip's scope line.
+T.eq("provenance", S.provenance(run), "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
+T.eq("provenance without a run", S.provenance(nil), "Rankings: estimated from weights")
+T.eq("scope", S.scope(run), "vs the best Pre-raid set, single target, 5-min boss, full raid buffs, no world buffs; "
+  .. "assumes the rest of that set is worn, not your own picks")
+T.eq("scope aoe", S.scope({ tier = "Pre-raid", encounter = "AoE" }), "vs the best Pre-raid set, 4 targets, 1 min, full raid buffs, "
+  .. "no world buffs; assumes the rest of that set is worn, not your own picks")
+
 T.done()
