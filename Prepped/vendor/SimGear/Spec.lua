@@ -55,6 +55,20 @@ function Spec.gearRule(spec, class)
 	if rule then return rule.excluded, rule.reason end
 end
 
+-- The reason a non-dagger can't be the spec's main hand (Classes mainDagger: its main attack needs a dagger), or nil.
+-- known: the character knows one of the rule's spells (true/false), or nil when the client can't tell. At your own
+-- level (level == ownLevel) the spellbook decides; a previewed later level, the baseline view of another class
+-- (ownLevel 0) or a client that can't tell follows the simulated build: from the rule's level (pure).
+function Spec.mainDagger(spec, class, known, level, ownLevel)
+	local c = ns.Classes.get(class)
+	local rule = c and c.mainDagger and c.mainDagger[spec]
+	if not rule then return nil end
+	if known then return rule.reason end
+	if known == false and level <= ownLevel then return nil end
+	if level >= rule.from then return rule.reason end
+	return nil
+end
+
 -- True when the spec fights with a weapon in each hand (once the character knows Dual Wield).
 function Spec.dualWields(spec, class)
 	local c = ns.Classes.get(class)

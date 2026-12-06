@@ -1,8 +1,8 @@
 name: SimGear watch
 
-# Weekly: if SimGear Forever has a release newer than tools/simgear-pin.txt, open an issue (once per
-# version). SimGear publishes on CurseForge only, read through the CurseForge Core API, so this needs
-# the CF_CORE_API_KEY secret; without it the job fails and says so.
+# Weekly: if SimGear Forever's newest release-type file (rc builds included) isn't tools/simgear-pin.txt's
+# version, open an issue (once per version). SimGear publishes on CurseForge only, read through the
+# CurseForge Core API, so this needs the CF_CORE_API_KEY secret; without it the job fails and says so.
 on:
   schedule:
     - cron: "23 7 * * 1" # Mondays 07:23 UTC
@@ -27,8 +27,9 @@ jobs:
           pinned=$(tools/simgear_cf.sh pinned)
           latest=$(tools/simgear_cf.sh latest)
           echo "SimGear Forever: pinned $pinned, latest on CurseForge $latest"
-          newest=$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -n1)
-          if [ "$latest" = "$pinned" ] || [ "$newest" = "$pinned" ]; then
+          # latest is the newest release-type upload (rc builds included, owner 2026-12-06), so any
+          # other version is newer. No version sort: sort -V puts 0.19.2-rc1 after 0.19.2.
+          if [ "$latest" = "$pinned" ]; then
             echo "Up to date."
             exit 0
           fi

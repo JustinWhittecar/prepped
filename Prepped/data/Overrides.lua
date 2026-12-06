@@ -11,9 +11,9 @@ ns.EffectOverrides = {
   -- Adaptive Combat Assistant: +1.1% expertise, a stat SimGear doesn't have. MythicSim's
   -- November weights put 1% expertise at 77.15 AP for bear and 18.3 AP for cat.
   [272437] = { ap = { FERAL_CAT = 20.1, FERAL_BEAR = 84.9 } },
-  -- Blackhand's Breadth: SimGear lists no stats; the item's +1% crit, plus its on-use +5% crit for
-  -- 20 s every 5 min as its 0.33% average.
-  [13965] = { stats = { MeleeCrit = 1.33 } },
+  -- Blackhand's Breadth: its on-use +5% crit for 20 s every 5 min, as its 0.33% average. Its +1% crit
+  -- is in SimGear's item stats from 0.19 (it listed none before, and this said 1.33).
+  [13965] = { stats = { MeleeCrit = 0.33 } },
   -- Vigilance Charm: on-use +20% dodge for 20 s or 3 dodges, every 6 min, counted as ~0.5% dodge.
   [18370] = { stats = { Dodge = 0.5 } },
   -- The feral idols. SimGear lists no stats or sims for idols, so both scored 0 and the first in its

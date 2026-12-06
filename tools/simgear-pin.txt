@@ -1,5 +1,7 @@
 # The SimGear Forever version Prepped is built and tested against: the copy in Prepped/vendor/SimGear,
 # the backup data addons, and the version CI fetches for the tests. One version on the first
 # non-comment line. Bump it only after updating those (see README, "When SimGear releases").
-# 0.16.0 is SimGearForever.toc's "## Version:" as installed on 2026-11-23.
-0.16.0
+# Prepped follows SimGear's release candidates too (owner 2026-12-06): the target is the newest
+# release-type file on CurseForge, which SimGear uploads its -rcN builds as.
+# 0.19.2-rc1 is SimGearForever.toc's "## Version:" as installed on 2026-12-06.
+0.19.2-rc1

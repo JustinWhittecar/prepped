@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.10.0-beta] - 2026-12-04
+
+More consumables, a pick menu that lists filtered items, and tooltips that say when you already have an item.
+
 ### Added
 
 - Greater Stoneshield Potion for tanks and Major Frenzy Potion (Forever's +80 attack power for 30 sec)
@@ -16,6 +20,8 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ### Changed
 
+- A BiS item's tooltip says "In your bags" or "In your bank" when you already have it, in place of
+  its source. A worn one shows no source (its Prepped line already says "worn").
 - The slot panel's pick menu (right-click a slot) now lists the items your filters hide too, marked
   with the filter, e.g. "(85%, filtered: reputation)", so you can pick one without typing
   `/prep pick`. Prepped's own BiS still follows the filters. Items not in the game yet stay out.

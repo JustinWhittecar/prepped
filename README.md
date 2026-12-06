@@ -196,9 +196,11 @@ Sources:
 SimGear Forever publishes on CurseForge only (project 1754471). There's no public source repo or
 GitHub releases page; bug reports go to its Discord. `.github/workflows/simgear-watch.yml` runs
 weekly (and on demand). It reads the project's files through the CurseForge Core API
-(`tools/simgear_cf.sh latest`, release-type files only) and opens one issue per version newer than
-`tools/simgear-pin.txt`. The issue's checklist covers the update: diff `Prepped/vendor/SimGear/`,
-rebuild the backup data addons, run the tests and the smoke run, bump the pin, and release.
+(`tools/simgear_cf.sh latest`: the newest release-type file by upload date) and opens one issue
+when that isn't `tools/simgear-pin.txt`'s version. SimGear uploads its release candidates
+(`0.19.2-rc1`) as release-type files, and Prepped follows them (owner 2026-12-06). The issue's
+checklist covers the update: diff `Prepped/vendor/SimGear/`, rebuild the backup data addons, run
+the tests and the smoke run, bump the pin, and release.
 
 The backup data addons are rebuilt with `luajit tools/build_backup.lua` (reads the installed
 SimGear, pinned by `PIN` in the script; `--any-version` to override), then `luajit test/backup_test.lua`

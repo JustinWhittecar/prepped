@@ -175,7 +175,7 @@ end
 
 -- Where to get an item: one of your BiS targets (this spec's), or one whose source Prepped supplies
 -- (Pix Xizzix's Undermine stock, tier 0.5 quests, reputation vendors), which no other tooltip names.
--- nil for the rest.
+-- nil for the rest. An item you have says where it is instead (nothing when worn: the Prepped line says so).
 function IT.sourceLine(id)
   local d = Core.data()
   local item = d and d.items[id]
@@ -185,6 +185,8 @@ function IT.sourceLine(id)
   local ctx = not target and spec and context(spec)
   for _, bisID in pairs(ctx and ctx.bisIDs or {}) do if bisID == id then target = true end end
   if not target then return nil end
+  local place = Core.itemPlace(id)
+  if place then return TT.ownedLine(place) end
   return "Source: " .. ns.SlotPanel.sourcesText(item, d.profTagged ~= nil and not d.profTagged[id])
 end
 
