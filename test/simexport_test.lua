@@ -120,6 +120,25 @@ do
     "COMBAT=true FURY=true PROTECTION=false SURVIVAL_MELEE=true ENHANCEMENT=false FERAL_CAT=false")
 end
 
+-- The off hand: an off-hand-only weapon needs Dual Wield (opts.dualWield, Spec.canDualWield), so a Druid gets
+-- held-in-off-hand items and shields only (prepped-sim triage 2026-12-06: 15906/15907 were cat's top-5 "misses").
+do
+  local offItems = {
+    [15907] = item("Left-Handed Claw", "INVTYPE_WEAPONOFFHAND", { Agility = 20 }),
+    [4984] = item("Skull of Impending Doom", "INVTYPE_HOLDABLE", { Agility = 7 }),
+    [1168] = item("Skullflame Shield", "INVTYPE_SHIELD", { Agility = 5 }),
+  }
+  local function offHand(dualWield)
+    local ids = {}
+    for _, c in ipairs(X.candidates(ns.Bis, { items = offItems, weightSet = CAT, dualWield = dualWield })) do
+      if c.slot == "off hand" then ids[#ids + 1] = c.id end
+    end
+    return table.concat(ids, " ")
+  end
+  T.eq("off hand, no dual wield", offHand(false), "4984 1168")
+  T.eq("off hand, dual wield", offHand(true), "15907 4984 1168")
+end
+
 -- JSON for prepped-sim's crosscheck.Candidate (field names are its json tags). Keys sorted, so the file diffs cleanly.
 T.eq("json", X.json({ { id = 102, name = 'Rep "Helm"', slot = "head", weightRank = 1, filters = { "reputation" },
   stats = { StatAgility = 15, StatArmor = 120.5 } } }),

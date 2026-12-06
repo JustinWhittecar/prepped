@@ -75,10 +75,16 @@ function X.candidates(Bis, opts)
   end
   local out = {}
   for _, g in ipairs(GROUPS) do
-    for rank, c in ipairs(Bis.candidates(o, g[1])) do
-      out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filters = filtersOf(c.id, c.item, opts.tagged),
-        stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
-        twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil }
+    local rank = 0
+    for _, c in ipairs(Bis.candidates(o, g[1])) do
+      -- An off-hand-only weapon needs Dual Wield (opts.dualWield): without it the off hand is a held item or a shield.
+      -- Bis.fits lets one in for anyone, so the pick menu offers it too; here it's a candidate the class can't equip.
+      if not (g[1] == 17 and c.item.slot == "INVTYPE_WEAPONOFFHAND" and not opts.dualWield) then
+        rank = rank + 1
+        out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filters = filtersOf(c.id, c.item, opts.tagged),
+          stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
+          twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil }
+      end
     end
   end
   return out
