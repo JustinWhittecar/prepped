@@ -438,10 +438,23 @@ local function wornItem(inv, items)
   return { id = id, link = link, item = { name = C_Item.GetItemNameByID(id), slot = loc, stats = stats } }
 end
 
+-- An item's points as BiS counts them (Bis.points): stats, weapon speed from SimGear's extras, simmed effect.
 local function points(id, item, ws)
   if not item then return 0 end
-  return ns.Score.value(item.stats, ws) + ns.Score.effectOf(id, ws, item.offHand)
+  return ns.Bis.points(id, item, ws, Core.data())
 end
+
+-- Why a non-dagger can't be the spec's main hand at 60 (SimGear's Spec.mainDagger: Assassination's Mutilate),
+-- or nil. As SimGear's Gear.mainDagger previews level 60: below it, the simulated build; at 60, your spellbook.
+local function mainDagger(spec)
+  local c = ns.Classes.get(classToken())
+  local rule = c and c.mainDagger and c.mainDagger[spec]
+  if not rule then return nil end
+  local known = false
+  for _, spell in ipairs(rule.spells) do if knows(spell) then known = true break end end
+  return ns.Spec.mainDagger(spec, classToken(), known, LEVEL, UnitLevel("player") or 0)
+end
+Core.mainDagger = mainDagger
 
 -- The items a spec can be given: its class data less the equip locations it never uses (gear rules).
 local itemsCache = {}
@@ -487,6 +500,7 @@ local function bisOpts(spec, set)
     tagged = { reputation = Core.data().repTagged or ns.Lists.reputation, profession = Core.data().profTagged or ns.Lists.profession, darkmoon = ns.Lists.darkmoon,
       unavailable = unavailableItems() },
     dualWield = ns.Spec.canDualWield(spec, classToken(), knows(674), LEVEL, LEVEL),
+    speeds = Core.data().speeds, daggers = Core.data().daggers, mainDagger = mainDagger(spec),
     sets = setsFor(set),
     unique = ns.UniqueEquipped,
   }
@@ -497,6 +511,7 @@ local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
   local picks = not auto and ns.cdb.picks[set.pkey] or {}
   local key = set.id .. ":" .. tostring(f.reputation) .. tostring(f.profession) .. tostring(f.pvp) .. tostring(f.darkmoon)
+    .. ":" .. tostring(mainDagger(spec)) -- learning Mutilate changes the main hand
   for inv = 1, 18 do if picks[inv] then key = key .. ":" .. inv .. "=" .. picks[inv] end end
   if bisCache[key] then return bisCache[key] end
   local opts = bisOpts(spec, set)
@@ -554,6 +569,8 @@ function Core.pickable(spec, inv, id)
   if not item then return false, "Prepped has no data for that item for this spec" end
   local dualWield = ns.Spec.canDualWield(spec, classToken(), knows(674), LEVEL, LEVEL)
   if not ns.Bis.fits(item, inv, dualWield) then return false, "that item doesn't go in this slot" end
+  local why = inv == 16 and mainDagger(spec)
+  if why and ns.Score.barredFromMainHand(ns.Bis.scored(id, item, Core.data()), { mainDagger = why }) then return false, why end
   return true
 end
 
@@ -885,7 +902,7 @@ function Core.specContext(spec, choice, pkey)
   local bis = bisFor(spec, set)
   local ctx = { spec = spec, token = token, total = gear.bis + ench.bis + plan.bis, bis = {}, bisIDs = {}, worn = {}, wornIDs = {},
     sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token),
-    dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL) }
+    dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL), mainDagger = mainDagger(spec) }
   for inv = 1, 18 do
     if bis[inv] then ctx.bis[inv], ctx.bisIDs[inv] = bis[inv].points, bis[inv].id end
     local w = worn[inv]
@@ -904,6 +921,14 @@ function Core.specContext(spec, choice, pkey)
     if not (raw and next(raw)) then return nil end
     local _, _, _, loc = C_Item.GetItemInfoInstant(link)
     return { name = C_Item.GetItemNameByID(id), slot = loc, stats = ns.Stats.addWeaponDps((ns.Stats.normalize(raw)), loc) }
+  end
+  -- Whether the dagger rule keeps this item out of the main hand: a non-dagger by SimGear's extras and the
+  -- client's subclass (15 = dagger).
+  function ctx.barredMain(id, item, subclassID)
+    if not ctx.mainDagger then return false end
+    local c = ns.Bis.scored(id, item, d)
+    c.classID, c.subclassID = c.classID or (subclassID and 2), c.subclassID or subclassID
+    return ns.Score.barredFromMainHand(c, { mainDagger = ctx.mainDagger })
   end
   function ctx.points(id, item, offHand)
     return points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)

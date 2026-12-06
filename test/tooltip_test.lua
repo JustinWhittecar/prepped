@@ -20,6 +20,13 @@ T.eq("one-hander without dual wield: main hand only", #p, 1)
 p = TT.placesFor("INVTYPE_WEAPON", true)
 T.eq("one-hander with dual wield: either hand", #p, 2)
 T.eq("second hand is the off hand", p[2].offHand, true)
+-- The spec's main attack needs a dagger (SimGear's mainDagger) and this weapon isn't one: never the main hand.
+p = TT.placesFor("INVTYPE_WEAPON", true, true)
+T.eq("barred one-hander, dual wield: off hand only", #p == 1 and p[1].inv, 17)
+T.eq("barred one-hander valued as an off hand", p[1].offHand, true)
+T.eq("barred one-hander, no dual wield: nowhere", TT.placesFor("INVTYPE_WEAPON", false, true), nil)
+T.eq("barred main-hand-only weapon: nowhere", TT.placesFor("INVTYPE_WEAPONMAINHAND", true, true), nil)
+T.eq("a dagger (not barred) still goes in the main hand", TT.placesFor("INVTYPE_WEAPON", true, false)[1].inv, 16)
 -- An off-hand-only weapon (Left-Handed Claw) is only gear for a dual wielder, by Bis's own rule.
 p = TT.placesFor("INVTYPE_WEAPONOFFHAND", true)
 T.eq("off-hand weapon with dual wield: one place", #p, 1)
