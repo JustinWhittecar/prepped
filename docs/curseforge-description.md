@@ -12,18 +12,27 @@ Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://ww
 
 - **Prep %** in the tracker: your gear, enchants and consumables against Pre-raid best-in-slot for your spec.
 - **Raid now %** inside a raid: the same score, counting the buffs you actually have up.
-- A **to-do list sorted by gain**: each upgrade, enchant and missing consumable shows how much readiness it adds (*+3%*). A slot's enchant always comes after the item it goes on.
+- A **to-do list sorted by gain**: each upgrade, enchant and missing consumable shows how much readiness it adds (*+3%*). A slot's enchant always comes after the item it goes on, and tier 0.5 to-dos come in quest-chain order.
 
 ![The Prepped tracker: readiness score and to-do list](https://raw.githubusercontent.com/JustinWhittecar/prepped/main/docs/screenshots/tracker.png)
 
 ### Pre-raid best-in-slot, your way
 
 - BiS per slot, picked with SimGear's simmed scoring, including set bonuses and Forever's server-only tier 0.5 sets.
-- **Your picks**: right-click a slot to target something else (a cheaper BoE, say). The score and to-dos follow your choice.
+- **Your picks**: right-click a slot to target something else (a cheaper BoE, say). The menu shows each item's tooltip and also lists the items your filters hide, marked with the filter. The score and to-dos follow your choice.
 - **Filters** for reputation, profession-only, PvP rank and Darkmoon Faire items. Raid loot and items Forever doesn't have are never picked.
 - A **slot panel** beside your character sheet: worn vs BiS for every slot, with where to get each item.
+- **Equip best**: one click (or `/prep equip`) puts on the best gear in your bags for the spec Prepped is scoring, set bonuses included. Bind-on-equip items stay in your bags, so nothing gets bound by accident.
+- **Upgrade arrows**: a green arrow on items that would raise your readiness, on the tooltip and on the item's icon in your bags (the game's bags and Baganator).
 
 ![The slot panel beside the character sheet](https://raw.githubusercontent.com/JustinWhittecar/prepped/main/docs/screenshots/slot-panel.png)
+
+### Setups: cat, bear, threat
+
+- Tie an **equipment set** to a spec and stat weights, and Prepped scores that spec whenever the set is on: readiness, slot panel, Equip best and tooltips. One talent group can carry a cat set, a bear set and a bear threat set.
+- Setups follow the equipment manager: the set you last equipped is the one scored, even with a piece swapped by hand.
+- Each setup keeps its own slot picks, consumable picks and Custom weights, and has an **AoE switch** that counts area damage on a pack of enemies instead of one target.
+- Hold Shift on an item tooltip to see a line for each of your other setups.
 
 ### Tier 0.5, every class
 
@@ -32,26 +41,51 @@ Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://ww
 
 ![A Wildheart Vest tooltip with Prepped's score and hand-in lines](https://raw.githubusercontent.com/JustinWhittecar/prepped/main/docs/screenshots/tooltip.png)
 
+### Enchants
+
+- The best enchant for each slot, scored like any other upgrade, including the **libram arcanums** for head and legs (Lorekeeper Lydros in Dire Maul, Mathredis Firestar in Burning Steppes).
+- Ferals get weapon-damage enchants valued for Cat and Bear Form, from a Forever combat log measurement (cat; bear is assumed to match).
+
 ### Consumables and raid buffs
 
-- A consumable plan sized to your raid night length. Buffs of the same stat don't stack on Forever, so you pick one per stat.
+- A consumable plan for a **prog night**, where wipes are expected: counted per boss pull for the length of your raid night. Buffs lost on death are counted per pull; flasks, Forever's foods and weapon stones and oils by duration.
+- Buffs of the same stat don't stack on Forever, so you pick one per stat. Prepped assumes a mage and a priest in your raid and plans around Arcane Intellect and Power Word: Fortitude; pick a scroll or elixir instead if your raid has neither.
+- Only what helps your spec: no melee-only buffs for hunters, no rage potions for paladins, no tank buffs for healers. Potions, Demonic and Dark Runes, weapon stones, Dragonbreath Chili and Troll's Blood included. Winterspring Jujus are optional.
 - A **buff reminder bar**: click a button to use what's missing. Show it in instances only (raids and 5-player dungeons), always, or never. Hidden in combat.
 - Don't bother with consumables? Switch them off and the score is gear and enchants only.
 
 ### And also
 
-- **Tooltips**: % of BiS and the readiness an item would add, for your spec (hold Shift for your other one).
+- **Tooltips**: % of BiS and the readiness an item would add, for your spec (hold Shift for your other one). Your BiS targets say where to get them (a crafted item names the skill it takes), or "In your bags" / "In your bank" when you already have one.
 - **Loot alert** in chat when a BiS item or tier 0.5 hand-in drops or comes up for roll.
 - **Onyxia attunement**: a blocker line with your progress through the chain.
-- **Stat weights**: SimGear's simmed weights, a preset, or your own.
+- **Stat weights**: SimGear Forever's simmed weights, the **MythicSim** or **Sixtysim** presets for Feral cat and bear, or your own.
+- **Minimap addon menu**: left-click shows or hides the tracker, right-click opens the options.
 
 ![The options window](https://raw.githubusercontent.com/JustinWhittecar/prepped/main/docs/screenshots/options.png)
+
+## Coming in the next release
+
+- Scoring follows **SimGear Forever 0.19.2-rc1** (was 0.16.0), and the snapshot data that ships with Prepped is rebuilt from it.
+- **"Exclude Nexus Crystal enchants"**: enchant to-dos suggest the best enchant that needs no Nexus Crystal. A Nexus enchant you already wear still counts. Off by default, so BiS stays BiS.
+- **Off-hand fixes**: a weapon's "on hit" or "equip" effect counts in the main hand only, so off-hand picks change for dual-wield Fury, Rogue and Enhancement. Off-hand-only weapons are suggested only to classes that can dual wield, so Druids and Paladins no longer get one.
+- Blackhand's Breadth's crit is no longer counted twice, and ranged-only hit now counts for Hunters.
+
+## Planned: sim-based rankings
+
+*Not in Prepped yet. This is what's being built, and the details may change.*
+
+Prepped will rank gear by **simulating it**, not only by stat weights. A separate public project, [prepped-sim](https://github.com/JustinWhittecar/prepped-sim), runs bulk simulations of real gear options with [wowsims/forever](https://github.com/wowsims/forever) against one reference raid: a level-63 boss, full raid buffs, no world buffs. The results ship inside Prepped's data, so nothing runs in your game.
+
+- Each slot's alternatives are ranked by how much DPS they add, shown as **% of the best set** in **tooltips and the slot panel**. Items too close to call show as tied with BiS.
+- **Feral cat first**, Pre-raid, single target. Other DPS specs and AoE follow; tanks and healers wait for logs from Forever's raids.
+- Readiness stays on stat weights at first, and the SimGear, MythicSim, Sixtysim and Custom weights stay available.
 
 ## Getting started
 
 1. Install [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) and Prepped.
 2. Log in on a level 60 character. The tracker appears; **/prep** shows or hides it.
-3. Open the options with **/prep options** or the gear icon on the tracker.
+3. Open the options with **/prep options**, the gear icon on the tracker, or a right-click on Prepped in the minimap addon menu.
 
 Prepped ships with a snapshot of SimGear's data, so it keeps working if SimGear's class data is missing or changes shape.
 
@@ -70,6 +104,8 @@ Prepped ships with a snapshot of SimGear's data, so it keeps working if SimGear'
 | `/prep reset` | Put the tracker and buff bar back where they started |
 | `/prep debug` | Show what Prepped sees, for bug reports |
 
+If another addon already uses `/prep`, use `/prepped` instead.
+
 ## Status and feedback
 
 **Beta**, English only. The content target is Pre-raid; raid loot targets will follow once their loot data exists.
@@ -78,4 +114,10 @@ Found a bug or a wrong BiS pick? Open an issue on [GitHub](https://github.com/Ju
 
 ## Credits
 
-Gear data and scoring: [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) by Flavius and contributors, simmed with MythicSim. Quest, reputation and attunement data: [cMaNGOS classic-db](https://github.com/cmangos/classic-db). Prepped is free software under the GNU GPL v3 or later; source on [GitHub](https://github.com/JustinWhittecar/prepped).
+- Gear data and scoring: [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) by Flavius and contributors, simmed with MythicSim. Its scoring code ships in Prepped under the MIT licence; its item data, derived from cMaNGOS, is GPL-3.0-or-later.
+- Stat weight presets: [MythicSim](https://mythicsim.com/wow-forever/) and [Sixtysim](https://sixtysim.com/) (WoWSims Forever), from their level-60 feral stat pages.
+- Planned sim rankings: [wowsims/forever](https://github.com/wowsims/forever) (MIT).
+- Quest, reputation and attunement data: [cMaNGOS classic-db](https://github.com/cmangos/classic-db).
+- Consumable data: ProfPlanner community data and RankedBoost's WoW Forever consumables guide.
+
+Prepped is free software under the GNU GPL v3 or later; source on [GitHub](https://github.com/JustinWhittecar/prepped). Prepped is not affiliated with Blizzard or with the SimGear Forever authors.
