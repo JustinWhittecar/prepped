@@ -7,7 +7,7 @@ ns.Sim = Sim
 -- Rings are ranked under 11 and trinkets under 13.
 local LIST = { [12] = 11, [14] = 13 }
 
--- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, consumables, estimated }), or nil
+-- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, enchants, consumables, estimated }), or nil
 -- when the sim has none. tier and encounter default to Pre-raid, single target.
 function Sim.run(all, spec, tier, encounter)
   local t = type(all) == "table" and all[spec] and all[spec][tier or "preraid"]
@@ -118,6 +118,68 @@ function Sim.dpsText(diff)
   if s == "-0" then s = "0" end
   if diff > 0 and s ~= "0" then s = "+" .. s end
   return s .. " DPS"
+end
+
+-- Enchant values (the run's enchants section): a slot's enchants as { id (enchant effect ID), gain (DPS against no
+-- enchant in the slot, on the best set's item), tie ("≈": no gain the sim can tell from none) }, best gain first;
+-- nil when the sim didn't value the slot. Rings read 11's.
+function Sim.enchants(run, inv)
+  local list = run and type(run.enchants) == "table" and run.enchants[LIST[inv] or inv]
+  if not list or #list == 0 then return nil end
+  local out = {}
+  for i, e in ipairs(list) do out[i] = { id = e[1], gain = e[2], tie = e[3] or nil } end
+  return out
+end
+
+-- An enchant's gain as the Enchants rows word it: "+6.2 DPS", "≈ 0 DPS" for a tie, "~+6 DPS" (whole) estimated.
+function Sim.enchantText(gain, tie, estimated)
+  if tie then return "≈ 0 DPS" end
+  if estimated then
+    local whole = math.floor(math.abs(gain) + 0.5) * (gain < 0 and -1 or 1)
+    return "~" .. Sim.dpsText(whole)
+  end
+  return Sim.dpsText(gain)
+end
+
+-- A slot's enchant options. cands: Prepped's enchants for the slot row, in its order, each { id, name, value (weight
+-- points, or nil when Prepped can't score it), nexus }. Each option: the cand's fields plus gain (DPS), tie,
+-- estimated (no sim value: gain is value x perPoint, or nil without either) and text. Best gain first, unvalued
+-- last, Prepped's order between equals. nil when the sim didn't value the slot (weights decide, as without data).
+function Sim.enchantOptions(run, inv, cands, perPoint)
+  local values = Sim.enchants(run, inv)
+  if not values then return nil end
+  local byID = {}
+  for _, v in ipairs(values) do byID[v.id] = v end
+  local out = {}
+  for i, c in ipairs(cands) do
+    local o = { id = c.id, name = c.name, value = c.value, nexus = c.nexus or nil, order = i }
+    local v = byID[c.id]
+    if v then
+      o.gain, o.tie = v.gain, v.tie
+    else
+      o.estimated = true
+      if perPoint and c.value then o.gain = c.value * perPoint end
+    end
+    if o.gain then o.text = Sim.enchantText(o.gain, o.tie, o.estimated) end
+    out[#out + 1] = o
+  end
+  table.sort(out, function(a, b)
+    if (a.gain ~= nil) ~= (b.gain ~= nil) then return a.gain ~= nil end
+    if a.gain and a.gain ~= b.gain then return a.gain > b.gain end
+    return a.order < b.order
+  end)
+  for _, o in ipairs(out) do o.order = nil end
+  return out
+end
+
+-- The enchant to-do's target among options (Sim.enchantOptions): the simmed one with the highest gain, a Nexus
+-- Crystal enchant skipped when skipNexus; nil when none is left.
+function Sim.enchantTarget(options, skipNexus)
+  local best
+  for _, o in ipairs(options or {}) do
+    if not o.estimated and o.gain and not (skipNexus and o.nexus) and (not best or o.gain > best.gain) then best = o end
+  end
+  return best
 end
 
 local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }

@@ -24,11 +24,19 @@ local function slots(list)
   return out
 end
 
+-- An enchant row's options (sim enchant values): { id, name, text }, best first, for the sheet's Enchants tab.
 local function enchants(list)
   local out = {}
   for _, e in ipairs(list or {}) do
     local key = ENCHANT_KEY[e.key] or e.key
-    if not out[key] then out[key] = { pct = pct(e.pct), enchanted = e.enchanted == true, text = e.text, link = e.link } end
+    if not out[key] then
+      local options
+      if e.options then
+        options = {}
+        for i, o in ipairs(e.options) do options[i] = { id = o.id, name = o.name, text = o.text } end
+      end
+      out[key] = { pct = pct(e.pct), enchanted = e.enchanted == true, text = e.text, link = e.link, options = options }
+    end
   end
   return out
 end

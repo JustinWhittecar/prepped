@@ -825,10 +825,47 @@ function Core.enchantRanking(spec, key, set)
     spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
 end
 
+-- A slot row's enchants for Sim.enchantOptions, in Prepped's order: its ranking's (with their weight points), then
+-- every other recipe for the row that the ranking doesn't score, as tools/sim_export.lua lists them for prepped-sim.
+-- One per enchant ID; nexus when every recipe for it needs Nexus Crystal.
+local function enchantCands(r, key)
+  local out, at = {}, {}
+  local function add(row, value)
+    local nexus = ns.Nexus.needs(row)
+    local c = at[row.enchant]
+    if not c then
+      c = { id = row.enchant, name = ns.Enchants.shortName(row), value = value, nexus = nexus }
+      at[row.enchant] = c
+      out[#out + 1] = c
+    else
+      c.nexus = c.nexus and nexus
+      if c.value == nil then c.value = value end
+    end
+  end
+  for _, e in ipairs(r.list) do add(e.row, e.value) end
+  for _, row in ipairs(ns.EnchantData.rows) do
+    if row.slot == key or (key == "twohand" and row.slot == "weapon") then add(row, nil) end
+  end
+  return out
+end
+
+-- Sim enchant values for a slot row: its options (Sim.enchantOptions) and the to-do's target, in weight points so
+-- readiness keeps its unit (spec §10): the target's own points, else its gain at the sim's DPS per point. nil when
+-- the run has no values for the slot or the target can't be put in points: weights decide, as without sim data.
+local function simEnchants(sim, s, full)
+  local options = sim and ns.Sim.enchantOptions(sim.run, s.inv, enchantCands(full, s.key), sim.perPoint)
+  if not options then return nil end
+  local target = ns.Sim.enchantTarget(options, ns.cdb.filters.nexus)
+  local points = target and ((target.value and target.value > 0 and target.value)
+    or (sim.perPoint and target.gain > 0 and target.gain / sim.perPoint))
+  return options, points and target or nil, points
+end
+
 local function enchantPart(spec, set, worn)
   prepareEnchants()
   local token = classToken()
   local bis = bisFor(spec, set)
+  local sim = simFor(spec, set)
   local have, max, todos, slots = 0, 0, {}, {}
   for _, s in ipairs(ns.Enchants.slotsFor(token, spec)) do
     -- Weapon rows follow the BiS weapon: two-hand or one-hand on 16, a shield on 17.
@@ -836,10 +873,12 @@ local function enchantPart(spec, set, worn)
     local loc = target and target.item.slot
     local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
     if fits then
-      local r = Core.enchantRanking(spec, s.key, set)
+      local full = Core.enchantRanking(spec, s.key, set)
+      local r = full
       -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
       if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
+      local bestName = r.best and ns.Enchants.shortName(r.best.row)
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)
       local h, known = 0, true
@@ -853,15 +892,38 @@ local function enchantPart(spec, set, worn)
           known = true
         end
       end
+      -- Sim enchant values, when the run has them for the slot: the sim's best (Nexus Crystal skipped by the option)
+      -- is the target, and a worn simmed enchant counts as its share of the target's gain.
+      local options, simTarget, simPoints = simEnchants(sim, s, full)
+      if simTarget then
+        best, bestName = simPoints, simTarget.name
+        local wornOpt
+        for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
+        if simTarget.tie then
+          h, known = best, true -- no gain the sim can tell from none
+        elseif wornOpt then
+          h, known = best * math.max(0, math.min(1, wornOpt.gain / simTarget.gain)), true
+        end
+      end
       -- An enchant Prepped can't read is left out, not guessed at.
       if known and best > 0 then
         h = math.min(h, best)
         have, max = have + h, max + best
         if best - h > 0 then
-          todos[#todos + 1] = { label = ns.Enchants.shortName(r.best.row) .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant" }
+          todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant" }
+        end
+        local shown
+        if options then
+          shown = {}
+          for _, o in ipairs(options) do
+            if not (ns.cdb.filters.nexus and o.nexus) then
+              shown[#shown + 1] = { id = o.id, name = o.name, gain = o.gain, tie = o.tie, estimated = o.estimated,
+                nexus = o.nexus or nil, text = o.text }
+            end
+          end
         end
         slots[#slots + 1] = { key = s.key, pct = h / best, enchanted = id ~= nil, link = w and w.link,
-          text = id and enchantByID[id] and ns.Enchants.shortName(enchantByID[id]) or nil }
+          text = id and enchantByID[id] and ns.Enchants.shortName(enchantByID[id]) or nil, options = shown }
       end
     end
   end

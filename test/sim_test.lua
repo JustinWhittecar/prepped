@@ -119,6 +119,67 @@ T.eq("score off hand against a two-hand best", S.score(sim, { [16] = 501 }, func
 T.eq("score with no best item in the slot: weights over an empty slot", S.score(sim, {}, function(id) return weights[id] end)(999, HEAD), 645)
 T.eq("score unknown: nothing", S.score({ run = run }, best, function() return nil end)(999, HEAD), 0)
 
+-- Enchant values (prepped-sim's enchants section): each enchant's DPS gain against no enchant in the slot, on the
+-- best set's item, best first; rings under 11. nil for a slot or enchant the sim didn't value.
+local hands = S.enchants(run, 10)
+T.eq("hands values", hands and #hands, 5)
+T.eq("hands best", hands[1].id, 2564)
+T.eq("hands best gain", hands[1].gain, 10.5)
+T.eq("hands tie", hands[4].tie, true)
+T.eq("not a tie", hands[1].tie, nil)
+T.eq("ring 2 reads ring 1's values", S.enchants(run, 12)[1].id, 2929)
+T.eq("no head values", S.enchants(run, 1), nil)
+T.eq("no run", S.enchants(nil, 10), nil)
+T.eq("run without enchants", S.enchants({ slots = {} }, 10), nil)
+
+-- A gain as the Enchants rows word it: "+6.2 DPS"; "≈ 0 DPS" within the tie group (no gain the sim can tell from
+-- none); "~+6 DPS", whole, estimated from weights.
+T.eq("enchant text", S.enchantText(10.5), "+10.5 DPS")
+T.eq("enchant text whole", S.enchantText(20), "+20 DPS")
+T.eq("enchant text tie", S.enchantText(1.8, true), "≈ 0 DPS")
+T.eq("enchant text loss", S.enchantText(-2.26), "-2.3 DPS")
+T.eq("enchant text estimated", S.enchantText(6.4, false, true), "~+6 DPS")
+T.eq("enchant text estimated small", S.enchantText(0.3, false, true), "~0 DPS")
+
+-- A slot's enchant options: cands (Prepped's enchants for the slot row: { id, name, value = weight points or nil,
+-- nexus }) with the sim's gain where it has one, else estimated from weights at perPoint DPS per point (no text
+-- when it can't be). Best gain first; unvalued last, in Prepped's order.
+local cands = {
+  { id = 1887, name = "Agility", value = 7 }, { id = 2564, name = "Superior Agility", value = 15, nexus = true },
+  { id = 8206, name = "Greater Agility", value = 10 }, { id = 2613, name = "Threat", value = 0 },
+  { id = 2563, name = "Superior Strength", value = 9, nexus = true }, { id = 4444, name = "Riding Skill" },
+}
+local opts = S.enchantOptions(run, 10, cands, 0.5)
+local order = {}
+for i, o in ipairs(opts) do order[i] = o.id end
+T.eq("options order", table.concat(order, ","), "2564,2563,1887,8206,2613,4444")
+T.eq("option simmed text", opts[1].text, "+10.5 DPS")
+T.eq("option nexus", opts[1].nexus, true)
+T.eq("option name", opts[1].name, "Superior Agility")
+T.eq("option tie text", opts[5].text, "≈ 0 DPS")
+T.eq("option tie", opts[5].tie, true)
+T.eq("option estimated", opts[4].estimated, true)
+T.eq("option estimated gain", opts[4].gain, 5)
+T.eq("option estimated text", opts[4].text, "~+5 DPS")
+T.eq("option unvalued", opts[6].gain, nil)
+T.eq("option unvalued text", opts[6].text, nil)
+T.eq("option unvalued estimated", opts[6].estimated, true)
+T.eq("only simmed enchants Prepped lists", #opts, 6)
+-- Without perPoint, an unsimmed enchant has no number.
+local noPer = {}
+for _, o in ipairs(S.enchantOptions(run, 10, cands)) do noPer[o.id] = o end
+T.eq("no perPoint: no estimate", noPer[8206].text, nil)
+T.eq("no perPoint: unvalued", noPer[8206].gain, nil)
+T.eq("no values for the slot: nil", S.enchantOptions(run, 1, cands, 0.5), nil)
+
+-- The to-do target: the simmed option with the highest gain, Nexus Crystal enchants skipped when skipNexus; nil
+-- when no simmed option is left (weights decide, as without sim data).
+T.eq("target", S.enchantTarget(opts).id, 2564)
+T.eq("target without Nexus", S.enchantTarget(opts, true).id, 1887)
+T.eq("target ignores estimated", S.enchantTarget({ { id = 1, gain = 9, estimated = true }, { id = 2, gain = 3 } }).id, 2)
+T.eq("no simmed target", S.enchantTarget({ { id = 1, gain = 9, estimated = true } }), nil)
+T.eq("only Nexus simmed, skipped", S.enchantTarget({ { id = 1, gain = 9, nexus = true } }, true), nil)
+
 -- Provenance (panel header, About) and the tooltip's scope line.
 T.eq("provenance", S.provenance(run), "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
 T.eq("provenance without a run", S.provenance(nil), "Rankings: estimated from weights")
