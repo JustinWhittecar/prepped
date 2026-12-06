@@ -1,6 +1,6 @@
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua",
-  "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua", "Bis.lua", "SimGear.lua", "Backup.lua")
+  "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua", "Rank.lua", "Bis.lua", "SimGear.lua", "Backup.lua")
 local B = ns.Backup
 local L = dofile("tools/backup_lib.lua")
 
@@ -189,16 +189,18 @@ for _, cls in ipairs(CLASSES) do
     end
     local pa, pb = bis(a), bis(b)
     if mode == MODES[1] then specs = specs + 1 end
-    -- Equal items (Highlander's and Defiler's shoulders) tie, and BiS takes either in table order:
-    -- compare points per slot group (rings, trinkets and weapons together) and the set bonuses.
+    -- Equal items (Highlander's and Defiler's shoulders) tie, and ties go to the lower item ID whatever
+    -- the table order (Rank.ahead): compare the picks and the points per slot group (rings, trinkets and
+    -- weapons together) and the set bonuses.
     local function pts(p, slots) local v = 0 for _, s in ipairs(slots) do v = v + (p[s] and p[s].points or 0) end return v end
+    local function ids(p, slots) local o = {} for _, s in ipairs(slots) do o[#o + 1] = tostring(p[s] and p[s].id) end return table.concat(o, "+") end
     local function names(p, slots)
       local o = {}
       for _, s in ipairs(slots) do o[#o + 1] = p[s] and (p[s].item.name .. " ilvl " .. tostring(p[s].item.ilvl)) or "-" end
       return table.concat(o, " + ")
     end
     for _, slots in ipairs({ { 1 }, { 2 }, { 3 }, { 5 }, { 6 }, { 7 }, { 8 }, { 9 }, { 10 }, { 15 }, { 11, 12 }, { 13, 14 }, { 16, 17 }, { 18 } }) do
-      if math.abs(pts(pa, slots) - pts(pb, slots)) > 1e-6 then
+      if math.abs(pts(pa, slots) - pts(pb, slots)) > 1e-6 or ids(pa, slots) ~= ids(pb, slots) then
         diffs[#diffs + 1] = spec .. " (" .. mode.name .. ") slots " .. table.concat(slots, "/") .. ": live " .. names(pa, slots) .. " vs backup " .. names(pb, slots)
       end
     end

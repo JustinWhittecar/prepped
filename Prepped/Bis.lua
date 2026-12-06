@@ -73,11 +73,18 @@ local function best(list, notID)
   for _, c in ipairs(list) do if c.id ~= notID then return c end end
 end
 
--- Best first; on a tie, an item marked tie (one you wear, for Outfit) comes first.
+-- Ranking: Rank.lua's rule (points rounded to 1e-6, ties to the lower item ID).
+local Rank = ns.Rank
+
+-- Best first, for candidates { id, points, tie }: an item marked tie (one you wear, for Equip best) wins
+-- a tie first, then the lower item ID.
 local function byPoints(a, b)
-  if a.points ~= b.points then return a.points > b.points end
-  return (a.tie or 0) > (b.tie or 0)
+  local ra, rb = Rank.round(a.points), Rank.round(b.points)
+  if ra ~= rb then return ra > rb end
+  if (a.tie or 0) ~= (b.tie or 0) then return (a.tie or 0) > (b.tie or 0) end
+  return Rank.lowerID(a.id, b.id)
 end
+Bis.byPoints = byPoints
 
 -- Slots 16 and 17: the best two-hander against the best main hand + off hand pair.
 -- A weapon goes in the off hand only for a dual wielder, valued as SimGear values an off hand.
@@ -99,10 +106,10 @@ local function pickWeapons(bis, cands, opts, pin16, pin17)
     local mainBest, offBest
     for _, c in ipairs(cands) do
       local loc = c.item.slot
-      if not pin16 and mainHandOK(c, opts) and c.id ~= (pin17 and pin17.id) and (not mainBest or c.points > mainBest.points) then mainBest = c end
+      if not pin16 and mainHandOK(c, opts) and c.id ~= (pin17 and pin17.id) and (not mainBest or byPoints(c, mainBest)) then mainBest = c end
       if not pin17 and fitsOffHand(loc, dualWield) and c.id ~= (pin16 and pin16.id) then
         local o = offHandOf(c, opts)
-        if not offBest or o.points > offBest.points then offBest = o end
+        if not offBest or byPoints(o, offBest) then offBest = o end
       end
     end
     bis[16] = pin16 or mainBest
@@ -122,15 +129,25 @@ local function pickWeapons(bis, cands, opts, pin16, pin17)
   end
   table.sort(mains, byPoints)
   table.sort(offs, byPoints)
-  -- The best pair has either the best main hand or the best off hand in it.
-  local main, off, pair = nil, nil, -math.huge
+  -- The best pair has either the best main hand or the best off hand in it. Equal pairs: the lower
+  -- main-hand ID (one main hand always gets the same off hand).
+  local main, off, pair = nil, nil, nil
   for _, m in ipairs({ mains[1], offs[1] and best(mains, offs[1].id) }) do
     local o = best(offs, m.id)
     local total = m.points + (o and o.points or 0)
-    if total > pair then main, off, pair = m, o, total end
+    if not pair or Rank.ahead(total, m.id, pair, main.id) then main, off, pair = m, o, total end
   end
+  -- The two-hander against the pair: more points; on a tie, what you wear (tie), then the lower item ID
+  -- (the two-hander's against the main hand's).
   local mainTie = main and math.max(main.tie or 0, off and off.tie or 0) or 0
-  if twoHand and (not main or twoHand.points > pair or (twoHand.points == pair and (twoHand.tie or 0) >= mainTie)) then
+  local function twoHandWins()
+    if not main then return true end
+    local r2, rp = Rank.round(twoHand.points), Rank.round(pair)
+    if r2 ~= rp then return r2 > rp end
+    if (twoHand.tie or 0) ~= mainTie then return (twoHand.tie or 0) > mainTie end
+    return Rank.lowerID(twoHand.id, main.id)
+  end
+  if twoHand and twoHandWins() then
     bis[16] = twoHand
   else
     bis[16], bis[17] = main, off

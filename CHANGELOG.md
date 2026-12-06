@@ -48,6 +48,13 @@ Blackhand's Breadth and ranged hit.
   for a class that can't dual wield.
 - The off-hand pick menu now marks weapons your filters hide (PvP rank gear, for example), as the
   other slots' menus do.
+- Items with exactly the same score could swap places as BiS between loads or after a data change
+  (Rogue waist flipped between Darkmantle Belt and Darkmantle Waist). Ties now go to the lower item ID,
+  everywhere Prepped ranks: BiS, ring and trinket pairs, weapons, the pick menu, Equip best (after
+  what you already wear), enchants (lower spell ID) and consumables. Only exact ties change: for
+  example Rogue waist is Darkmantle Belt, Protection Warrior's waist and wrists are the original Belt
+  and Bracers of Heroism, Arcane and Frost Mage hands are the original Sorcerer's Gloves, Combat and
+  Subtlety Rogue main hand is Grand Marshal's Longsword, and every point total is unchanged.
 
 ## [0.10.0-beta] - 2026-12-04
 

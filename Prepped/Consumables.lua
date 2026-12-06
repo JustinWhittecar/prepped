@@ -69,7 +69,15 @@ local function single(family, opts)
       if e.id == pick then return e end
       local pts = opts.score(e.stats)
       local owned = (opts.stock[e.id] or 0) > 0
-      if not excluded(e, opts) and pts >= (opts.floor or 0) and (not best or pts > best or (pts == best and owned and not bestOwned)) then
+      -- More points (rounded, Rank.round); on a tie what you own, then the lower item ID (Rank.ahead).
+      local better = not best
+      if not better then
+        local rp, rb = ns.Rank.round(pts), ns.Rank.round(best)
+        if rp ~= rb then better = rp > rb
+        elseif owned ~= bestOwned then better = owned
+        else better = ns.Rank.lowerID(e.id, target.id) end
+      end
+      if not excluded(e, opts) and pts >= (opts.floor or 0) and better then
         target, best, bestOwned = e, pts, owned
       end
     end
@@ -168,11 +176,12 @@ local function bestBuffs(opts)
   -- wastes its Agility), so the search finds it first.
   local function owned(c) return (c.e.classBuff or (opts.stock[c.e.id] or 0) > 0) and 1 or 0 end
   table.sort(cands, function(a, b)
-    if a.pts ~= b.pts then return a.pts > b.pts end
+    local ra, rb = ns.Rank.round(a.pts), ns.Rank.round(b.pts)
+    if ra ~= rb then return ra > rb end
     if owned(a) ~= owned(b) then return owned(a) > owned(b) end
     if a.e.duration ~= b.e.duration then return (a.e.duration or 0) > (b.e.duration or 0) end
     if #a.keys ~= #b.keys then return #a.keys < #b.keys end
-    return a.e.id < b.e.id
+    return ns.Rank.lowerID(a.e.id, b.e.id)
   end)
   -- rest[i] = the points of candidates i.. together: no combination from i on can beat that.
   local rest = { [#cands + 1] = 0 }

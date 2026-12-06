@@ -41,6 +41,7 @@ SimGear.lua
 Backup.lua
 ForeverItems.lua
 TradeIns.lua
+Rank.lua
 Effects.lua
 Weights.lua
 Readiness.lua

@@ -23,7 +23,7 @@ out = out or "."
 
 -- Prepped's own scoring, to rank candidates as the addon will (tools run Prepped's files as WoW does).
 local ns = {}
-for _, f in ipairs({ "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "SimGear.lua", "Bis.lua" }) do
+for _, f in ipairs({ "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "SimGear.lua", "Rank.lua", "Bis.lua" }) do
   assert(loadfile("Prepped/" .. f))("Prepped", ns)
 end
 

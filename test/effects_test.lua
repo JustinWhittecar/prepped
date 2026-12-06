@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Effects.lua")
+local ns = T.load({}, "Rank.lua", "Effects.lua")
 local E = ns.Effects
 
 -- Weights as SimGear gives them, in its points; score is SimGear's stat scorer.

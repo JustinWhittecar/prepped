@@ -77,6 +77,9 @@ what you wear. Enchants and consumables are scored the same way, from the stats 
 parts and divides them by the same three at Pre-raid BiS: the best item SimGear scores for each slot
 among what your filters allow, the best enchant for it, and a full consumable plan. 100% means
 nothing on the list can raise your score further. Each to-do shows its own gain on the same scale.
+When two items score exactly the same (to a millionth of a point), ties go to the lower item ID, so the
+pick never changes from one load to the next; the same goes for enchants (lower spell ID) and
+consumables. Equip best still keeps what you wear on a tie.
 When you choose other stat weights, they're scaled to SimGear's worth of one attack power and used in
 place of SimGear's. Item effects SimGear doesn't value, such as some bear trinkets, get hand-set
 values from `Prepped/data/Overrides.lua`.

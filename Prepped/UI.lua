@@ -846,7 +846,7 @@ local function buildOptions()
     local out = {}
     for _, k in ipairs(keys) do
       if byKey[k] then
-        table.sort(byKey[k], function(a, b) return pts(a) > pts(b) end)
+        table.sort(byKey[k], function(a, b) return ns.Rank.ahead(pts(a), a.id, pts(b), b.id) end)
         out[#out + 1] = { key = k, label = LABEL[k] or k, ranked = byKey[k] }
       end
     end
