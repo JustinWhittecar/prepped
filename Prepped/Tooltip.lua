@@ -12,22 +12,21 @@ local SINGLE = {
 }
 local PAIR = { INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 } }
 local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
-local MAIN_HAND = { INVTYPE_WEAPONMAINHAND = true }
-local OFF_HAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
+local MAIN_HAND = { INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPON = true }
 
 -- The inventory slots an equip location can go in, or nil for anything that isn't scored gear
--- (shirts, tabards, bags). A one-hander goes in the off hand too for a dual wielder.
-function Tooltip.placesFor(loc, dualWield)
+-- (shirts, tabards, bags) or that this character can't use. Whether it goes in the off hand is
+-- Bis.fitsOffHand's call: a weapon there (a one-hander, or an off-hand-only one like Left-Handed Claw)
+-- only for a dual wielder. barredMain: the spec's main attack needs a dagger and this weapon isn't one
+-- (SimGear's mainDagger, Score.barredFromMainHand), so the main hand is no place for it.
+function Tooltip.placesFor(loc, dualWield, barredMain)
   if SINGLE[loc] then return { { inv = SINGLE[loc] } } end
   if PAIR[loc] then return { { inv = PAIR[loc][1] }, { inv = PAIR[loc][2] } } end
   if loc == "INVTYPE_2HWEAPON" then return { { inv = 16, twoHand = true } } end
-  if MAIN_HAND[loc] then return { { inv = 16 } } end
-  if OFF_HAND[loc] then return { { inv = 17, offHand = true } } end
-  if loc == "INVTYPE_WEAPON" then
-    if dualWield then return { { inv = 16 }, { inv = 17, offHand = true } } end
-    return { { inv = 16 } }
-  end
-  return nil
+  local out = {}
+  if MAIN_HAND[loc] and not barredMain then out[#out + 1] = { inv = 16 } end
+  if ns.Bis.fitsOffHand(loc, dualWield) then out[#out + 1] = { inv = 17, offHand = true } end
+  return #out > 0 and out or nil
 end
 
 local function n(v) return v or 0 end

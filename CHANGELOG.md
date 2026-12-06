@@ -20,6 +20,14 @@ Blackhand's Breadth and ranged hit.
 - A weapon's "on hit" or "equip" effect (Thrash Blade's extra swing, for example) counts in the main
   hand only, as in SimGear 0.19; in the off hand the weapon is worth its stats alone. Off-hand picks
   change for dual-wield Fury, Rogue and Enhancement.
+- Weapon speed now counts, as in SimGear 0.19: a weapon's score includes what its speed is worth to
+  your spec, for Hunter, Paladin, Rogue, Shaman and Warrior weapons. BiS changes for Arms (The
+  Unstoppable Force over Treant's Bane) and dual-wield Enhancement (Persuader moves to the main hand),
+  and weapon rankings in the pick menu reorder. Scores no longer depend on whether SimGear has
+  finished setting up its data.
+- Assassination's main hand is a dagger once you know Mutilate (and in the level-60 target below level
+  60): a non-dagger is scored in the off hand only, in BiS, the pick menu and tooltips. The BiS main
+  hand becomes Heartseeker.
 
 ### Fixed
 
@@ -28,8 +36,15 @@ Blackhand's Breadth and ranged hit.
   on-use as a 0.33% average.
 - Ranged-only hit (Trueaim Gauntlets) now counts as hit for Hunters, and for every other spec but
   melee Survival, whose hit weight is for its swings.
+- The four Grand weapon enchants (Grand Crusader, Grand Sorcerer, Grand Arcanist, Grand Inquisitor)
+  are on Forever's PTR only, so Prepped no longer suggests, lists or counts them. Fire Mage's weapon
+  to-do is Spell Power instead of Grand Sorcerer.
 - Off-hand-only weapons (Left-Handed Claw, for example) are suggested for the off hand only to a class
   that can dual wield; Druids and Paladins no longer get one as BiS or in the pick menu.
+- The same off-hand-only weapons no longer show a "% of BiS" tooltip line or a bag upgrade arrow
+  for a class that can't dual wield.
+- The off-hand pick menu now marks weapons your filters hide (PvP rank gear, for example), as the
+  other slots' menus do.
 
 ## [0.10.0-beta] - 2026-12-04
 

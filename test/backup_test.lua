@@ -1,6 +1,6 @@
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua",
-  "Bis.lua", "SimGear.lua", "Backup.lua")
+  "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua", "Bis.lua", "SimGear.lua", "Backup.lua")
 local B = ns.Backup
 local L = dofile("tools/backup_lib.lua")
 
@@ -110,6 +110,30 @@ T.eq("float-noise tie at the cut: both kept", tied.items.items[21] ~= nil and ti
 T.eq("no item effects -> none", L.trim({ items = { items = {} }, weights = { sets = {} } }, ns.Score, {}).itemEffects, nil)
 T.eq("extras Prepped doesn't read dropped", out.extras.suffixes, nil)
 T.eq("snapshot stamp", out.snapshot.built, "2026-11-23")
+
+-- Weapon speeds and daggers (SimGear 0.19's extras): kept for the kept items, and the ranking that picks
+-- the candidates counts speed as BiS does. Item 32 is a hair behind 31 on stats but 3.8 s against 2.9 s
+-- under a speed slope (+2.8116 against -9.8406), so with one candidate per slot it's 32 that stays.
+-- A low-level dagger (34) the floor would drop stays for a dagger-only main hand (ranked apart).
+L.DEPTH = 1
+local sped = L.trim({ items = { items = {
+    [31] = { name = "Fast axe", slot = "INVTYPE_2HWEAPON", req = 30, ilvl = 35, stats = { TwoHandDps = 50.1 }, sources = {} },
+    [32] = { name = "Slow axe", slot = "INVTYPE_2HWEAPON", req = 30, ilvl = 35, stats = { TwoHandDps = 50 }, sources = {} },
+    [33] = { name = "Sword", slot = "INVTYPE_WEAPON", req = 30, ilvl = 35, stats = { MainHandDps = 50 }, sources = {} },
+    [34] = { name = "Dagger", slot = "INVTYPE_WEAPON", req = 30, ilvl = 35, stats = { MainHandDps = 10 }, sources = {} } } },
+  weights = { sets = { ARMS = { { source = { kind = "sim", minLevel = 60, maxLevel = 60 }, weights = { TwoHandDps = 1, MainHandDps = 1 },
+    speedSlope = { mainHand = { kind = "twoHand", at = 3.6, perSecond = 14.058 } } } } } },
+  extras = { speeds = { [31] = 2.9, [32] = 3.8, [33] = 2.6, [34] = 1.8, [99] = 2.0 }, daggers = { [34] = true, [98] = true } } },
+  ns.Score, {}, ns.Bis)
+L.DEPTH = oldDepth
+T.eq("speed ranks the candidates: the slow axe kept", sped.items.items[32] ~= nil, true)
+T.eq("speed ranks the candidates: the fast axe out", sped.items.items[31], nil)
+T.eq("a dagger kept for a dagger-only main hand", sped.items.items[34] ~= nil, true)
+T.eq("speeds kept for kept items", sped.extras.speeds[32], 3.8)
+T.eq("speeds of dropped items dropped", sped.extras.speeds[31] == nil and sped.extras.speeds[99] == nil, true)
+T.eq("daggers kept for kept items", sped.extras.daggers[34] == true and sped.extras.daggers[98] == nil, true)
+local spedData = ns.SimGear.load({ WARRIOR = sped }, "WARRIOR")
+T.eq("speeds read back through the adapter", spedData and spedData.speeds[32], 3.8)
 T.eq("trim leaves the source alone", raw.items.items[10] ~= nil and #raw.weights.sets.FERAL_CAT, 2)
 T.eq("trimmed loads through the adapter", select(2, ns.SimGear.load({ DRUID = out }, "DRUID")), nil)
 
@@ -142,16 +166,26 @@ local CLASSES = { "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Sham
 for _, cls in ipairs(CLASSES) do
   local token = cls:upper()
   local live = T.simgearGlobal(cls)[token]
-  local trimmed = L.trim(live, ns.Score, { built = "test" })
+  local trimmed = L.trim(live, ns.Score, { built = "test" }, ns.Bis)
   local a = assert(ns.SimGear.load({ [token] = live }, token))
   local b = assert(ns.SimGear.load({ [token] = trimmed }, token))
   local diffs, specs = {}, 0
+  -- A dual-wield spec, or the dual-wield weight set Core scores one on (Shaman ENHANCEMENT_DW).
+  local function dualWield(spec)
+    local c = ns.Classes.get(token)
+    for _, dw in pairs(c and c.dualWieldSets or {}) do if dw == spec then return true end end
+    return ns.Spec.dualWields(spec, token)
+  end
   for spec, sets in pairs(a.specs) do for _, mode in ipairs(MODES) do
     local ws = ns.Score.pickSet(sets, 60)
     local value = function(stats) return ns.Score.value(stats, ws) end
     local function bis(dd)
       local sims = ns.SimGear.setSims(dd.setBonusSims, ws, spec)
-      return ns.Bis.pick({ items = dd.items, weightSet = ws, filters = mode.filters, tagged = mode.tagged, sets = ns.SimGear.setBonuses(dd.sets, sims, value) })
+      -- As Core scores at 60: weapon speed from the copy's own extras, a weapon in the off hand for a
+      -- dual-wield spec, and the dagger rule of the simulated build (SimGear's level-60 preview).
+      return ns.Bis.pick({ items = dd.items, weightSet = ws, filters = mode.filters, tagged = mode.tagged, sets = ns.SimGear.setBonuses(dd.sets, sims, value),
+        speeds = dd.speeds, daggers = dd.daggers, dualWield = dualWield(spec),
+        mainDagger = ns.Spec.mainDagger(spec, token, nil, 60, 0) })
     end
     local pa, pb = bis(a), bis(b)
     if mode == MODES[1] then specs = specs + 1 end

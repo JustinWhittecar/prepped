@@ -50,8 +50,14 @@ local function withEffects(set, itemEffects, spec)
   return setmetatable({ effects = effects, effectKinds = kinds }, { __index = set })
 end
 
--- IDs among the best DEPTH of each group under one weight set (a one-hander also as an off hand).
-local function topIDs(items, ws, Score, keep)
+-- IDs among the best DEPTH of each group under one weight set (a one-hander also as an off hand, a dagger
+-- also among daggers: a spec whose main attack needs one lists only daggers there). Bis: Prepped's, to score
+-- as BiS does (weapon speed from weapons = { speeds, daggers }, Bis.points); without it, stats and effects.
+local function topIDs(items, ws, Score, keep, Bis, weapons)
+  local function points(id, item)
+    if Bis then return Bis.points(id, item, ws, weapons) end
+    return Score.value(item.stats, ws) + Score.effectOf(id, ws, item.offHand)
+  end
   local groups = {}
   local function add(group, id, points)
     local g = groups[group] or {}
@@ -60,10 +66,13 @@ local function topIDs(items, ws, Score, keep)
     -- bits of the float with it. Unrounded, an item tied at the cut came and went between builds.
     g[#g + 1] = { id = id, points = math.floor(points * 1e6 + 0.5) / 1e6 }
   end
+  local daggers = weapons and weapons.daggers or {}
   for id, item in pairs(items) do
-    add(GROUP[item.slot], id, Score.value(item.stats, ws) + Score.effectOf(id, ws))
+    local p = points(id, item)
+    add(GROUP[item.slot], id, p)
+    if GROUP[item.slot] == "MAINHAND" and daggers[id] then add("DAGGER", id, p) end
     if item.slot == "INVTYPE_WEAPON" then -- a main-hand-only effect counts 0 in the off hand (Score.effectOf)
-      add("OFFHAND", id, Score.value(Score.inOffHand(item).stats, ws) + Score.effectOf(id, ws, true))
+      add("OFFHAND", id, points(id, Score.inOffHand(item)))
     end
   end
   for _, g in pairs(groups) do
@@ -77,12 +86,20 @@ local function topIDs(items, ws, Score, keep)
   end
 end
 
+-- The entries of an { [itemID] = v } extras table for the kept items, or nil without one.
+local function keptOnly(t, items)
+  if type(t) ~= "table" then return nil end
+  local out = {}
+  for id, v in pairs(t) do if items[id] then out[id] = v end end
+  return out
+end
+
 -- c: one class's SimGearForeverData entry; Score: SimGear's (pickSet, value, effectOf, inOffHand);
--- stamp: { built, simgearVersion, ... }. Returns a new table in the same shape (SimGear.load reads it
+-- stamp: { built, simgearVersion, ... }; Bis: Prepped's, to rank as BiS scores (weapon speed included). Returns a new table in the same shape (SimGear.load reads it
 -- unchanged) holding what Prepped reads: the candidates, each spec's level-60 weight set, the
 -- enchant, item effect and set bonus sims at the levels those sets were simmed on, and the extras
 -- SimGear.load exposes. c is left untouched.
-function L.trim(c, Score, stamp)
+function L.trim(c, Score, stamp, Bis)
   local sets, levels = {}, {}
   for spec, list in pairs(c.weights.sets) do
     local set = Score.pickSet(list, LEVEL)
@@ -98,10 +115,11 @@ function L.trim(c, Score, stamp)
       if L.keepItem(item) then keep[id] = true end
     end
   end
-  for spec, list in pairs(sets) do topIDs(gear, withEffects(list[1], c.itemEffects, spec), Score, keep) end
+  local x = type(c.extras) == "table" and c.extras or {}
+  local weapons = { speeds = type(x.speeds) == "table" and x.speeds or nil, daggers = type(x.daggers) == "table" and x.daggers or nil }
+  for spec, list in pairs(sets) do topIDs(gear, withEffects(list[1], c.itemEffects, spec), Score, keep, Bis, weapons) end
   local items = {}
   for id in pairs(keep) do items[id] = gear[id] end
-  local x = type(c.extras) == "table" and c.extras or {}
   local tradable
   if type(x.tradable) == "table" then
     tradable = {}
@@ -114,7 +132,9 @@ function L.trim(c, Score, stamp)
     itemEffects = byLevel(c.itemEffects, levels),
     setBonusSims = byLevel(c.setBonusSims, levels),
     -- reps stays whole: it's keyed by recipe as well as item (SimGear.repCrafts).
-    extras = { sets = x.sets, reps = x.reps, factions = x.factions, tradable = tradable },
+    -- speeds and daggers: weapon speed for the kept items (SimGear 0.19 keeps them out of the item records).
+    extras = { sets = x.sets, reps = x.reps, factions = x.factions, tradable = tradable,
+      speeds = keptOnly(x.speeds, items), daggers = keptOnly(x.daggers, items) },
     snapshot = stamp,
   }
 end

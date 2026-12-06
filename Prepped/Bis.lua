@@ -16,10 +16,12 @@ local OFF_HAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPO
 -- Whether an equip location can go in the off hand: a shield or held item for anyone; a weapon, off-hand-only
 -- (Left-Handed Claw) or one-hander, only for a dual wielder. Where it may go, not what it's worth there:
 -- Score.inOffHand's copy (item.offHand) values it as an off hand.
+-- Bis.fitsOffHand is the one copy of this rule: the tooltip asks it too.
 local function fitsOffHand(loc, dualWield)
   if loc == "INVTYPE_WEAPONOFFHAND" or loc == "INVTYPE_WEAPON" then return dualWield and true or false end
   return OFF_HAND[loc] or false
 end
+Bis.fitsOffHand = fitsOffHand
 
 local LEVEL = 60
 
@@ -42,10 +44,31 @@ end
 -- Why the filters hide an item: the filter's name, "unavailable", or nil.
 Bis.hiddenBy = excluded
 
-local function value(id, item, weightSet)
-  -- SimGear's data has no weapon speeds, so speed adds nothing here (Score.speedValue is 0).
-  -- item.offHand (Score.inOffHand's copy): a main-hand-only weapon effect counts 0 there.
-  return ns.Score.value(item.stats, weightSet) + ns.Score.effectOf(id, weightSet, item.offHand)
+-- An item as SimGear's Score reads it (its Advisor's candidateOf): equip location, stats, and the weapon
+-- speed and dagger flag. SimGear's item records have neither: its class data's extras do (speeds, daggers:
+-- { [itemID] = ... }, passed as weapons.speeds and weapons.daggers). SimGear's own data setup copies them
+-- into records that have none, so a record's own wins, as there; either way the score is the same, whether
+-- SimGear has set up or not. id may be an outfit key ("id:suffix"): its item ID finds the speed.
+function Bis.scored(id, item, weapons)
+  local n = type(id) == "number" and id or tonumber(tostring(id):match("^(%d+)"))
+  local speeds, daggers = weapons and weapons.speeds, weapons and weapons.daggers
+  return { itemID = id, equipLoc = item.slot, stats = item.stats, offHand = item.offHand,
+    classID = item.classID, subclassID = item.subclassID,
+    speed = item.speed or (speeds and n and speeds[n]) or nil,
+    dagger = item.dagger or (daggers and n and daggers[n]) or nil }
+end
+
+-- An item's points as SimGear scores it (Score.itemValue): stats, weapon speed (the set's speedSlope or
+-- speedCurves, Score.speedValue) and simmed effect. item.offHand (Score.inOffHand's copy): it counts as
+-- an off hand, where a main-hand-only weapon effect counts 0. weapons: { speeds, daggers } (Bis.scored).
+function Bis.points(id, item, weightSet, weapons)
+  return ns.Score.itemValue(Bis.scored(id, item, weapons), weightSet)
+end
+
+-- Whether opts.mainDagger (the spec's main attack needs a dagger: SimGear's Spec.mainDagger) keeps
+-- this item out of the main hand, as Score.barredFromMainHand rules.
+local function barred(c, opts)
+  return opts.mainDagger ~= nil and ns.Score.barredFromMainHand(Bis.scored(c.id, c.item, opts), opts)
 end
 
 -- The best candidate in `list` other than `notID`.
@@ -61,27 +84,33 @@ end
 
 -- Slots 16 and 17: the best two-hander against the best main hand + off hand pair.
 -- A weapon goes in the off hand only for a dual wielder, valued as SimGear values an off hand.
--- score: opts.score, points from elsewhere (sim rankings) in place of the weights.
-local function offHandOf(c, weightSet, score)
-  local p = score and score(c.id, c.item, true) or value(c.id, ns.Score.inOffHand(c.item), weightSet)
-  return { id = c.id, item = c.item, points = p, locked = c.locked, tie = c.tie }
+-- opts.score: points from elsewhere (sim rankings) in place of the weights.
+local function offHandOf(c, opts)
+  local p = opts.score and opts.score(c.id, c.item, true) or Bis.points(c.id, ns.Score.inOffHand(c.item), opts.weightSet, opts)
+  return { id = c.id, item = c.item, points = p, locked = c.locked, tie = c.tie, filtered = c.filtered }
 end
 
-local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17, score)
+-- A main-hand candidate: a main-hand or one-hand weapon the spec's dagger rule allows there.
+local function mainHandOK(c, opts)
+  return MAIN_HAND[c.item.slot] and not barred(c, opts)
+end
+
+local function pickWeapons(bis, cands, opts, pin16, pin17)
+  local dualWield = opts.dualWield
   -- Your picks: a pinned two-hander fills both hands; a pinned hand keeps the best item for the other.
   if pin16 and pin16.item.slot == "INVTYPE_2HWEAPON" then bis[16] = pin16; return end
   if pin16 or pin17 then
     local mainBest, offBest
     for _, c in ipairs(cands) do
       local loc = c.item.slot
-      if not pin16 and MAIN_HAND[loc] and c.id ~= (pin17 and pin17.id) and (not mainBest or c.points > mainBest.points) then mainBest = c end
+      if not pin16 and mainHandOK(c, opts) and c.id ~= (pin17 and pin17.id) and (not mainBest or c.points > mainBest.points) then mainBest = c end
       if not pin17 and fitsOffHand(loc, dualWield) and c.id ~= (pin16 and pin16.id) then
-        local o = offHandOf(c, weightSet, score)
+        local o = offHandOf(c, opts)
         if not offBest or o.points > offBest.points then offBest = o end
       end
     end
     bis[16] = pin16 or mainBest
-    bis[17] = pin17 and offHandOf(pin17, weightSet, score) or offBest
+    bis[17] = pin17 and offHandOf(pin17, opts) or offBest
     return
   end
   local twoHand, mains, offs = nil, {}, {}
@@ -90,9 +119,9 @@ local function pickWeapons(bis, cands, weightSet, dualWield, pin16, pin17, score
     if loc == "INVTYPE_2HWEAPON" then
       if not twoHand or byPoints(c, twoHand) then twoHand = c end
     end
-    if MAIN_HAND[loc] then mains[#mains + 1] = c end
+    if mainHandOK(c, opts) then mains[#mains + 1] = c end
     if fitsOffHand(loc, dualWield) then
-      offs[#offs + 1] = offHandOf(c, weightSet, score)
+      offs[#offs + 1] = offHandOf(c, opts)
     end
   end
   table.sort(mains, byPoints)
@@ -193,7 +222,7 @@ local function rank(opts)
     local why = not opts.owned and excluded(id, item, opts.filters, opts.tagged) or nil
     local shown = not why or (opts.showFiltered and why ~= "unavailable")
     if known and (item.req or 0) <= LEVEL and shown then
-      local c = { id = id, item = item, points = opts.score and opts.score(id, item) or value(id, item, opts.weightSet),
+      local c = { id = id, item = item, points = opts.score and opts.score(id, item) or Bis.points(id, item, opts.weightSet, opts),
         tie = opts.prefer and opts.prefer[id] and 1 or nil,
         filtered = why }
       local slots = SLOTS[item.slot]
@@ -228,7 +257,7 @@ local function pins(opts)
   for inv, id in pairs(opts.locked or {}) do
     local item = opts.items[id]
     if item and fits(item, inv, opts.dualWield) then
-      local p = opts.score and opts.score(id, item, inv == 17) or value(id, item, opts.weightSet)
+      local p = opts.score and opts.score(id, item, inv == 17) or Bis.points(id, item, opts.weightSet, opts)
       out[inv] = { id = id, item = item, points = p, locked = true }
     end
   end
@@ -243,7 +272,10 @@ function Bis.candidates(opts, inv)
   local out = {}
   if inv == 16 or inv == 17 then
     for _, c in ipairs(weapons) do
-      if fits(c.item, inv, opts.dualWield) then out[#out + 1] = inv == 17 and offHandOf(c, opts.weightSet, opts.score) or c end
+      -- The main-hand list obeys the dagger rule (SimGear's main-hand list holds only daggers then).
+      if fits(c.item, inv, opts.dualWield) and not (inv == 16 and barred(c, opts)) then
+        out[#out + 1] = inv == 17 and offHandOf(c, opts) or c
+      end
     end
     table.sort(out, byPoints)
     return out
@@ -260,8 +292,10 @@ end
 -- dualWield (the class can use a weapon in the off hand), unique ({[id] = group}: one per group),
 -- locked ({[inv] = id}: your picks, which take the slot), owned (the items are what you have: no source
 -- or filter checks), prefer ({[id] = true}: wins a tie, e.g. what you wear), sets ({[setID] = {items = {[id] = true},
--- bonuses = {{count, points}}}}: bonuses in the spec's points), score (function(id, item, offHand): an item's
--- points from elsewhere, sim rankings, in place of the weights).
+-- bonuses = {{count, points}}}}: bonuses in the spec's points), speeds and daggers ({[id] = ...}: SimGear's
+-- extras, for weapon speed, Bis.scored), mainDagger (the reason a non-dagger can't be the main hand, or nil:
+-- SimGear's Spec.mainDagger), score (function(id, item, offHand): an item's points from elsewhere, sim
+-- rankings, in place of the weights).
 -- Returns {[inventory slot] = { id, item, points }}, plus sets = {[setID] = {count, points}}.
 function Bis.pick(opts)
   local ranked, weapons = rank(opts)
@@ -293,7 +327,7 @@ function Bis.pick(opts)
   end
   -- A pinned slot with no other candidates in its group (a filtered-out item, say).
   for inv, c in pairs(pinned) do if inv ~= 16 and inv ~= 17 then bis[inv] = c end end
-  pickWeapons(bis, weapons, opts.weightSet, opts.dualWield, pinned[16], pinned[17], opts.score)
+  pickWeapons(bis, weapons, opts, pinned[16], pinned[17])
   applySets(bis, ranked, opts.sets)
   return bis
 end
