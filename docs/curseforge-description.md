@@ -69,6 +69,9 @@ Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://ww
 - Scoring follows **SimGear Forever 0.19.2-rc1** (was 0.16.0), and the snapshot data that ships with Prepped is rebuilt from it.
 - **"Exclude Nexus Crystal enchants"**: enchant to-dos suggest the best enchant that needs no Nexus Crystal. A Nexus enchant you already wear still counts. Off by default, so BiS stays BiS.
 - **Off-hand fixes**: a weapon's "on hit" or "equip" effect counts in the main hand only, so off-hand picks change for dual-wield Fury, Rogue and Enhancement. Off-hand-only weapons are suggested only to classes that can dual wield, so Druids and Paladins no longer get one.
+- **Weapon speed**: weapons are scored by speed as SimGear does (slow two-handers for Arms, for example), and Assassination's main hand must be a dagger.
+- Off-hand-only weapons no longer show a "% of BiS" tooltip line or a bag upgrade arrow for a class that can't dual wield.
+- The four Grand weapon enchants are on Forever's PTR only, so Prepped no longer suggests them.
 - Blackhand's Breadth's crit is no longer counted twice, and ranged-only hit now counts for Hunters.
 
 ## Planned: sim-based rankings
