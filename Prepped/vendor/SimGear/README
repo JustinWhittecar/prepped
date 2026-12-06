@@ -1,3 +1,4 @@
 Copied unmodified from SimGear Forever 0.19.2-rc1 (MIT, see LICENSE in this folder).
 Files: Score.lua, HitCap.lua, Stats.lua, Classes.lua, Spec.lua, Enchants.lua, and
 EnchantData.lua (SimGear's data/enchants.lua, generated from the Forever client tables).
+tools/simgear_update.sh copies them (its VENDORED list) and keeps the version above current.

@@ -4,7 +4,8 @@
 #
 #   tools/simgear_cf.sh pinned               the version in tools/simgear-pin.txt
 #   tools/simgear_cf.sh latest               the version of the newest release-type file (by upload date)
-#   tools/simgear_cf.sh fetch <version> <dir> download that version's zip and unzip it into <dir>
+#   tools/simgear_cf.sh fetch <version> <dir> download that version's zip and unzip it into <dir>,
+#                                            laid out as the game's AddOns (SimGearForever*/)
 #
 # Needs CF_CORE_API_KEY: a CurseForge Core API key from https://console.curseforge.com. That is not
 # the upload token the packager uses (CF_API_KEY); the upload API can't list another author's files.
@@ -14,7 +15,8 @@
 # files, and Prepped follows them (owner 2026-12-06): the target is the newest release-type file,
 # whatever its name says, so "latest" goes by upload date, not by version order.
 #
-# Testing without the API: SIMGEAR_CF_FILES=<json> reads a /v1/mods/<id>/files response from a file.
+# Testing without the API: SIMGEAR_CF_FILES=<json> reads a /v1/mods/<id>/files response from a file
+# (a file:// downloadUrl in it makes fetch read a local zip).
 set -euo pipefail
 shopt -s inherit_errexit # a failed API call inside $(...) stops the script too
 
@@ -74,8 +76,12 @@ fetch() {
   line=$(releases | awk -F'\t' -v v="$want" '$1 == v { print; exit }')
   [[ -n $line ]] || die "no SimGear Forever $want release file on CurseForge project $PROJECT_ID"
   IFS=$'\t' read -r _ id name url <<<"$line"
-  # A null downloadUrl means the author turned off third-party downloads; the CDN path is the
-  # documented fallback for public files (files/<id / 1000>/<id % 1000>/<name>).
+  # The file list's downloadUrl, else the API's own /files/<id>/download-url; both are empty when
+  # the author turned off third-party downloads. Then the CDN path, the documented fallback for
+  # public files (files/<id / 1000>/<id % 1000>/<name>).
+  if [[ -z $url && -z ${SIMGEAR_CF_FILES:-} ]]; then
+    url=$(api "/mods/$PROJECT_ID/files/$id/download-url" | jq -r '.data // empty') || url=
+  fi
   [[ -n $url ]] || url="https://edge.forgecdn.net/files/$((id / 1000))/$((id % 1000))/$name"
   tmp=$(mktemp -d)
   curl -fsSL --retry 3 -o "$tmp/$name" "$url" || die "download failed: $url"
