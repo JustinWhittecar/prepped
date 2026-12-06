@@ -196,10 +196,22 @@ do
   local keys = { "weapon", "twohand", "shield", "offhand" }
   T.eq("enchants: hands, two-hander", enchantRows(keys, { twoHandFirst = true }),
     "main hand:2646 main hand:8215 main hand:2564 main hand:2563 main hand:2618 " ..
-    "off hand:7663 off hand:1886 off hand:929 off hand:852 off hand:66")
+    "main hand:7941 main hand:7943 main hand:1900 main hand:912 main hand:803 main hand:7940 main hand:7942 main hand:1894 " ..
+    "main hand:8216 main hand:1898 main hand:8721 main hand:8217 main hand:1899 main hand:853 main hand:854 main hand:249 " ..
+    "off hand:7663 off hand:1886 off hand:929 off hand:852 off hand:66 off hand:926")
   T.eq("enchants: hands, one-hander", enchantRows(keys, { twoHandFirst = false }),
-    "main hand:2564 main hand:2563 main hand:2646 main hand:8215 main hand:2618 " ..
-    "off hand:7663 off hand:1886 off hand:929 off hand:852 off hand:66")
+    "main hand:2564 main hand:2563 main hand:1900 main hand:912 main hand:803 main hand:7940 main hand:7942 main hand:1894 " ..
+    "main hand:8216 main hand:1898 main hand:8721 main hand:8217 main hand:1899 main hand:853 main hand:854 main hand:249 " ..
+    "main hand:2646 main hand:8215 main hand:2618 main hand:7941 main hand:7943 " ..
+    "off hand:7663 off hand:1886 off hand:929 off hand:852 off hand:66 off hand:926")
 end
+
+-- What Prepped can't score but lists by name (procs, procs its sims found no gain from, unsimmed spell schools,
+-- utility such as attack speed) comes after the ranked enchants, in Prepped's own order: the sim can measure them.
+T.eq("enchants: chest procs after the ranked", enchantRows({ "chest" }),
+  "chest:1891 chest:928 chest:866 chest:847 chest:1892 chest:908 chest:850 chest:254 chest:242 chest:41 " ..
+  "chest:8220 chest:63 chest:44")
+T.eq("enchants: head arcanums, utility last", enchantRows({ "head" }),
+  "head:1508 head:1506 head:1507 head:2543 head:1503 head:1505 head:1483")
 
 T.done()

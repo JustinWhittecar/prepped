@@ -123,7 +123,8 @@ local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "che
 
 -- The enchants for the sim's enchant pass (spec §5 step 4), per slot in Prepped's own order (its default pick first,
 -- so the first that fits an item is the seed). opts.slots: the spec's Enchants slot rows (Enchants.slotsFor);
--- opts.rank(key): Prepped's ranking of a slot row (Enchants.forSlot's result, as the addon's enchant to-dos use it).
+-- opts.rank(key): Prepped's ranking of a slot row (Enchants.forSlot's result, as the addon's enchant to-dos use it);
+-- opts.rows: the enchant rows it ranked (EnchantData.rows), for the ones it names but can't score.
 -- opts.twoHandFirst: Prepped's BiS main hand is a two-hander, so the two-hand row's ranking leads the main hand (it
 -- holds the one-hand enchants too), as the addon's enchant to-do follows the BiS weapon; else the one-hand row's.
 -- Each: { id (SpellItemEnchantment, EnchantData's `enchant`), name, slot }. An enchant ID is listed once per slot.
@@ -139,8 +140,17 @@ function X.enchants(opts)
     local slot = ENCHANT_SLOT[s.key] or error("no export slot for enchant row " .. tostring(s.key), 2)
     seen[slot] = seen[slot] or {}
     local r = opts.rank(s.key)
-    for _, e in ipairs(r.list) do
-      local row = e.row
+    local rows = {}
+    for _, e in ipairs(r.list) do rows[#rows + 1] = e.row end
+    -- Then what Prepped lists by name, unscored, in its order: the sim can measure a proc or attack speed.
+    for _, list in ipairs({ "procs", "noGain", "schools", "utility" }) do
+      for _, name in ipairs(r[list] or {}) do
+        for _, row in ipairs(opts.rows) do
+          if row.name == name and (row.slot == s.key or (s.key == "twohand" and row.slot == "weapon")) then rows[#rows + 1] = row end
+        end
+      end
+    end
+    for _, row in ipairs(rows) do
       if not seen[slot][row.enchant] then
         seen[slot][row.enchant] = true
         out[#out + 1] = { id = row.enchant, name = row.name, slot = slot }
