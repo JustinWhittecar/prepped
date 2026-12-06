@@ -31,6 +31,9 @@ Blackhand's Breadth and ranged hit.
 
 ### Fixed
 
+- Rogues were offered Torch of Retribution, a two-hand quest torch, for the main hand (pick menu, tooltip,
+  /prep pick). A class never gets an item for a hand it can't fill: a two-hander unless it wields a
+  two-handed weapon type, a shield unless it wears shields, a held off-hand item if it can't hold one.
 - Blackhand's Breadth's +1% crit was counted twice (SimGear now lists it, and Prepped added it on
   top), so the trinket was worth 2.33% crit and passed Hand of Justice for cat. It's now 1% plus its
   on-use as a 0.33% average.
