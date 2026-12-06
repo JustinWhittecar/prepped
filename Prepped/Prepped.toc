@@ -26,6 +26,7 @@ vendor\SimGear\Spec.lua
 vendor\SimGear\Enchants.lua
 vendor\SimGear\EnchantData.lua
 data\Arcanums.lua
+data\Nexus.lua
 data\Lists.lua
 data\Excluded.lua
 data\Attunements.lua
