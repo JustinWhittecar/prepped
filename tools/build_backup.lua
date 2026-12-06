@@ -23,7 +23,7 @@ out = out or "."
 
 -- Prepped's own scoring, to rank candidates as the addon will (tools run Prepped's files as WoW does).
 local ns = {}
-for _, f in ipairs({ "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "SimGear.lua" }) do
+for _, f in ipairs({ "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "SimGear.lua", "Bis.lua" }) do
   assert(loadfile("Prepped/" .. f))("Prepped", ns)
 end
 
@@ -87,7 +87,7 @@ for _, cls in ipairs(CLASSES) do
   local im = c.items.meta or {}
   local stamp = { built = built, simgearVersion = meta.Version, itemsGenerated = im.generated, clientBuild = im.clientBuild,
     weightsGenerated = c.weights.meta and c.weights.meta.generated }
-  local trimmed = L.trim(c, ns.Score, stamp)
+  local trimmed = L.trim(c, ns.Score, stamp, ns.Bis)
   local name = "PreppedBackup_" .. cls
   os.execute(("mkdir -p '%s/%s'"):format(out, name))
   local header = table.concat({

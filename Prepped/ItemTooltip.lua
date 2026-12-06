@@ -82,6 +82,11 @@ function IT.evaluate(spec, id, link, lines, choice, pkey)
   if otherClass(id, ctx.token, lines) then return SKIP end
   local item = ctx.item(id, link)
   if not item then return UNSCORED end
+  -- The spec's main attack needs a dagger and this isn't one: the off hand is its only place, if any.
+  if ctx.barredMain(id, item, subclassID) then
+    places = TT.placesFor(loc, ctx.dualWield, true)
+    if not places then return SKIP end
+  end
   local worn = false
   for _, pl in ipairs(places) do if ctx.wornIDs[pl.inv] == id then worn = true end end
   for _, pl in ipairs(places) do

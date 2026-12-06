@@ -6,7 +6,8 @@ local SimGear = {}
 ns.SimGear = SimGear
 
 -- global: SimGearForeverData; class: "DRUID", "WARRIOR"...
--- Returns { items, specs, enchants, setBonusSims, sets, reps, factions, tradable, itemEffects, generated } or nil, reason.
+-- Returns { items, specs, enchants, setBonusSims, sets, reps, factions, tradable, speeds, daggers, itemEffects, generated }
+-- or nil, reason.
 local function isTable(v) return type(v) == "table" end
 
 -- Checks shape, not version numbers: the reason names the first thing that doesn't fit.
@@ -39,6 +40,9 @@ function SimGear.load(global, class)
     reps = isTable(c.extras) and isTable(c.extras.reps) and c.extras.reps or nil,
     factions = isTable(c.extras) and isTable(c.extras.factions) and c.extras.factions or nil,
     tradable = isTable(c.extras) and isTable(c.extras.tradable) and c.extras.tradable or nil,
+    -- Weapon speeds and daggers: { [itemID] = seconds } and { [itemID] = true } (Bis.scored).
+    speeds = isTable(c.extras) and isTable(c.extras.speeds) and c.extras.speeds or nil,
+    daggers = isTable(c.extras) and isTable(c.extras.daggers) and c.extras.daggers or nil,
     itemEffects = c.itemEffects,
     generated = isTable(c.weights.meta) and c.weights.meta.generated or nil,
   }
