@@ -398,17 +398,8 @@ local function weightSet(spec, choice, pkey)
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
   if not raw then setCache[id] = false; return nil end
-  local src = raw.source
-  local byLevel = src.kind == "sim" and type(d.itemEffects) == "table" and d.itemEffects[src.maxLevel]
-  local sims = type(byLevel) == "table" and byLevel[raw.spec or key]
-  local effects = {}
-  for eid, v in pairs(raw.effects or {}) do effects[eid] = v end
-  if type(sims) == "table" then
-    for eid, e in pairs(sims) do
-      if type(e) == "table" and type(e.v) == "number" and effects[eid] == nil then effects[eid] = e.v end
-    end
-  end
-  local ws = setmetatable({}, { __index = raw })
+  local effects, kinds = ns.SimGear.effectsFor(raw, d.itemEffects, key)
+  local ws = setmetatable({ effectKinds = kinds }, { __index = raw })
   -- Weights the player chose (a preset or Custom, in AP units) replace SimGear's, scaled to its
   -- points so its simmed trinkets and set bonuses keep their worth (data/Weights.lua).
   local chosen = ns.Weights.resolve(choice, spec, ns.WeightPresets, { [spec] = ns.cdb.customWeights[pkey] }, raw.weights or {})
@@ -447,7 +438,7 @@ end
 
 local function points(id, item, ws)
   if not item then return 0 end
-  return ns.Score.value(item.stats, ws) + ns.Score.effectOf(id, ws)
+  return ns.Score.value(item.stats, ws) + ns.Score.effectOf(id, ws, item.offHand)
 end
 
 -- The items a spec can be given: its class data less the equip locations it never uses (gear rules).

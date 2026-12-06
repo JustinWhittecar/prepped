@@ -94,6 +94,21 @@ T.eq("dual wield: main", bis[16] and bis[16].id, 802)
 T.eq("dual wield: second weapon in the off hand", bis[17] and bis[17].id, 803)
 T.eq("off hand valued as off hand", bis[17] and bis[17].points, 36)
 
+-- A weapon effect simmed in the main hand ("on hit", "equip": SimGear 0.19 Score.MAIN_HAND_EFFECT) counts
+-- only there: in the off hand the weapon is worth its stats alone. Other effects count in either hand.
+local MELEE_FX = { weights = MELEE.weights, source = MELEE.source, effects = { [821] = 100, [822] = 100 },
+  effectKinds = { [821] = "on hit", [822] = "on use" } }
+bis = B.pick({ items = {
+  [802] = item("INVTYPE_WEAPON", { MainHandDps = 25 }),   -- 250 main, 75 off
+  [821] = item("INVTYPE_WEAPON", { MainHandDps = 10 }),   -- 100 + 100 main; off: 30 (on hit: main hand only)
+  [822] = item("INVTYPE_WEAPON", { MainHandDps = 5 }),    -- 50 + 100 main; off: 15 + 100
+}, weightSet = MELEE_FX, dualWield = true })
+T.eq("main hand: the best one", bis[16] and bis[16].id, 802)
+T.eq("off hand: the on-use weapon, not the on-hit one", bis[17] and bis[17].id, 822)
+T.eq("off hand points include its on-use effect", bis[17] and bis[17].points, 115)
+bis = B.pick({ items = { [821] = item("INVTYPE_WEAPON", { MainHandDps = 10 }) }, weightSet = MELEE_FX, dualWield = true })
+T.eq("on-hit weapon alone: main hand, with its effect", bis[16] and bis[16].points, 200)
+
 -- An item with no known source is never the target: Prepped couldn't say where to get it.
 bis = B.pick({ items = {
   [901] = { slot = "INVTYPE_WAIST", stats = { Agility = 50 }, req = 60, sources = {} },

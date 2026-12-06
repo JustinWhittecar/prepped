@@ -33,7 +33,8 @@ end
 
 local function value(id, item, weightSet)
   -- SimGear's data has no weapon speeds, so speed adds nothing here (Score.speedValue is 0).
-  return ns.Score.value(item.stats, weightSet) + ns.Score.effectOf(id, weightSet)
+  -- item.offHand (Score.inOffHand's copy): a main-hand-only weapon effect counts 0 there.
+  return ns.Score.value(item.stats, weightSet) + ns.Score.effectOf(id, weightSet, item.offHand)
 end
 
 -- The best candidate in `list` other than `notID`.
