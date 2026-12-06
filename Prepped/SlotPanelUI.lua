@@ -36,6 +36,14 @@ local function star(s) return (s:gsub("★", STAR_ICON):gsub("⚑", PICK_ICON)) 
 
 local function tier(r)
   if r.isBis then return GOLD end
+  -- Sim rankings: by the DPS difference (a tie is as good as BiS).
+  if r.simDiff and built and built.simDps then
+    if r.simTie then return PURPLE end
+    local share = r.simDiff / built.simDps
+    if share >= -0.01 then return PURPLE end
+    if share >= -0.03 then return BLUE end
+    return GREY
+  end
   if not r.pct then return GREY end
   if r.pct >= 0.85 then return PURPLE end
   if r.pct >= 0.5 then return BLUE end
@@ -144,9 +152,21 @@ local function build()
   end)
   panel.badge = badge
 
-  panel.legend = text(panel, 12, 0.7, 0.7, 0.7)
-  panel.legend:SetPoint("TOPLEFT", PAD, -PAD - 20)
-  panel.legend:SetText(star("★ wearing BiS · ⚑ your pick · % of BiS · readiness gain"))
+  -- The legend; with sim rankings its hover explains ≈ and the estimated ~ (SlotPanel.build's legendHelp).
+  local legend = CreateFrame("Button", nil, panel)
+  legend:SetPoint("TOPLEFT", PAD, -PAD - 20)
+  legend:SetSize(WIDTH - 2 * PAD, 16)
+  legend.text = text(legend, 12, 0.7, 0.7, 0.7)
+  legend.text:SetPoint("LEFT")
+  legend:SetScript("OnEnter", function(self)
+    if not (built and built.legendHelp) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Slot panel")
+    GameTooltip:AddLine(built.legendHelp, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  legend:SetScript("OnLeave", GameTooltip_Hide)
+  panel.legend = legend
 
   panel.note = text(panel, 12, 0.8, 0.8, 0.8)
   panel.note:SetPoint("TOPLEFT", PAD, -PAD - 42)
@@ -278,6 +298,7 @@ function SlotPanelUI.refresh(view)
   panel.badge.text:SetText(built.badge or "")
   panel.badge:SetWidth(math.max(20, panel.badge.text:GetStringWidth() or 0))
   local has = #built.rows > 0
+  panel.legend.text:SetText(star(built.legend or ""))
   panel.legend:SetShown(has)
   panel.note:SetText(built.note or "")
   panel.note:SetShown(not has)

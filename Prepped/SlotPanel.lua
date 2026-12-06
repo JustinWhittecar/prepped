@@ -14,6 +14,11 @@ local LEVEL = 60
 local STAR = "★"
 local PICK = "⚑" -- your pick (SlotPanelUI draws it as a lock)
 local NOT_SCORED = "Not scored by Prepped"
+local LEGEND = "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain"
+local SIM_LEGEND = "★ wearing BiS · ⚑ your pick · % DPS vs BiS · readiness gain"
+local SIM_LEGEND_HELP = "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, "
+  .. "with the rest of the best set equipped. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim "
+  .. "didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is."
 
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
 
@@ -135,6 +140,11 @@ function SlotPanel.build(view)
   local sd = view.slotData
   if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
+  if sd.sim then
+    out.legend, out.legendHelp, out.simDps = SIM_LEGEND, SIM_LEGEND_HELP, sd.sim.run.dps
+  else
+    out.legend = LEGEND
+  end
   local function pts(inv) return worn[inv] and worn[inv].points or 0 end
   local targets = {}
   for _, inv in ipairs({ 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18 }) do targets[inv] = bis[inv] end

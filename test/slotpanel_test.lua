@@ -217,4 +217,16 @@ T.eq("sim: main hand", mainRow.pctText, "-5%")
 h = simRow(1, { [1] = b(101, "Wolfshead", 0) }, { [1] = { id = 104, name = "Old Helm", points = 30 } })
 T.eq("sim: zero-point BiS still compared", h.pctText, "-2%")
 
+-- The legend says what the numbers are: % of BiS by weights, or the sim's DPS difference, ties and estimates.
+T.eq("legend: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legend,
+  "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain")
+local simPanel = SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, sim = sim } })
+T.eq("legend: sim", simPanel.legend, "★ wearing BiS · ⚑ your pick · % DPS vs BiS · readiness gain")
+-- Its hover explains the sim's marks: the unit, ≈ and the estimated ~.
+T.eq("legend help: sim", simPanel.legendHelp,
+  "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, with the rest of the best set equipped. "
+  .. "≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. "
+  .. "Readiness gain (green) is in weight points, as Prep % is.")
+T.eq("legend help: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legendHelp, nil)
+
 T.done()
