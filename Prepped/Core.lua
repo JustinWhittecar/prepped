@@ -758,12 +758,22 @@ local function gearPart(spec, set)
 end
 
 -- Enchants ----------------------------------------------------------------------------------------------
-local function enchantPart(spec, set, worn)
+-- Prepped's ranking of the enchants for one Enchants slot row (Enchants.forSlot with the spec's enchant sims, weapon
+-- damage re-valued in a form): the enchant to-dos read it, and tools/sim_export.lua hands it to prepped-sim.
+-- set: a weight set (Core.weightSetFor), by default the spec's own.
+function Core.enchantRanking(spec, key, set)
   prepareEnchants()
-  local d, token = Core.data(), classToken()
-  local raw = set.raw
+  set = set or weightSet(spec)
+  local d, raw = Core.data(), set.raw
   local byLevel = raw.source.kind == "sim" and type(d.enchants) == "table" and d.enchants[raw.source.maxLevel]
   local sims = type(byLevel) == "table" and byLevel[raw.spec or set.key] or nil
+  return ns.Effects.formEnchants(ns.Enchants.forSlot(key, set.ws, { sims = sims, raw = raw, n = 50 }),
+    spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+end
+
+local function enchantPart(spec, set, worn)
+  prepareEnchants()
+  local token = classToken()
   local bis = bisFor(spec, set)
   local have, max, todos, slots = 0, 0, {}, {}
   for _, s in ipairs(ns.Enchants.slotsFor(token, spec)) do
@@ -772,8 +782,7 @@ local function enchantPart(spec, set, worn)
     local loc = target and target.item.slot
     local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
     if fits then
-      local r = ns.Effects.formEnchants(ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 }),
-        spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+      local r = Core.enchantRanking(spec, s.key, set)
       local best = r.best and r.best.value or 0
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)

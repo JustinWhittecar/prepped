@@ -2,6 +2,7 @@
 -- every item Prepped could pick for the spec, ranked per slot by SimGear's own weights, filtered items tagged.
 --   luajit tools/sim_export.lua Druid FERAL_CAT > feral_cat.json
 --   luajit tools/sim_export.lua Druid FERAL_CAT consumables > feral_cat_consumables.json   (spec §4: the consumable plan)
+--   luajit tools/sim_export.lua Druid FERAL_CAT enchants > feral_cat_enchants.json   (spec §5 step 4: the enchant pass)
 -- Loads Prepped through tools/smoke.lua's stubs and real SimGear data, as tools/bis_audit.lua does.
 local class, spec, what = arg[1], arg[2], arg[3]
 assert(class and spec, "usage: luajit tools/sim_export.lua <Class> <SPEC>")
@@ -28,6 +29,19 @@ if what == "consumables" then
   local rows = X.consumables(plan, catalog, score)
   io.write(X.json(rows))
   io.stderr:write(string.format("%s %s: %d consumables (Jujus filter %s)\n", class, spec, #rows, tostring(ns.cdb.filters.juju)))
+  os.exit(0)
+end
+if what == "enchants" then
+  -- Prepped's enchant rules for the spec (Core.enchantRanking, as the addon's enchant to-dos): every slot row it has.
+  local slots = ns.Enchants.slotsFor(class:upper(), spec)
+  local ranked = {}
+  for _, s in ipairs(slots) do ranked[s.key] = ns.Core.enchantRanking(spec, s.key) end
+  local bis = ns.Bis.pick(opts)
+  local main = bis[16] and bis[16].item
+  local rows = X.enchants({ slots = slots, rank = function(key) return ranked[key] end, rows = ns.EnchantData.rows,
+    tagged = opts.tagged, twoHandFirst = main and main.slot == "INVTYPE_2HWEAPON" })
+  io.write(X.json(rows))
+  io.stderr:write(string.format("%s %s: %d enchants (main hand BiS %s)\n", class, spec, #rows, main and main.name or "none"))
   os.exit(0)
 end
 local cands = X.candidates(ns.Bis, opts)
