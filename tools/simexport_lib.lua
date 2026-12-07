@@ -14,6 +14,8 @@ local TO_UPSTREAM = {
   -- Prepped's crit and hit are percent; one rating line counts as Melee and Spell alike, so only one goes over.
   MeleeCrit = { StatCritRating = 14 }, SpellCrit = {},
   MeleeHit = { StatHitRating = 10 }, SpellHit = {},
+  -- Ranged-only hit ("with ranged weapons"): upstream keeps it as a pseudo-stat (ranged hit %), not in its stats.
+  RangedHit = {},
   Dodge = { StatDodgeRating = 12 }, Parry = { StatParryRating = 15 }, Block = { StatBlockRating = 5 },
   BlockValue = { StatBlockValue = 1 }, Defense = { StatDefenseRating = 1 },
   Mp5 = { StatMP5 = 1 },
