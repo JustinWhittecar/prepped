@@ -54,7 +54,7 @@ ns.EffectOverrides = {
 -- 60% of the fight; 1 Intellect = 15 mana.
 -- No Shaman spec gains from Totem of Sustaining (+1 Water Shield charge: charges are spent when you're hit), Totem of
 -- Ancestral Protection (Grounding Totem cooldown) or Totem of Charged Flames (-5 mana on two spells: no measurable
--- gain), so they stay 0. Totem of Tides and Firestorm Totem aren't candidates (no Forever source).
+-- gain), so they stay 0. Totem of Tides and Firestorm Totem aren't candidates (no source in SimGear's data).
 local function forSpecs(specs, stats)
   local out = {}
   for _, spec in ipairs(specs) do out[spec] = stats end
