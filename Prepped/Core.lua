@@ -517,21 +517,42 @@ function Core.bisOptions(spec)
   return set and bisOpts(spec, set)
 end
 
+-- The item IDs you wear, { [inv] = id }.
+local function wornIDs()
+  local out = {}
+  for inv = 1, 18 do out[inv] = GetInventoryItemID("player", inv) end
+  return out
+end
+
+-- The near tie in force for a weight set's sim (Sim.near: the filter case's alternative whose swap you wear) and
+-- that case; nil without sim rankings.
+local function nearFor(set)
+  if not set.sim then return nil end
+  local case = ns.Sim.case(set.sim, ns.cdb.filters)
+  return ns.Sim.near(case, wornIDs()), case
+end
+
 -- BiS with your picks (auto = true: Prepped's own, without them). With sim rankings, the filter case's
--- best set fills the slots (Sim.locked) and weights only fill what it leaves.
+-- best set fills the slots (Sim.locked) and weights only fill what it leaves. A near tie you wear (Sim.near)
+-- swaps its items into that best set first.
 local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
   local picks = not auto and ns.cdb.picks[set.pkey] or {}
+  local near, case = nearFor(set)
   local key = set.id .. ":" .. tostring(f.reputation) .. tostring(f.profession) .. tostring(f.pvp) .. tostring(f.darkmoon)
     .. ":" .. tostring(mainDagger(spec)) -- learning Mutilate changes the main hand
   for inv = 1, 18 do if picks[inv] then key = key .. ":" .. inv .. "=" .. picks[inv] end end
+  -- What you wear decides the near tie, so the one in force is part of the key.
+  if near then
+    for inv = 1, 18 do if near.swap[inv] then key = key .. ":near" .. inv .. "=" .. near.swap[inv] end end
+  end
   if bisCache[key] then return bisCache[key] end
   local opts = bisOpts(spec, set)
   opts.locked = picks
   local fromSim
   if set.sim then
     local function hidden(id) local item = opts.items[id]; return item and ns.Bis.hiddenBy(id, item, f, opts.tagged) ~= nil end
-    opts.locked, fromSim = ns.Sim.locked(ns.Sim.case(set.sim, f).best, picks, opts.items, hidden)
+    opts.locked, fromSim = ns.Sim.locked(ns.Sim.withNear(case.best, near, opts.items), picks, opts.items, hidden)
   end
   local bis = ns.Bis.pick(opts)
   for inv in pairs(fromSim or {}) do
