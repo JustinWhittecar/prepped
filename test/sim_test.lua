@@ -190,4 +190,28 @@ T.eq("scope", S.scope(run), "vs the best Pre-raid set, single target, 5-min boss
 T.eq("scope aoe", S.scope({ tier = "Pre-raid", encounter = "AoE" }), "vs the best Pre-raid set, 4 targets, 1 min, full raid buffs, "
   .. "no world buffs; assumes the rest of that set is worn, not your own picks")
 
+-- Near ties (a case's near list: alternatives to its best set within 2 DPS, each { diff = its DPS minus best's,
+-- swap = { [inv] = id }, only the slots that differ }). Like a tie, a near tie goes to what you wear: the
+-- alternative applies when you wear every item in its swap, a ring or trinket in either of its slots. Several:
+-- the highest diff. One past Sim.NEAR_DPS (data with a wider bound) never applies.
+local nearCase = { best = { [3] = 151, [8] = 152, [9] = 153, [11] = 301, [12] = 302, [13] = 401, [14] = 402 }, near = {
+  { diff = -0.4, swap = { [11] = 303 } },
+  { diff = -1.8, swap = { [3] = 161, [8] = 162, [9] = 163 } },
+  { diff = -1.9, swap = { [3] = 161 } },
+  { diff = -2.5, swap = { [13] = 403 } },
+} }
+T.eq("near bound", S.NEAR_DPS, 2)
+local alt = S.near(nearCase, { [3] = 161, [8] = 162, [9] = 163 })
+T.eq("near: wearing the whole swap", alt and alt.diff, -1.8)
+T.eq("near: its swap", alt and alt.swap[8], 162)
+T.eq("near: wearing part of a swap, the one it covers", S.near(nearCase, { [3] = 161, [8] = 162 }).diff, -1.9)
+T.eq("near: wearing none", S.near(nearCase, { [3] = 151 }), nil)
+T.eq("near: nothing worn", S.near(nearCase, {}), nil)
+T.eq("near: no near list", S.near({ best = {} }, { [3] = 161 }), nil)
+T.eq("near: no case", S.near(nil, { [3] = 161 }), nil)
+T.eq("near: a ring in the other slot", S.near(nearCase, { [12] = 303 }).diff, -0.4)
+T.eq("near: several apply, the highest diff", S.near(nearCase, { [3] = 161, [8] = 162, [9] = 163, [11] = 303 }).diff, -0.4)
+T.eq("near: past 2 DPS never applies", S.near(nearCase, { [14] = 403 }), nil)
+T.eq("near: an empty swap never applies", S.near({ near = { { diff = 0, swap = {} } } }, {}), nil)
+
 T.done()

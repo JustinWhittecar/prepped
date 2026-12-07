@@ -6,6 +6,8 @@ ns.Sim = Sim
 
 -- Rings are ranked under 11 and trinkets under 13.
 local LIST = { [12] = 11, [14] = 13 }
+-- A ring's or trinket's other slot.
+local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, enchants, consumables, estimated }), or nil
 -- when the sim has none. tier and encounter default to Pre-raid, single target.
@@ -75,6 +77,34 @@ function Sim.case(run, filters)
     for _, f in ipairs(c.filters or {}) do if f == key then return c end end
   end
   return run.cases and run.cases[1]
+end
+
+-- How far a near tie can be behind the best set, in DPS. prepped-sim emits near lists within it; data carrying
+-- a wider one is cut here.
+Sim.NEAR_DPS = 2
+
+-- Whether you wear every item in a swap ({ [inv] = id }): worn[inv], or the other slot for a ring or trinket.
+local function wearsAll(swap, worn)
+  if not next(swap) then return false end
+  for inv, id in pairs(swap) do
+    if worn[inv] ~= id and not (PARTNER[inv] and worn[PARTNER[inv]] == id) then return false end
+  end
+  return true
+end
+
+-- The near tie in force for a case (its near list: { diff, swap }, within Sim.NEAR_DPS of its best set), given
+-- what you wear ({ [inv] = id }): like a tie, a near tie goes to the gear you wear. The alternative whose swap
+-- you wear in full, the highest diff among several; nil when none applies.
+function Sim.near(case, worn)
+  local pick
+  for _, alt in ipairs(case and case.near or {}) do
+    local d = alt.diff
+    if type(d) == "number" and d <= 0 and d >= -Sim.NEAR_DPS and type(alt.swap) == "table" and wearsAll(alt.swap, worn or {})
+      and (not pick or d > pick.diff) then
+      pick = alt
+    end
+  end
+  return pick
 end
 
 -- DPS per weight point: the slope through 0 of each ranked row's DPS difference against its weight points
@@ -181,8 +211,6 @@ function Sim.enchantTarget(options, skipNexus)
   end
   return best
 end
-
-local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- BiS from the sim: best (a case's best set, { [inv] = id }) with picks ({ [inv] = id }) over it, as Bis.pick's
 -- locked items. items: { [id] = { slot } }. hidden(id): true for an item the player's filters hide (the reference
