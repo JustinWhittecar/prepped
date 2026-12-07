@@ -6,6 +6,8 @@ ns.Sim = Sim
 
 -- Rings are ranked under 11 and trinkets under 13.
 local LIST = { [12] = 11, [14] = 13 }
+-- A ring's or trinket's other slot.
+local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, enchants, consumables, estimated }), or nil
 -- when the sim has none. tier and encounter default to Pre-raid, single target.
@@ -77,6 +79,50 @@ function Sim.case(run, filters)
   return run.cases and run.cases[1]
 end
 
+-- How far a near tie can be behind the best set, in DPS. prepped-sim emits near lists within it; data carrying
+-- a wider one is cut here.
+Sim.NEAR_DPS = 2
+
+-- Whether you wear every item in a swap ({ [inv] = id }): worn[inv], or the other slot for a ring or trinket.
+-- An id of 0 leaves its slot empty (the off hand beside a two-hander): it matches only an empty slot.
+local function wearsAll(swap, worn)
+  if not next(swap) then return false end
+  for inv, id in pairs(swap) do
+    if id == 0 then
+      if worn[inv] then return false end
+    elseif worn[inv] ~= id and not (PARTNER[inv] and worn[PARTNER[inv]] == id) then return false end
+  end
+  return true
+end
+
+-- The near tie in force for a case (its near list: { diff, swap }, within Sim.NEAR_DPS of its best set), given
+-- what you wear ({ [inv] = id }): like a tie, a near tie goes to the gear you wear. The alternative whose swap
+-- you wear in full, the highest diff among several; nil when none applies.
+function Sim.near(case, worn)
+  local pick
+  for _, alt in ipairs(case and case.near or {}) do
+    local d = alt.diff
+    if type(d) == "number" and d <= 0 and d >= -Sim.NEAR_DPS and type(alt.swap) == "table" and wearsAll(alt.swap, worn or {})
+      and (not pick or d > pick.diff) then
+      pick = alt
+    end
+  end
+  return pick
+end
+
+-- best ({ [inv] = id }, a case's best set) with a near tie's swap over it, a new table; best itself without one.
+-- items: { [id] = { slot } }. A swap id of 0 empties its slot; a two-hander swapped into the main hand empties the
+-- off hand too, as a fallback for data that doesn't say so.
+function Sim.withNear(best, alt, items)
+  if not alt then return best end
+  local out = {}
+  for inv, id in pairs(best or {}) do out[inv] = id end
+  for inv, id in pairs(alt.swap) do out[inv] = id ~= 0 and id or nil end
+  local main = alt.swap[16] and items and items[alt.swap[16]]
+  if main and main.slot == "INVTYPE_2HWEAPON" and not alt.swap[17] then out[17] = nil end
+  return out
+end
+
 -- DPS per weight point: the slope through 0 of each ranked row's DPS difference against its weight points
 -- less its slot's best item's (the row at 0). pointsOf(inv, id): an item's weight points, or nil. nil when
 -- nothing can be measured.
@@ -99,12 +145,32 @@ function Sim.perPoint(run, pointsOf)
   return sxy / sxx
 end
 
+-- With a near tie in force (sim.near, sim.best): in a slot it swaps (a ring or trinket in either slot), its item
+-- and the best set's item it replaced as ≈ rows at their DPS against the best set: the alternative's diff and 0.
+local function nearRow(sim, inv, id)
+  local near = sim.near
+  if not (near and id) then return nil end
+  for s, sid in pairs(near.swap) do
+    if s == inv or PARTNER[s] == inv then
+      if sid == id then return { delta = near.diff, tie = true } end
+      if sim.best and sim.best[s] == id then return { delta = 0, tie = true } end
+    end
+  end
+  return nil
+end
+
 -- item against target in slot inv (each { id, points }): { diff (DPS), tie, estimated }. Both ranked: the
 -- difference of their rows, ≈ when the item's row is and the target is a best-set item (its row at 0 or ≈).
 -- Otherwise estimated: the weight points' difference at sim.perPoint DPS each. nil when it can't be told.
+-- With a near tie in force (sim.near: Sim.near's alternative, sim.best: the case's best set), its swapped-in
+-- items and the best set's items they replaced are all ≈ BiS: against each other (or themselves) each reads its
+-- own DPS against the best set (the alternative's diff, 0); other items measure against them as such ≈ rows.
 function Sim.versus(sim, inv, item, target)
+  local na, nb = nearRow(sim, inv, item.id), nearRow(sim, inv, target.id)
+  -- The near tie's item and the one it replaced: each ≈ BiS at its own DPS against the best set.
+  if na and nb then return { diff = na.delta, tie = true } end
   if item.id == target.id then return { diff = 0 } end
-  local a, b = Sim.row(sim.run, inv, item.id), Sim.row(sim.run, inv, target.id)
+  local a, b = na or Sim.row(sim.run, inv, item.id), nb or Sim.row(sim.run, inv, target.id)
   if a and b then
     return { diff = a.delta - b.delta, tie = (a.tie and (b.delta == 0 or b.tie)) or nil }
   end
@@ -181,8 +247,6 @@ function Sim.enchantTarget(options, skipNexus)
   end
   return best
 end
-
-local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- BiS from the sim: best (a case's best set, { [inv] = id }) with picks ({ [inv] = id }) over it, as Bis.pick's
 -- locked items. items: { [id] = { slot } }. hidden(id): true for an item the player's filters hide (the reference

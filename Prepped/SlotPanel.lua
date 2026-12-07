@@ -83,8 +83,9 @@ end
 -- With sim rankings (sim = { run, perPoint }): the worn item's DPS difference from the target, as % of the
 -- best set's DPS. Sets r.simDiff, r.simTie, r.simEstimated, r.pctText and r.simHow (the detail's words).
 local function simCompare(r, sim, inv, target, w, wornPts)
-  if r.isBis then r.simDiff, r.pctText = 0, "BiS"; return end
   local v = ns.Sim.versus(sim, inv, { id = w and w.id, points = wornPts }, { id = target.id, points = target.points })
+  -- Wearing the BiS: "BiS", or ≈ BiS when it is a near tie's item (Sim.versus says how far behind the best set).
+  if r.isBis and not (v and v.tie) then r.simDiff, r.pctText = 0, "BiS"; return end
   if not v then return end
   local dps = sim.run.dps
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
@@ -187,7 +188,8 @@ function SlotPanel.detail(r)
   local wornName = r.wornName or (r.wornID and ("item " .. r.wornID)) or "nothing"
   local target = r.pinned and "your pick" or "BiS"
   if r.isBis then
-    lines[#lines + 1] = { kind = "worn", text = "Worn: " .. STAR .. " " .. wornName .. " (" .. target .. ")" }
+    -- A near tie's item says how far behind the best set it is (r.simHow) in place of "BiS".
+    lines[#lines + 1] = { kind = "worn", text = "Worn: " .. STAR .. " " .. wornName .. " (" .. (r.simTie and r.simHow or target) .. ")" }
     if r.autoName then lines[#lines + 1] = { kind = "bis", text = "Prepped's BiS: " .. r.autoName } end
   else
     local how = r.unread and NOT_SCORED or r.simHow or (r.pct and (r.pctText .. " of " .. target))
