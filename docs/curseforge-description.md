@@ -2,7 +2,19 @@
 
 **Prepped** turns everything you bring to a raid (gear, enchants and consumables) into **one readiness score**, then tells you exactly what to do next to raise it, biggest gain first.
 
-Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)'s gear scores and item data.
+Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)'s gear scores and item data, and, for Feral cat, a full combat simulation of the gear.
+
+## New in 0.11.0-beta: sim rankings for Feral cat
+
+Feral cat gear is now ranked by **simulating it**, not by stat weights. A separate public project, [prepped-sim](https://github.com/JustinWhittecar/prepped-sim), runs bulk combat simulations of real gear options with [wowsims/forever](https://github.com/wowsims/forever) against one reference raid: a level-63 boss, full raid buffs, no world buffs. The results ship inside Prepped's data, so nothing runs in your game.
+
+- **BiS from the sim**: cat BiS, the pick menu, Equip best, tooltips and the slot panel follow the simulated ranking.
+- **DPS differences in tooltips** and the slot panel: each item's difference from BiS, as in *-1.2% vs BiS (-11.1 DPS)*.
+- **Near ties**: items within the simulation's noise read **≈ BiS**. When a set within 2 DPS of the sim's best keeps gear you already wear, BiS keeps your pieces, and neither set reads as an upgrade on the other.
+- **Simmed enchant values**: cat enchant to-dos follow the simulated ranking, and each enchant row lists its options with the DPS each one adds.
+- Items the simulator doesn't have yet are estimated from weights, and say so.
+
+**Scope, honestly:** only **Feral cat** (Pre-raid, single target) is simmed so far. Every other spec still uses SimGear Forever's weights, as before. More DPS specs are coming; tanks and healers wait for logs from Forever's raids. Your Prep % stays in weight points for now, with BiS taken from the sim, so the tracker and the slot panel agree. Choosing the MythicSim, Sixtysim or Custom weights sets the sim aside for that spec or setup.
 
 **Source code, issues and releases:** [github.com/JustinWhittecar/prepped](https://github.com/JustinWhittecar/prepped)
 
@@ -18,7 +30,7 @@ Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://ww
 
 ### Pre-raid best-in-slot, your way
 
-- BiS per slot, picked with SimGear's simmed scoring, including set bonuses and Forever's server-only tier 0.5 sets.
+- BiS per slot, picked by the combat sim for Feral cat and by SimGear's simmed scoring for every other spec, including set bonuses and Forever's server-only tier 0.5 sets.
 - **Your picks**: right-click a slot to target something else (a cheaper BoE, say). The menu shows each item's tooltip and also lists the items your filters hide, marked with the filter. The score and to-dos follow your choice.
 - **Filters** for reputation, profession-only, PvP rank and Darkmoon Faire items. Raid loot and items Forever doesn't have are never picked.
 - A **slot panel** beside your character sheet: worn vs BiS for every slot, with where to get each item.
@@ -44,7 +56,8 @@ Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://ww
 ### Enchants
 
 - The best enchant for each slot, scored like any other upgrade, including the **libram arcanums** for head and legs (Lorekeeper Lydros in Dire Maul, Mathredis Firestar in Burning Steppes).
-- Ferals get weapon-damage enchants valued for Cat and Bear Form, from a Forever combat log measurement (cat; bear is assumed to match).
+- Ferals get weapon-damage enchants valued for Cat and Bear Form, from a Forever combat log measurement (cat; bear is assumed to match). Feral cat enchants are now ranked by the combat sim, with the DPS each option adds.
+- **"Exclude Nexus Crystal enchants"**: enchant to-dos suggest the best enchant that needs no Nexus Crystal (Greater Agility on hands instead of Superior Agility, for example). A Nexus enchant you already wear still counts. Off by default, so BiS stays BiS.
 
 ### Consumables and raid buffs
 
@@ -56,33 +69,22 @@ Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://ww
 
 ### And also
 
-- **Tooltips**: % of BiS and the readiness an item would add, for your spec (hold Shift for your other one). Your BiS targets say where to get them (a crafted item names the skill it takes), or "In your bags" / "In your bank" when you already have one.
+- **Tooltips**: % of BiS and the readiness an item would add, for your spec (hold Shift for your other one); for Feral cat, the item's DPS difference from BiS instead. Your BiS targets say where to get them (a crafted item names the skill it takes), or "In your bags" / "In your bank" when you already have one.
 - **Loot alert** in chat when a BiS item or tier 0.5 hand-in drops or comes up for roll.
 - **Onyxia attunement**: a blocker line with your progress through the chain.
-- **Stat weights**: SimGear Forever's simmed weights, the **MythicSim** or **Sixtysim** presets for Feral cat and bear, or your own.
+- **Stat weights**: SimGear Forever's simmed weights, the **MythicSim** or **Sixtysim** presets for Feral cat and bear, or your own. For Feral cat, choosing one sets the sim rankings aside.
 - **Minimap addon menu**: left-click shows or hides the tracker, right-click opens the options.
 
 ![The options window](https://raw.githubusercontent.com/JustinWhittecar/prepped/main/docs/screenshots/options.png)
 
-## Coming in the next release
+## Also in 0.11.0-beta
 
 - Scoring follows **SimGear Forever 0.19.2-rc1** (was 0.16.0), and the snapshot data that ships with Prepped is rebuilt from it.
-- **"Exclude Nexus Crystal enchants"**: enchant to-dos suggest the best enchant that needs no Nexus Crystal. A Nexus enchant you already wear still counts. Off by default, so BiS stays BiS.
 - **Off-hand fixes**: a weapon's "on hit" or "equip" effect counts in the main hand only, so off-hand picks change for dual-wield Fury, Rogue and Enhancement. Off-hand-only weapons are suggested only to classes that can dual wield, so Druids and Paladins no longer get one.
-- **Weapon speed**: weapons are scored by speed as SimGear does (slow two-handers for Arms, for example), and Assassination's main hand must be a dagger.
-- Off-hand-only weapons no longer show a "% of BiS" tooltip line or a bag upgrade arrow for a class that can't dual wield.
+- **Weapon speed**: weapons are scored by speed as SimGear does (slow two-handers for Arms, for example), and Assassination's main hand must be a dagger once you know Mutilate.
+- Items with exactly the same score no longer swap places between loads: ties go to the lower item ID everywhere Prepped ranks.
 - The four Grand weapon enchants are on Forever's PTR only, so Prepped no longer suggests them.
 - Blackhand's Breadth's crit is no longer counted twice, and ranged-only hit now counts for Hunters.
-
-## Planned: sim-based rankings
-
-*Not in Prepped yet. This is what's being built, and the details may change.*
-
-Prepped will rank gear by **simulating it**, not only by stat weights. A separate public project, [prepped-sim](https://github.com/JustinWhittecar/prepped-sim), runs bulk simulations of real gear options with [wowsims/forever](https://github.com/wowsims/forever) against one reference raid: a level-63 boss, full raid buffs, no world buffs. The results ship inside Prepped's data, so nothing runs in your game.
-
-- Each slot's alternatives are ranked by how much DPS they add, shown as **% of the best set** in **tooltips and the slot panel**. Items too close to call show as tied with BiS.
-- **Feral cat first**, Pre-raid, single target. Other DPS specs and AoE follow; tanks and healers wait for logs from Forever's raids.
-- Readiness stays on stat weights at first, and the SimGear, MythicSim, Sixtysim and Custom weights stay available.
 
 ## Getting started
 
@@ -119,7 +121,7 @@ Found a bug or a wrong BiS pick? Open an issue on [GitHub](https://github.com/Ju
 
 - Gear data and scoring: [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) by Flavius and contributors, simmed with MythicSim. Its scoring code ships in Prepped under the MIT licence; its item data, derived from cMaNGOS, is GPL-3.0-or-later.
 - Stat weight presets: [MythicSim](https://mythicsim.com/wow-forever/) and [Sixtysim](https://sixtysim.com/) (WoWSims Forever), from their level-60 feral stat pages.
-- Planned sim rankings: [wowsims/forever](https://github.com/wowsims/forever) (MIT).
+- Sim rankings: [wowsims/forever](https://github.com/wowsims/forever) (MIT), run by [prepped-sim](https://github.com/JustinWhittecar/prepped-sim).
 - Quest, reputation and attunement data: [cMaNGOS classic-db](https://github.com/cmangos/classic-db).
 - Consumable data: ProfPlanner community data and RankedBoost's WoW Forever consumables guide.
 
