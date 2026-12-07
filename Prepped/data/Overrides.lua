@@ -46,8 +46,8 @@ ns.EffectOverrides = {
 -- longer Flame Shock, a Maelstrom Weapon proc), the value is the gain that run measured with the totem against an
 -- empty relic slot, rounded down to whole DPS; gains under 1 DPS are within its noise (two mana totems measured
 -- -0.3 and -0.4), so they count as 0.
--- The dungeon variants and dual-wield Enhancement take the same stat equivalents (no run of their own; a dual
--- wielder's faster main hand gets fewer Maelstrom Weapon procs from Totem of the Maelstrom).
+-- The dungeon variants and dual-wield Enhancement take the same stat equivalents, but for Totem of the Maelstrom,
+-- measured per variant (below).
 -- Restoration has no sim: as the druid idols, about 400 healing per second while healing and 0.4 per point of
 -- healing power; Lesser Healing Wave 30% of the healing, a heal crit worth half a heal; a 4-minute fight spending
 -- 6,000 mana, Healing Wave 40% of it; Spirit regeneration 15 mana per second outside the five-second rule, casting
@@ -81,9 +81,24 @@ ns.EffectOverrides[228176] = { specStats = forSpecs(ELE, { SpellCrit = 0.55 }), 
 -- Totem of Rage: +2% damage on Shock spells. Elemental: 2% x 10% x 897 DPS = 1.8 DPS = 3.5 spell power.
 -- Enhancement: 2% x 20% x 1,019 DPS = 4.1 DPS = 20 attack power.
 ns.EffectOverrides[22395] = { specStats = forSpecs(ELE, { SpellPower = 3.5 }), ap = forSpecs(ENH, 20) }
--- Totem of the Maelstrom (272432; SimGear names it Totem of the Storm, ns.ForeverNames below): Lightning Bolt can also trigger Maelstrom
--- Weapon, at half the chance. Enhancement only (the talent): measured +6.4 DPS, 6 / 0.196 = 30 attack power.
-ns.EffectOverrides[272432] = { ap = forSpecs(ENH, 30) }
+-- Totem of the Maelstrom (272432; SimGear names it Totem of the Storm, ns.ForeverNames
+-- below): Lightning Bolt can also trigger Maelstrom
+-- Weapon, at half the chance, priced on the main hand's speed (wowsims v1.0.30 item_totems.go), so a dual wielder's
+-- faster main hand gets fewer procs per bolt. Enhancement only (the talent). Measured per variant (issue #32) with
+-- wowsims v1.0.30 on the Default build, Dwarf, Windfury, against an empty relic slot, 2 seeds; each value is the
+-- gain over the DPS that +100 attack power adds in the same run, rounded down to whole attack power:
+--   two-hander: SimGear's reference, The Unstoppable Force (3.6 s), one level-63 target, 180 s, full buffs, 3,000
+--     iterations: +8.1 DPS at 0.201 DPS per AP = 40. (#28's run, the Default build's Blackrock Slicer (4.0 s) and an
+--     Orc, measured +6.4, 32 AP: the 30 this replaces.)
+--   dual wield: Persuader (2.8 s) and Frostbite (2.7 s), Windfury on the main hand only. wowsims has Enhancement
+--     swing the main hand alone, so the run swung the off hand too (a one-line change, scratch only): +5.7 DPS at
+--     0.196 = 29.
+--   dungeon (each variant's weapons): SimGear's dungeon mix, packs of 4, 5 and 7 level-62 humanoids for 19 s each,
+--     solo (no buffs, debuffs or consumables), 24,000 iterations a pack, the Default build's rotation: two-hander
+--     +2.0 DPS at 0.162 = 12; dual wield +1.9 at 0.167 = 11. The same runs measured Totem of Rage at +2.3 DPS
+--     (14 AP), so in a dungeon Rage is the better totem.
+ns.EffectOverrides[272432] = { ap = { ENHANCEMENT = 40, ENHANCEMENT_DW = 29, ENHANCEMENT_DUNGEON = 12,
+  ENHANCEMENT_DW_DUNGEON = 11 } }
 -- Totem of Urgency: +4% crit on Lesser Healing Wave: 4% x 0.5 x 30% = 0.6% more healing, 2.4 per second = 6
 -- healing power. Never a Pre-raid target (data/Excluded.lua: a raid reagent), but valued for a player's own pick.
 ns.EffectOverrides[279249] = { specStats = { RESTORATION = { HealingPower = 6 } } }

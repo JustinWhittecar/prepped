@@ -33,9 +33,10 @@ local WANT = {
   ELEMENTAL = { 23199, 272433, 228176, 22395 },
   ELEMENTAL_DUNGEON = { 23199, 272433, 228176, 22395 },
   ENHANCEMENT = { 272432, 22395, 23199, 228176 },
-  ENHANCEMENT_DUNGEON = { 272432, 22395, 23199, 228176 },
+  -- Issue #32: in a dungeon pack Totem of the Maelstrom measured below Totem of Rage (data/Overrides.lua).
+  ENHANCEMENT_DUNGEON = { 22395, 272432, 23199, 228176 },
   ENHANCEMENT_DW = { 272432, 22395, 23199, 228176 },
-  ENHANCEMENT_DW_DUNGEON = { 272432, 22395, 23199, 228176 },
+  ENHANCEMENT_DW_DUNGEON = { 22395, 272432, 23199, 228176 },
   RESTORATION = { 249398, 272431 },
 }
 -- Totem of Urgency takes a raid reagent (274030, Malleable Essence of Nature), as the epic Enchanting idols do, so
@@ -77,6 +78,15 @@ T.eq("Elemental BiS relic named Totem of the Storm", ns.Core.bisReport("ELEMENTA
 local pickName
 for _, c in ipairs(ns.Core.pickChoices("ENHANCEMENT", 18, 20) or {}) do if c.id == 272432 then pickName = c.name end end
 T.eq("pick menu names it Totem of the Maelstrom", pickName, "Totem of the Maelstrom")
+
+-- Issue #32: Totem of the Maelstrom is valued per Enhancement variant, from a wowsims run of each (attack power
+-- equivalents in data/Overrides.lua). A dual wielder's faster main hand gets fewer procs per Lightning Bolt.
+local mael = ns.EffectOverrides[272432].ap
+T.eq("Maelstrom: two-hander", mael.ENHANCEMENT, 40)
+T.eq("Maelstrom: dual wield", mael.ENHANCEMENT_DW, 29)
+T.eq("Maelstrom: dungeon", mael.ENHANCEMENT_DUNGEON, 12)
+T.eq("Maelstrom: dual-wield dungeon", mael.ENHANCEMENT_DW_DUNGEON, 11)
+T.eq("Maelstrom: worth less dual wielding", report and select(2, report("ENHANCEMENT_DW"))[272432] < select(2, report("ENHANCEMENT"))[272432], true)
 
 arg = { [0] = testName }
 T.done()
