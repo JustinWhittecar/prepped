@@ -81,7 +81,7 @@ ns.EffectOverrides[228176] = { specStats = forSpecs(ELE, { SpellCrit = 0.55 }), 
 -- Totem of Rage: +2% damage on Shock spells. Elemental: 2% x 10% x 897 DPS = 1.8 DPS = 3.5 spell power.
 -- Enhancement: 2% x 20% x 1,019 DPS = 4.1 DPS = 20 attack power.
 ns.EffectOverrides[22395] = { specStats = forSpecs(ELE, { SpellPower = 3.5 }), ap = forSpecs(ENH, 20) }
--- Totem of the Maelstrom (272432; SimGear names it Totem of the Storm): Lightning Bolt can also trigger Maelstrom
+-- Totem of the Maelstrom (272432; SimGear names it Totem of the Storm, ns.ForeverNames below): Lightning Bolt can also trigger Maelstrom
 -- Weapon, at half the chance. Enhancement only (the talent): measured +6.4 DPS, 6 / 0.196 = 30 attack power.
 ns.EffectOverrides[272432] = { ap = forSpecs(ENH, 30) }
 -- Totem of Urgency: +4% crit on Lesser Healing Wave: 4% x 0.5 x 30% = 0.6% more healing, 2.4 per second = 6
@@ -151,3 +151,11 @@ ns.AreaEffects = {
 }
 ns.AREA_TARGETS = 4
 ns.AREA_AP = { FERAL_CAT = 14, FERAL_BEAR = 14 }
+
+-- Forever's names for items SimGear calls something else, for items no harvest covers (a harvested record's name,
+-- the game's own, wins over these): { [item] = name }. Every view reads the name from Prepped's item table
+-- (Core.withForeverItems), so BiS, tooltips, the pick menu and to-dos all follow. Checked 2026-12-07 against the
+-- names in wowsims/forever v1.0.30's item database: of the ~6,800 items SimGear and it share, only 272432 differs.
+ns.ForeverNames = {
+  [272432] = "Totem of the Maelstrom", -- SimGear: "Totem of the Storm", the classic 23199's name (issue #30)
+}

@@ -64,6 +64,7 @@ local data, dataProblem
 -- SimGear's class data, loading its LoadOnDemand addon if nothing has yet. Returns data or nil, reason.
 -- SimGear's items plus the Forever items it can't see (ForeverItems.lua): those Prepped keeps in
 -- data/ForeverItems.lua and those harvested on this account (/prep harvest), the harvest winning.
+-- Where Forever names an item SimGear has differently, Forever's name wins (ForeverItems.foreverNames).
 -- A new table, so SimGear's own stays untouched.
 function Core.withForeverItems(items, token)
   local records = {}
@@ -111,6 +112,8 @@ function Core.withForeverItems(items, token)
     for id, cost in pairs(v.items or {}) do sources[id] = { kind = "vendor", text = v.name .. ", " .. (v.zone or "?") .. " · " .. cost } end
   end
   for id, src in pairs(ns.ExtraSources or {}) do sources[id] = src end
+  -- Forever's names win where SimGear's differ: the harvest's, then the hand-kept list (data/Overrides.lua).
+  out = ns.ForeverItems.foreverNames(out, records, ns.ForeverNames)
   return ns.ForeverItems.addSources(out, sources)
 end
 
