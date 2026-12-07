@@ -41,6 +41,9 @@ local function excluded(id, item, filters, tagged)
   return nil
 end
 
+-- Why the filters hide an item: the filter's name, "unavailable", or nil.
+Bis.hiddenBy = excluded
+
 -- An item as SimGear's Score reads it (its Advisor's candidateOf): equip location, stats, and the weapon
 -- speed and dagger flag. SimGear's item records have neither: its class data's extras do (speeds, daggers:
 -- { [itemID] = ... }, passed as weapons.speeds and weapons.daggers). SimGear's own data setup copies them
@@ -88,9 +91,10 @@ Bis.byPoints = byPoints
 
 -- Slots 16 and 17: the best two-hander against the best main hand + off hand pair.
 -- A weapon goes in the off hand only for a dual wielder, valued as SimGear values an off hand.
+-- opts.score: points from elsewhere (sim rankings) in place of the weights.
 local function offHandOf(c, opts)
-  return { id = c.id, item = c.item, points = Bis.points(c.id, ns.Score.inOffHand(c.item), opts.weightSet, opts), locked = c.locked, tie = c.tie,
-    filtered = c.filtered }
+  local p = opts.score and opts.score(c.id, c.item, true) or Bis.points(c.id, ns.Score.inOffHand(c.item), opts.weightSet, opts)
+  return { id = c.id, item = c.item, points = p, locked = c.locked, tie = c.tie, filtered = c.filtered }
 end
 
 -- A main-hand candidate: a main-hand or one-hand weapon the spec's dagger rule allows there.
@@ -235,7 +239,8 @@ local function rank(opts)
     local why = not opts.owned and excluded(id, item, opts.filters, opts.tagged) or nil
     local shown = not why or (opts.showFiltered and why ~= "unavailable")
     if known and (item.req or 0) <= LEVEL and shown then
-      local c = { id = id, item = item, points = Bis.points(id, item, opts.weightSet, opts), tie = opts.prefer and opts.prefer[id] and 1 or nil,
+      local c = { id = id, item = item, points = opts.score and opts.score(id, item) or Bis.points(id, item, opts.weightSet, opts),
+        tie = opts.prefer and opts.prefer[id] and 1 or nil,
         filtered = why }
       local slots = SLOTS[item.slot]
       if slots then
@@ -269,7 +274,8 @@ local function pins(opts)
   for inv, id in pairs(opts.locked or {}) do
     local item = opts.items[id]
     if item and fits(item, inv, opts.dualWield) then
-      out[inv] = { id = id, item = item, points = Bis.points(id, item, opts.weightSet, opts), locked = true }
+      local p = opts.score and opts.score(id, item, inv == 17) or Bis.points(id, item, opts.weightSet, opts)
+      out[inv] = { id = id, item = item, points = p, locked = true }
     end
   end
   return out
@@ -305,7 +311,8 @@ end
 -- or filter checks), prefer ({[id] = true}: wins a tie, e.g. what you wear), sets ({[setID] = {items = {[id] = true},
 -- bonuses = {{count, points}}}}: bonuses in the spec's points), speeds and daggers ({[id] = ...}: SimGear's
 -- extras, for weapon speed, Bis.scored), mainDagger (the reason a non-dagger can't be the main hand, or nil:
--- SimGear's Spec.mainDagger).
+-- SimGear's Spec.mainDagger), score (function(id, item, offHand): an item's points from elsewhere, sim
+-- rankings, in place of the weights).
 -- Returns {[inventory slot] = { id, item, points }}, plus sets = {[setID] = {count, points}}.
 function Bis.pick(opts)
   local ranked, weapons = rank(opts)

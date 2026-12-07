@@ -14,6 +14,11 @@ local LEVEL = 60
 local STAR = "★"
 local PICK = "⚑" -- your pick (SlotPanelUI draws it as a lock)
 local NOT_SCORED = "Not scored by Prepped"
+local LEGEND = "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain"
+local SIM_LEGEND = "★ wearing BiS · ⚑ your pick · % DPS vs BiS · readiness gain"
+local SIM_LEGEND_HELP = "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, "
+  .. "with the rest of the best set equipped. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim "
+  .. "didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is."
 
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
 
@@ -75,8 +80,25 @@ local function pairTargets(a, c, bis, worn)
   return out
 end
 
+-- With sim rankings (sim = { run, perPoint }): the worn item's DPS difference from the target, as % of the
+-- best set's DPS. Sets r.simDiff, r.simTie, r.simEstimated, r.pctText and r.simHow (the detail's words).
+local function simCompare(r, sim, inv, target, w, wornPts)
+  local v = ns.Sim.versus(sim, inv, { id = w and w.id, points = wornPts }, { id = target.id, points = target.points })
+  -- Wearing the BiS: "BiS", or ≈ BiS when it is a near tie's item (Sim.versus says how far behind the best set).
+  if r.isBis and not (v and v.tie) then r.simDiff, r.pctText = 0, "BiS"; return end
+  if not v then return end
+  local dps = sim.run.dps
+  r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
+  r.pctText = ns.Sim.text(v.diff, dps, v.tie, v.estimated)
+  local vs = r.pinned and " vs your pick" or " vs BiS"
+  if v.tie and ns.Sim.dpsText(v.diff) == "0 DPS" then r.simHow = r.pctText
+  elseif v.tie then r.simHow = r.pctText .. ", " .. ns.Sim.dpsText(v.diff)
+  elseif v.estimated then r.simHow = r.pctText .. vs .. ", estimated from weights"
+  else r.simHow = r.pctText .. vs .. ", " .. ns.Sim.dpsText(v.diff) end
+end
+
 -- bop: { [id] = true } for crafts bound on pickup, or nil when unknown.
-local function row(inv, target, wornPts, w, total, auto, bop)
+local function row(inv, target, wornPts, w, total, auto, bop, sim)
   local r = { inv = inv, label = SlotPanel.LABEL[inv], gainText = "", pctText = "" }
   if w then r.wornID, r.wornName, r.unread = w.id, w.name, w.unread end
   if not target then
@@ -94,7 +116,10 @@ local function row(inv, target, wornPts, w, total, auto, bop)
     return r
   end
   -- A target that scores nothing for the spec gives no share to show.
-  if target.points <= 0 then return r end
+  if target.points <= 0 then
+    if sim then simCompare(r, sim, inv, target, w, wornPts) end
+    return r
+  end
   local have = math.min(wornPts, target.points)
   r.pct = have / target.points
   r.pctText = pct(r.pct)
@@ -102,6 +127,7 @@ local function row(inv, target, wornPts, w, total, auto, bop)
     r.gain = (target.points - have) / total
     r.gainText = gainText(r.gain)
   end
+  if sim then simCompare(r, sim, inv, target, w, wornPts) end
   return r
 end
 
@@ -116,6 +142,12 @@ function SlotPanel.build(view)
   local sd = view.slotData
   if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
+  out.provenance = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside)
+  if sd.sim then
+    out.legend, out.legendHelp, out.simDps = SIM_LEGEND, SIM_LEGEND_HELP, sd.sim.run.dps
+  else
+    out.legend = LEGEND
+  end
   local function pts(inv) return worn[inv] and worn[inv].points or 0 end
   local targets = {}
   for _, inv in ipairs({ 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18 }) do targets[inv] = bis[inv] end
@@ -127,13 +159,13 @@ function SlotPanel.build(view)
     local r
     if inv == 16 and twoHand then
       -- Against a two-hander, both worn hands count (as the gear score counts them).
-      r = row(inv, targets[16], pts(16) + pts(17), worn[16], total, auto[16], sd.bop)
+      r = row(inv, targets[16], pts(16) + pts(17), worn[16], total, auto[16], sd.bop, sd.sim)
       if worn[17] and worn[17].unread then r.unread, r.pct, r.pctText, r.gain, r.gainText = true, nil, NOT_SCORED, nil, "" end
     elseif inv == 17 and twoHand then
       r = row(inv, nil, 0, worn[17], total)
       r.pctText, r.bisText = "", "Two-hander: see main hand"
     else
-      r = row(inv, targets[inv], pts(inv), worn[inv], total, auto[inv], sd.bop)
+      r = row(inv, targets[inv], pts(inv), worn[inv], total, auto[inv], sd.bop, sd.sim)
     end
     out.rows[#out.rows + 1] = r
   end
@@ -156,10 +188,11 @@ function SlotPanel.detail(r)
   local wornName = r.wornName or (r.wornID and ("item " .. r.wornID)) or "nothing"
   local target = r.pinned and "your pick" or "BiS"
   if r.isBis then
-    lines[#lines + 1] = { kind = "worn", text = "Worn: " .. STAR .. " " .. wornName .. " (" .. target .. ")" }
+    -- A near tie's item says how far behind the best set it is (r.simHow) in place of "BiS".
+    lines[#lines + 1] = { kind = "worn", text = "Worn: " .. STAR .. " " .. wornName .. " (" .. (r.simTie and r.simHow or target) .. ")" }
     if r.autoName then lines[#lines + 1] = { kind = "bis", text = "Prepped's BiS: " .. r.autoName } end
   else
-    local how = r.unread and NOT_SCORED or (r.pct and (r.pctText .. " of " .. target))
+    local how = r.unread and NOT_SCORED or r.simHow or (r.pct and (r.pctText .. " of " .. target))
     lines[#lines + 1] = { kind = "worn", text = "Worn: " .. wornName .. (how and (" (" .. how .. ")") or "") }
     if r.pinned then
       lines[#lines + 1] = { kind = "bis", text = "Your pick: " .. r.bisName }

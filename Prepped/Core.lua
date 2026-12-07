@@ -414,7 +414,12 @@ local function weightSet(spec, choice, pkey)
   local area = ns.Effects.area(ns.AreaEffects, spec, aoe and ns.AREA_TARGETS or 1, ns.AREA_AP)
   ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey }
+  -- Sim rankings (data/SimRankings.lua) rank the gear when the weights are the default; a preset or Custom
+  -- sets them aside. An AoE setup reads the AoE run.
+  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", aoe and "aoe" or "single")
+  local sim = choice == "simgear" and run or nil
+  local setAside = run and not sim and chosen and chosen.name or nil
+  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -529,18 +534,95 @@ local function bisOpts(spec, set)
   }
 end
 
--- BiS with your picks (auto = true: Prepped's own, without them).
+-- The inputs Prepped ranks a spec's gear from (tools/sim_export.lua hands them to prepped-sim), or nil.
+function Core.bisOptions(spec)
+  local set = Core.data() and weightSet(spec)
+  return set and bisOpts(spec, set)
+end
+
+-- The item IDs you wear, { [inv] = id }.
+local function wornIDs()
+  local out = {}
+  for inv = 1, 18 do out[inv] = GetInventoryItemID("player", inv) end
+  return out
+end
+
+-- The near tie in force for a weight set's sim (Sim.near: the filter case's alternative whose swap you wear) and
+-- that case; nil without sim rankings.
+local function nearFor(set)
+  if not set.sim then return nil end
+  local case = ns.Sim.case(set.sim, ns.cdb.filters)
+  return ns.Sim.near(case, wornIDs()), case
+end
+
+-- BiS with your picks (auto = true: Prepped's own, without them). With sim rankings, the filter case's
+-- best set fills the slots (Sim.locked) and weights only fill what it leaves. A near tie you wear (Sim.near)
+-- swaps its items into that best set first.
 local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
   local picks = not auto and ns.cdb.picks[set.pkey] or {}
+  local near, case = nearFor(set)
   local key = set.id .. ":" .. tostring(f.reputation) .. tostring(f.profession) .. tostring(f.pvp) .. tostring(f.darkmoon)
     .. ":" .. tostring(mainDagger(spec)) -- learning Mutilate changes the main hand
   for inv = 1, 18 do if picks[inv] then key = key .. ":" .. inv .. "=" .. picks[inv] end end
+  -- What you wear decides the near tie, so the one in force is part of the key.
+  if near then
+    for inv = 1, 18 do if near.swap[inv] then key = key .. ":near" .. inv .. "=" .. near.swap[inv] end end
+  end
   if bisCache[key] then return bisCache[key] end
   local opts = bisOpts(spec, set)
   opts.locked = picks
-  bisCache[key] = ns.Bis.pick(opts)
-  return bisCache[key]
+  local fromSim
+  if set.sim then
+    local function hidden(id) local item = opts.items[id]; return item and ns.Bis.hiddenBy(id, item, f, opts.tagged) ~= nil end
+    opts.locked, fromSim = ns.Sim.locked(ns.Sim.withNear(case.best, near, opts.items), picks, opts.items, hidden)
+  end
+  local bis = ns.Bis.pick(opts)
+  for inv in pairs(fromSim or {}) do
+    if bis[inv] and bis[inv].id == opts.locked[inv] then bis[inv].locked = nil end
+  end
+  bisCache[key] = bis
+  return bis
+end
+
+-- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
+-- point, for items the sim didn't rank) }, or nil without them. With a near tie in force (it is in BiS),
+-- also near (Sim.near's alternative) and best (the filter case's best set), for Sim.versus.
+local function simFor(spec, set)
+  if not set.sim then return nil end
+  if set.simInfo == nil then
+    local items = itemsFor(spec)
+    set.simInfo = { run = set.sim, perPoint = ns.Sim.perPoint(set.sim, function(inv, id)
+      local item = items[id]
+      if not item then return nil end
+      return points(id, inv == 17 and ns.Score.inOffHand(item) or item, set.ws)
+    end) }
+  end
+  local near, case = nearFor(set)
+  if not near then return set.simInfo end
+  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, near = near, best = case.best }
+end
+Core.simFor = simFor
+
+-- Whether a spec has sim rankings (single target), so its default weights choice is the sim.
+function Core.simmed(spec) return ns.Sim.run(ns.SimRankings, spec) ~= nil end
+
+-- Weight points for Sim.score and Sim.versus: an item by ID (item nil: the spec's record), as an off hand or not.
+local function weigher(spec, set)
+  local items = itemsFor(spec)
+  return function(id, item, offHand)
+    item = item or items[id]
+    if not item then return nil end
+    return points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)
+  end
+end
+
+-- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.
+local function simScore(spec, set)
+  local sim = simFor(spec, set)
+  if not sim then return nil end
+  local best = ns.Sim.case(sim.run, ns.cdb.filters).best
+  return ns.Sim.score(sim, best, weigher(spec, set)), best
 end
 
 -- Your pick for a slot: an item ID, or nil for Prepped's BiS. Rings and trinkets are per slot (11/12,
@@ -578,10 +660,18 @@ function Core.pickChoices(spec, inv, n)
   local out = {}
   local opts = bisOpts(spec, set)
   opts.showFiltered = true
+  -- With sim rankings: ordered by the sim, each with its difference from Prepped's BiS as the slot panel words it.
+  local sim, weigh = simFor(spec, set), weigher(spec, set)
+  if sim then opts.score = simScore(spec, set) end
   for i, c in ipairs(ns.Bis.candidates(opts, inv)) do
     if i > (n or 15) then break end
     out[i] = { id = c.id, name = c.item.name or ("item " .. c.id), points = c.points, share = top > 0 and c.points / top or nil,
       filtered = c.filtered }
+    if sim and auto then
+      local off = inv == 17
+      local v = ns.Sim.versus(sim, inv, { id = c.id, points = weigh(c.id, c.item, off) }, { id = auto.id, points = weigh(auto.id, nil, off) })
+      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, sim.run.dps, v.tie, v.estimated) end
+    end
   end
   return out, auto and auto.id
 end
@@ -688,6 +778,9 @@ function Core.bestOwned(spec)
   end
   local opts = bisOpts(spec, set)
   opts.items, opts.owned, opts.prefer, opts.locked = pool, true, prefer, locked
+  -- With sim rankings: scored by the sim, whose rows already count set bonuses.
+  local score = simScore(spec, set)
+  if score then opts.score, opts.sets = score, nil end
   -- A bind-on-equip item that would make the outfit stays in the bags (you may mean to sell it):
   -- pick again without it, and say so.
   local skipped, best = {}, nil
@@ -785,13 +878,69 @@ local function gearPart(spec, set)
 end
 
 -- Enchants ----------------------------------------------------------------------------------------------
-local function enchantPart(spec, set, worn)
+-- Prepped's ranking of the enchants for one Enchants slot row (Enchants.forSlot with the spec's enchant sims, weapon
+-- damage re-valued in a form): the enchant to-dos read it, and tools/sim_export.lua hands it to prepped-sim.
+-- set: a weight set (Core.weightSetFor), by default the spec's own.
+function Core.enchantRanking(spec, key, set)
   prepareEnchants()
-  local d, token = Core.data(), classToken()
-  local raw = set.raw
+  set = set or weightSet(spec)
+  local d, raw = Core.data(), set.raw
   local byLevel = raw.source.kind == "sim" and type(d.enchants) == "table" and d.enchants[raw.source.maxLevel]
   local sims = type(byLevel) == "table" and byLevel[raw.spec or set.key] or nil
+  return ns.Effects.formEnchants(ns.Enchants.forSlot(key, set.ws, { sims = sims, raw = raw, n = 50 }),
+    spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+end
+
+-- A slot row's enchants for Sim.enchantOptions, in Prepped's order: its ranking's (with their weight points), then
+-- every other recipe for the row that the ranking doesn't score, as tools/sim_export.lua lists them for prepped-sim.
+-- One per enchant ID; nexus when every recipe for it needs Nexus Crystal.
+local function enchantCands(r, key)
+  local out, at = {}, {}
+  local function add(row, value)
+    local nexus = ns.Nexus.needs(row)
+    local c = at[row.enchant]
+    if not c then
+      c = { id = row.enchant, name = ns.Enchants.shortName(row), value = value, nexus = nexus, row = row }
+      at[row.enchant] = c
+      out[#out + 1] = c
+    else
+      c.nexus = c.nexus and nexus
+      if c.value == nil then c.value = value end
+    end
+  end
+  for _, e in ipairs(r.list) do add(e.row, e.value) end
+  for _, row in ipairs(ns.EnchantData.rows) do
+    if row.slot == key or (key == "twohand" and row.slot == "weapon") then add(row, nil) end
+  end
+  -- Two enchants under one name (Forever's +9 and +5 "Enchant Bracer - Agility", a two-hander's row with the 1H
+  -- "Agility") get their stat amount: "Agility +9". A name no other option shares stays as it is.
+  local count = {}
+  for _, c in ipairs(out) do count[c.name] = (count[c.name] or 0) + 1 end
+  for _, c in ipairs(out) do
+    local stat, amount = next(c.row.stats or {})
+    if count[c.name] > 1 and stat and next(c.row.stats, stat) == nil then c.name = c.name .. " +" .. amount end
+    c.row = nil
+  end
+  return out
+end
+
+-- Sim enchant values for a slot row: its options (Sim.enchantOptions) and the to-do's target, in weight points so
+-- readiness keeps its unit (spec §10): the target's own points, else its gain at the sim's DPS per point. nil when
+-- the run has no values for the slot or the target can't be put in points: weights decide, as without sim data.
+local function simEnchants(sim, s, full)
+  local options = sim and ns.Sim.enchantOptions(sim.run, s.inv, enchantCands(full, s.key), sim.perPoint)
+  if not options then return nil end
+  local target = ns.Sim.enchantTarget(options, ns.cdb.filters.nexus)
+  local points = target and ((target.value and target.value > 0 and target.value)
+    or (sim.perPoint and target.gain > 0 and target.gain / sim.perPoint))
+  return options, points and target or nil, points
+end
+
+local function enchantPart(spec, set, worn)
+  prepareEnchants()
+  local token = classToken()
   local bis = bisFor(spec, set)
+  local sim = simFor(spec, set)
   local have, max, todos, slots = 0, 0, {}, {}
   for _, s in ipairs(ns.Enchants.slotsFor(token, spec)) do
     -- Weapon rows follow the BiS weapon: two-hand or one-hand on 16, a shield on 17.
@@ -799,11 +948,12 @@ local function enchantPart(spec, set, worn)
     local loc = target and target.item.slot
     local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
     if fits then
-      local r = ns.Effects.formEnchants(ns.Enchants.forSlot(s.key, set.ws, { sims = sims, raw = raw, n = 50 }),
-        spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+      local full = Core.enchantRanking(spec, s.key, set)
+      local r = full
       -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
       if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
+      local bestName = r.best and ns.Enchants.shortName(r.best.row)
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)
       local h, known = 0, true
@@ -817,15 +967,38 @@ local function enchantPart(spec, set, worn)
           known = true
         end
       end
+      -- Sim enchant values, when the run has them for the slot: the sim's best (Nexus Crystal skipped by the option)
+      -- is the target, and a worn simmed enchant counts as its share of the target's gain.
+      local options, simTarget, simPoints = simEnchants(sim, s, full)
+      if simTarget then
+        best, bestName = simPoints, simTarget.name
+        local wornOpt
+        for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
+        if simTarget.tie then
+          h, known = best, true -- no gain the sim can tell from none
+        elseif wornOpt then
+          h, known = best * math.max(0, math.min(1, wornOpt.gain / simTarget.gain)), true
+        end
+      end
       -- An enchant Prepped can't read is left out, not guessed at.
       if known and best > 0 then
         h = math.min(h, best)
         have, max = have + h, max + best
         if best - h > 0 then
-          todos[#todos + 1] = { label = ns.Enchants.shortName(r.best.row) .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant" }
+          todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant" }
+        end
+        local shown
+        if options then
+          shown = {}
+          for _, o in ipairs(options) do
+            if not (ns.cdb.filters.nexus and o.nexus) then
+              shown[#shown + 1] = { id = o.id, name = o.name, gain = o.gain, tie = o.tie, estimated = o.estimated,
+                nexus = o.nexus or nil, text = o.text }
+            end
+          end
         end
         slots[#slots + 1] = { key = s.key, pct = h / best, enchanted = id ~= nil, link = w and w.link,
-          text = id and enchantByID[id] and ns.Enchants.shortName(enchantByID[id]) or nil }
+          text = id and enchantByID[id] and ns.Enchants.shortName(enchantByID[id]) or nil, options = shown }
       end
     end
   end
@@ -924,7 +1097,7 @@ function Core.specContext(spec, choice, pkey)
   local plan = consumablePlan(spec, set, false)
   local bis = bisFor(spec, set)
   local ctx = { spec = spec, token = token, total = gear.bis + ench.bis + plan.bis, bis = {}, bisIDs = {}, worn = {}, wornIDs = {},
-    sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token),
+    sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token), sim = simFor(spec, set),
     dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL), mainDagger = mainDagger(spec) }
   ctx.excluded = excludedLocs(spec) -- the gear rule's and the hands the class can't fill
   for inv = 1, 18 do
@@ -1018,7 +1191,8 @@ function Core.compute()
   state.prep, state.todos, state.consumables = r.pct, r.steps, shown
   view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
-  view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged }
+  view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged,
+    sim = simFor(spec, set), simSetAside = set.simSetAside }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.
   if inRaid or inDungeon or ns.db.buffBar == "always" then
     local raidPlan, raidShown = consumablePlan(spec, set, true)

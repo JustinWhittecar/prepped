@@ -12,7 +12,9 @@ local catMeasured = {
   readiness = { pct = 0.684, gear = 0.8, enchants = 0, consumables = 0.44 },
   slots = { { slot = "Head", id = 226792, pct = 0.6449 }, { slot = "Neck", id = 15411, pct = 1 } },
   enchants = {
-    { key = "hands", pct = 0.6667, enchanted = true, text = "Agility", link = LINK },
+    { key = "hands", pct = 0.6667, enchanted = true, text = "Agility", link = LINK, options = {
+      { id = 8206, name = "Greater Agility", gain = 12, text = "+12 DPS" }, { id = 2613, name = "Threat", gain = 0, tie = true, text = "≈ 0 DPS" },
+      { id = 930, name = "Riding Skill", estimated = true } } },
     { key = "twohand", pct = 0, enchanted = false, link = "item:943" },
     { key = "back", pct = 0, enchanted = false },
   },
@@ -53,6 +55,14 @@ T.eq("two-hand row is mainhand", s.enchants.cat.mainhand.pct, 0)
 T.eq("no twohand key", s.enchants.cat.twohand, nil)
 T.eq("unenchanted", s.enchants.cat.back.enchanted, false)
 T.eq("no text when none", s.enchants.cat.back.text, nil)
+-- With sim enchant values, each option's name and gain text, best first, for the sheet's Enchants tab; none without.
+T.eq("options", #s.enchants.cat.hands.options, 3)
+T.eq("option name", s.enchants.cat.hands.options[1].name, "Greater Agility")
+T.eq("option text", s.enchants.cat.hands.options[1].text, "+12 DPS")
+T.eq("option tie text", s.enchants.cat.hands.options[2].text, "≈ 0 DPS")
+T.eq("option without a number", s.enchants.cat.hands.options[3].text, nil)
+T.eq("option id", s.enchants.cat.hands.options[1].id, 8206)
+T.eq("no options without sim values", s.enchants.cat.back.options, nil)
 
 -- cons: fresh counts for every known spec.
 T.eq("cons cat", s.cons.cat[12820], 22)
