@@ -15,6 +15,8 @@ Blackhand's Breadth and ranged hit.
 
 ### Changed
 
+- A sim tie that rounds to 0 DPS reads plain "≈ BiS" in tooltips and the slot panel, without
+  "(0 DPS)".
 - Scoring follows SimGear Forever 0.19.2-rc1 (was 0.16.0), and the backup data that ships with
   Prepped, used when SimGear isn't installed, is rebuilt from it.
 - A weapon's "on hit" or "equip" effect (Thrash Blade's extra swing, for example) counts in the main

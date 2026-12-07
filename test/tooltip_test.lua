@@ -173,6 +173,9 @@ r = TT.evaluate({ sim = sim, id = 303, bis = { [11] = 20, [12] = 20 }, bisIDs = 
 T.eq("ring replaces the weaker", r.inv, 12)
 T.eq("ring line", TT.line(nil, r), "Prepped: ≈ BiS (-1.2 DPS) · +1.5% DPS")
 
+-- A tie that rounds to 0 DPS reads plain ≈ BiS, without "(0 DPS)".
+T.eq("tie at 0 DPS", TT.line(nil, { sim = true, tie = true, diff = 0.02, dps = 600 }), "Prepped: ≈ BiS")
+
 -- An item you already have: where it is, in place of where it drops --------------------------------------
 T.eq("in your bags", TT.ownedLine("bags"), "In your bags")
 T.eq("in your bank", TT.ownedLine("bank"), "In your bank")

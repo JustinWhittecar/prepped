@@ -213,6 +213,15 @@ local ringRow = simRow(12, { [11] = b(301, "Ring A", 20), [12] = b(302, "Ring B"
 T.eq("sim: ring 2 reads the ring list", ringRow.pctText, "-1.5%")
 local mainRow = simRow(16, { [16] = b(501, "Best Sword", 50, nil, "INVTYPE_WEAPON") }, { [16] = { id = 502, name = "Old Sword", points = 30 } })
 T.eq("sim: main hand", mainRow.pctText, "-5%")
+-- A tie that rounds to 0 DPS: the detail says ≈ BiS without ", 0 DPS".
+do
+  local saved = sim
+  sim = { run = { dps = 600, slots = { [1] = { { 101, 0 }, { 105, -0.02, true } } } }, perPoint = 1.5 }
+  h = simRow(1, simBis, { [1] = { id = 105, name = "Twin Helm", points = 40 } })
+  T.eq("sim: tie at 0 DPS", h.pctText, "≈ BiS")
+  T.eq("sim: tie at 0 DPS detail", detailText(h):match("Worn: [^|]*"), "Worn: Twin Helm (≈ BiS) ")
+  sim = saved
+end
 -- A BiS worth nothing in weights (Wolfshead Helm's effect) still has its sim difference.
 h = simRow(1, { [1] = b(101, "Wolfshead", 0) }, { [1] = { id = 104, name = "Old Helm", points = 30 } })
 T.eq("sim: zero-point BiS still compared", h.pctText, "-2%")

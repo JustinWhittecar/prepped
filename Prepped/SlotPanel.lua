@@ -90,7 +90,8 @@ local function simCompare(r, sim, inv, target, w, wornPts)
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
   r.pctText = ns.Sim.text(v.diff, dps, v.tie, v.estimated)
   local vs = r.pinned and " vs your pick" or " vs BiS"
-  if v.tie then r.simHow = r.pctText .. ", " .. ns.Sim.dpsText(v.diff)
+  if v.tie and ns.Sim.dpsText(v.diff) == "0 DPS" then r.simHow = r.pctText
+  elseif v.tie then r.simHow = r.pctText .. ", " .. ns.Sim.dpsText(v.diff)
   elseif v.estimated then r.simHow = r.pctText .. vs .. ", estimated from weights"
   else r.simHow = r.pctText .. vs .. ", " .. ns.Sim.dpsText(v.diff) end
 end
