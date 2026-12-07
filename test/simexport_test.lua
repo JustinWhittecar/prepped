@@ -53,7 +53,7 @@ T.eq("unknown stat named", tostring(err):match("no upstream rule for stat Haste"
 
 -- The candidate list: each slot's items best first by Prepped's weights, with what a filter hides kept and
 -- tagged with the filter, stats in upstream's terms. Rings are one list, not two.
-local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "Bis.lua")
+local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "Rank.lua", "Bis.lua")
 local CAT = { weights = { Agility = 2, Strength = 1 }, source = { kind = "sim" } }
 local function item(name, slot, stats)
   return { name = name, slot = slot, stats = stats, req = 60, sources = { { type = "boss" } } }
