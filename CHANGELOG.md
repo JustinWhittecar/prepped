@@ -14,6 +14,14 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   Totem of Ancestral Protection, Totem of Charged Flames) stay at 0.
 - Totem of Urgency takes a raid reagent (Malleable Essence of Nature), as Idol of Swiftness and Idol of the Ursine
   Twins do, so Prepped no longer suggests it as a Pre-raid target.
+- One rule for Forever's raid reagent Malleable Essence of Nature (disenchanted from Hyjal Summit and Barrow Deeps
+  loot): every item crafted from it, 97 in all (the Grovekeeper, Wildstalker's, Manaflare, Justice, Conviction,
+  Grimstitch, Spiritcaller, Demonheart and Glory sets, the Enchanting librams, idols, totems and Torch of Light, and
+  the other epic crafts that take it), is no longer a Pre-raid target, as Idol of Swiftness, Idol of the Ursine
+  Twins and Totem of Urgency already weren't. BiS changes: Restoration druid legs (Ghoul Skin Leggings over
+  Elderwild Pants), Discipline and Holy priest wand (Bonecreeper Stylus over Torch of Light), Shadow (dungeon) back
+  (Arcanoweave Cloak over Fel Cape), Elemental (dungeon) feet (Slippers of The Five Thunders over Spiritcaller Boots)
+  and Protection warrior hands (Handguards of Heroism over Heavy Thorium Gauntlets).
 - To-dos with exactly the same gain could swap places as other to-dos came and went (Lesser Arcanum of Voracity
   read "on legs" first for Feral cat and "on head" first for Beast Mastery). Equal to-dos now follow the same rule
   as every other ranking: an item before an enchant, then the lower item or spell ID, then the lower slot. The

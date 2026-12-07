@@ -159,8 +159,8 @@ function Core.data()
   return data, dataProblem
 end
 
--- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list and
--- the hand-kept exclusions.
+-- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list, crafts
+-- from a raid reagent (data/Excluded.lua's RaidReagents) and the hand-kept exclusions.
 local unavailable
 local function unavailableItems()
   if unavailable then return unavailable end
@@ -173,8 +173,10 @@ local function unavailableItems()
   for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.AbyssalCouncil or {}) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.cmangosQuestOnly(d.items) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do unavailable[id] = true end
   return unavailable
 end
+Core.unavailableItems = unavailableItems
 
 -- Enchant recipes whose formula only drops in a raid aren't targets, nor the hand-kept ExcludedEnchants
 -- (data/Excluded.lua). Prepped's own copy of the enchant table is filtered once; the full list stays for

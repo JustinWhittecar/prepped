@@ -68,10 +68,19 @@ local druid = T.simgearGlobal("Druid").DRUID.items.items[13965]
 local own = score(druid and druid.stats)
 T.near("Blackhand's Breadth: 1.33% crit, counted once", own + E.value(data[13965], "FERAL_CAT", WS, druid and druid.stats, score),
   score({ MeleeCrit = 1.33 }))
--- Forever's epic Enchanting idols take a raid reagent (Malleable Essence of Nature).
-local excluded = T.load({}, "data/Excluded.lua").Excluded
-T.eq("Idol of Swiftness not a Pre-raid target", type(excluded[279250]), "string")
-T.eq("Idol of the Ursine Twins not a Pre-raid target", type(excluded[279251]), "string")
+-- Forever's epic Enchanting idols take a raid reagent (Malleable Essence of Nature), as do the Grovekeeper sets
+-- (issue #31): one rule (data/Excluded.lua's RaidReagents), checked against the real Druid data.
+do
+  local ex = T.load({}, "data/Excluded.lua")
+  local sg = T.load({}, "SimGear.lua").SimGear
+  local raidCrafts = sg.needsReagent(T.simgearGlobal("Druid").DRUID.items.items, ex.RaidReagents)
+  T.eq("Malleable Essence of Nature is a raid reagent", type(ex.RaidReagents[274030]), "string")
+  T.eq("Idol of Swiftness not a Pre-raid target", raidCrafts[279250], 274030)
+  T.eq("Idol of the Ursine Twins not a Pre-raid target", raidCrafts[279251], 274030)
+  T.eq("Grovekeeper Trousers not a Pre-raid target", raidCrafts[273884], 274030)
+  T.eq("Cloak of Earth and Sky not a Pre-raid target", raidCrafts[279270], 274030)
+  T.eq("no longer listed by hand", ex.Excluded[279250] or ex.Excluded[279251] or ex.Excluded[279249], nil)
+end
 
 -- Weapon-damage enchants in a form: flat weapon damage turns into form attack power, 14 AP per point
 -- (Dense Weightstone +8 = +112 cat AP, combat log 2026-11-29), so they're valued through the AP weight
