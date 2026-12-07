@@ -1,8 +1,8 @@
--- Test fixture in prepped-sim's data/SimRankings.lua format (emit.go). Made-up values, not a sim run:
+-- Test fixture in prepped-sim's per-spec file format (data/sim/<SPEC>.lua, emit.go). Made-up values, not a sim run:
 -- the best set is 600 DPS so differences read as round percentages (-12 DPS = -2%).
 local _, ns = ...
-ns.SimRankings = {
-  FERAL_CAT = {
+ns.SimRankings = ns.SimRankings or {}
+ns.SimRankings.FERAL_CAT = {
     preraid = {
       single = {
         upstream = "v1.0.25", run = "2026-12-06", seed = 20261204, tier = "Pre-raid", encounter = "single target",
@@ -27,5 +27,4 @@ ns.SimRankings = {
         estimated = { [105] = true, },
       },
     },
-  },
 }

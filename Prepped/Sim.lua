@@ -1,4 +1,4 @@
--- Sim rankings (prepped-sim, data/SimRankings.lua): each slot's items raced in place against the best set
+-- Sim rankings (prepped-sim, data/sim/<SPEC>.lua): each slot's items raced in place against the best set
 -- (spec docs/prepped-sim-spec.md §10). Pure: Core hands in the data, the spec and the player's filters.
 local _, ns = ...
 local Sim = {}

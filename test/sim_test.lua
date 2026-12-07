@@ -1,8 +1,8 @@
--- Sim.lua: reading prepped-sim's rankings (data/SimRankings.lua) for the slot panel, tooltips and Equip best.
--- Values come from test/fixtures/SimRankings.lua (made up, best set 600 DPS).
+-- Sim.lua: reading prepped-sim's rankings (data/sim/<SPEC>.lua) for the slot panel, tooltips and Equip best.
+-- Values come from test/fixtures/FERAL_CAT.lua (made up, best set 600 DPS).
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "Sim.lua")
-assert(loadfile("test/fixtures/SimRankings.lua"))("Prepped", ns)
+assert(loadfile("test/fixtures/FERAL_CAT.lua"))("Prepped", ns)
 local S = ns.Sim
 
 -- A spec's run: Pre-raid, single target by default; nil for a spec, tier or encounter with no data.

@@ -182,7 +182,7 @@ T.eq("pick = auto: no BiS name", legs.autoName, nil)
 -- Sim rankings (slotData.sim = { run, perPoint }): each row shows the worn item's DPS difference from the slot's
 -- BiS as % of the best set's DPS (fixture: 600 DPS), "≈ BiS" for a tie, "~N%" estimated from weights for an item
 -- the sim didn't rank. The readiness gain stays in weight points.
-assert(loadfile("test/fixtures/SimRankings.lua"))("Prepped", ns)
+assert(loadfile("test/fixtures/FERAL_CAT.lua"))("Prepped", ns)
 local sim = { run = ns.Sim.run(ns.SimRankings, "FERAL_CAT"), perPoint = 1.5 }
 local function simRow(inv, bisTable, wornTable)
   return byInv(SP.build({ state = {}, slotData = { bis = bisTable, worn = wornTable, total = 200, sim = sim } }).rows)[inv]
