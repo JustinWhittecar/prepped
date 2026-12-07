@@ -67,5 +67,16 @@ for spec, order in pairs(WANT) do
   end
 end
 
+-- Issue #30: SimGear names 272432 "Totem of the Storm", the classic 23199's name; Forever calls it Totem of the
+-- Maelstrom. Every view reads the item's name from Prepped's item table (BiS, tooltips, the pick menu, to-dos).
+T.eq("272432 reads as Forever's name", ns.Core.data().items[272432].name, "Totem of the Maelstrom")
+T.eq("23199 keeps its name", ns.Core.data().items[23199].name, "Totem of the Storm")
+local enh = ns.Core.bisReport("ENHANCEMENT", { 272432 })
+T.eq("Enhancement BiS relic named Totem of the Maelstrom", enh.slots[18].name, "Totem of the Maelstrom")
+T.eq("Elemental BiS relic named Totem of the Storm", ns.Core.bisReport("ELEMENTAL").slots[18].name, "Totem of the Storm")
+local pickName
+for _, c in ipairs(ns.Core.pickChoices("ENHANCEMENT", 18, 20) or {}) do if c.id == 272432 then pickName = c.name end end
+T.eq("pick menu names it Totem of the Maelstrom", pickName, "Totem of the Maelstrom")
+
 arg = { [0] = testName }
 T.done()
