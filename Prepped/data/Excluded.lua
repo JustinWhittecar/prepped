@@ -5,7 +5,8 @@
 --   raid recipe: a consumable whose recipe only a raid gives (Consumables.forSpec leaves it out).
 --   not in game yet: on Forever's Wowhead but not obtainable in game yet (seen by a player).
 --   not on Forever: AQ-war Silithus quests that SimGear found only in cMaNGOS, not in Forever's
---   own client (SimGear source origin "cmangos", not "client"). Forever has no Ahn'Qiraj.
+--   own client (SimGear source origin "cmangos", not "client"). Forever has no Ahn'Qiraj. Also
+--   Season of Discovery items whose recipes are in the client but that Forever doesn't have.
 -- Seeded 2026-11-23 from cMaNGOS classic-db ec4f596146 and SimGear 0.16.0, then reviewed by hand:
 -- quests that only need common trade goods also dropped in raids (Runecloth, Star Ruby...) are left out.
 local _, ns = ...
@@ -74,6 +75,10 @@ ns.Excluded = {
   [21522] = "not on Forever: Treasure of the Timeless One (Silithus)", -- Shadowsong's Sorrow
   [21523] = "not on Forever: Treasure of the Timeless One (Silithus)", -- Fang of Korialstrasz
   [22725] = "not on Forever: A Humble Offering (Silithus)", -- Band of Cenarius
+  -- Season of Discovery item, not in Forever; prepped-sim triage 2026-12-06 (SimGear has them as client Tailoring crafts)
+  [210781] = "not on Forever: Season of Discovery Tailoring", -- Phoenix Bindings
+  [215365] = "not on Forever: Season of Discovery Tailoring", -- Invoker's Mantle
+  [215366] = "not on Forever: Season of Discovery Tailoring", -- Invoker's Cord
 }
 
 -- Enchant recipes Prepped never recommends, lists or counts, by enchant spell ID (SimGear EnchantData's

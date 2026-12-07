@@ -68,13 +68,49 @@ local function place(opts, pl)
   return b > 0 and p / b or nil, math.min(p, b) - math.min(n(worn[inv]), b)
 end
 
+-- With sim rankings: one place against its BiS ({ diff, tie, estimated } from Sim.versus) and the DPS gained over
+-- the item worn there (a tie counts as the best set's own: 0). nil with no BiS there or nothing to compare.
+local function simPlace(opts, pl)
+  local bis, ids, inv = opts.bis, opts.bisIDs or {}, pl.inv
+  local wornIDs = opts.wornIDs or {}
+  local tid, tpts = ids[inv], bis[inv]
+  if inv == 17 and not tid then tid, tpts = ids[16], bis[16] end -- an off hand against a two-hand BiS
+  if pl.twoHand and ids[17] then tpts = n(bis[16]) + n(bis[17]) end
+  if not tid then return nil end
+  local target = { id = tid, points = n(tpts) }
+  local v = ns.Sim.versus(opts.sim, inv, { id = opts.id, points = pl.points }, target)
+  if not v then return nil end
+  local wornPts = pl.twoHand and (n(opts.worn[16]) + n(opts.worn[17])) or n(opts.worn[inv])
+  local wv = ns.Sim.versus(opts.sim, inv, { id = wornIDs[inv], points = wornPts }, target)
+  local function eff(x) return x.tie and 0 or x.diff end
+  return v, (pl.worn or not wv) and 0 or eff(v) - eff(wv)
+end
+
+local function evaluateSim(opts)
+  local best
+  for _, pl in ipairs(opts.places or {}) do
+    local v, gain = simPlace(opts, pl)
+    if v and (not best or gain > best.gainDPS) then
+      best = { sim = true, diff = v.diff, tie = v.tie, estimated = v.estimated, gainDPS = gain, inv = pl.inv, worn = pl.worn,
+        dps = opts.sim.run.dps }
+    end
+  end
+  if not best then return nil end
+  if best.gainDPS > 0 then best.gain = best.gainDPS / best.dps end
+  return best
+end
+
 -- opts: places ({ inv, points, twoHand?, offHand?, worn?, setGain? }: where the item can go, its
 -- points there, whether it is the item worn there, and the set bonus points equipping it there adds
 -- or loses), bis and worn ({[inv] = points}), wornTwoHand, total (readiness points at full BiS),
 -- id and bisIDs ({[inv] = item ID}) so a BiS ring or trinket is measured against itself.
 -- Returns { pct, gain (fraction of readiness, nil unless an upgrade), inv, worn } for the best place,
 -- or nil when the spec has no BiS for the slot.
+-- With opts.sim ({ run, perPoint }) and wornIDs ({[inv] = item ID}): sim rankings instead, { sim, diff (DPS
+-- against the slot's BiS), tie, estimated, gain (fraction of the best set's DPS over the worn item, nil unless
+-- an upgrade), gainDPS, dps, inv, worn }.
 function Tooltip.evaluate(opts)
+  if opts.sim then return evaluateSim(opts) end
   local best
   for _, pl in ipairs(opts.places or {}) do
     local pct, delta = place(opts, pl)
@@ -110,8 +146,26 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 
 -- The tooltip text. label: a spec's short name, for the other spec's line; nil for the active one.
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
+local function simLine(who, r, arrow)
+  local s = "Prepped" .. who .. ": "
+  if r.tie then
+    local d = ns.Sim.dpsText(r.diff)
+    s = s .. "≈ BiS" .. (d ~= "0 DPS" and (" (" .. d .. ")") or "")
+  elseif r.estimated then s = s .. ns.Sim.text(r.diff, r.dps, false, true) .. " vs BiS (estimated from weights)"
+  elseif r.diff == 0 then s = s .. "BiS"
+  else s = s .. ns.Sim.text(r.diff, r.dps) .. " vs BiS (" .. ns.Sim.dpsText(r.diff) .. ")" end
+  if r.worn then
+    s = s .. " · worn"
+  elseif Tooltip.isUpgrade(r) then
+    s = s .. " · " .. ns.Sim.text(r.gainDPS, r.dps) .. " DPS"
+    if arrow then s = arrow .. s end
+  end
+  return s
+end
+
 function Tooltip.line(label, r, arrow)
   local who = label and (" (" .. label .. ")") or ""
+  if r and r.sim then return simLine(who, r, arrow) end
   if not r or not r.pct then return "Not scored by Prepped" .. who end
   local s = "Prepped" .. who .. ": " .. string.format("%d%%", math.floor(math.max(r.pct, 0) * 100 + 0.5)) .. " of BiS"
   if r.worn then

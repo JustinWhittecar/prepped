@@ -9,12 +9,18 @@ Blackhand's Breadth and ranged hit.
 
 ### Added
 
+- Near ties in the sim rankings: when a set within 2 DPS of the sim's best keeps gear you already
+  wear, BiS keeps your pieces, as an exact tie already goes to what you wear. Those pieces show as
+  "≈ BiS (-x DPS)" and the sim's own picks for those slots as "≈ BiS", so neither reads as an
+  upgrade on the other. Your own picks still win their slots.
 - Option "Exclude Nexus Crystal enchants": enchant to-dos suggest the best enchant that needs no Nexus
   Crystal (Greater Agility on hands instead of Superior Agility, for example). A Nexus enchant you
   already wear still counts. Off by default, so BiS stays BiS.
 
 ### Changed
 
+- A sim tie that rounds to 0 DPS reads plain "≈ BiS" in tooltips and the slot panel, without
+  "(0 DPS)".
 - Scoring follows SimGear Forever 0.19.2-rc1 (was 0.16.0), and the backup data that ships with
   Prepped, used when SimGear isn't installed, is rebuilt from it.
 - A weapon's "on hit" or "equip" effect (Thrash Blade's extra swing, for example) counts in the main

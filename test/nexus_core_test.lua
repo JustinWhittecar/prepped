@@ -25,6 +25,16 @@ ns.cdb.filters.nexus = true
 ns.Core.changed(true)
 T.eq("hands to-do without Nexus", handsTodo(), "Greater Agility on hands")
 
+-- The to-dos rank through Core.enchantRanking, on SimGear's enchant sims where the spec has them (Feral cat at 60
+-- does): the option filters that ranking for the to-dos. Core.enchantRanking itself stays whole, because
+-- tools/sim_export.lua hands prepped-sim every enchant and tags the Nexus ones instead.
+local sims = ns.Core.data().enchants
+T.eq("Feral cat has enchant sims at 60", type(sims) == "table" and type(sims[60]) == "table"
+  and type(sims[60].FERAL_CAT) == "table", true)
+local ranked = ns.Core.enchantRanking("FERAL_CAT", "hands")
+T.eq("enchantRanking keeps Superior Agility with the option on", ranked.best and ranked.best.row.spell, 25080)
+T.eq("skipped ranking's best is Greater Agility", ns.Nexus.skip(ranked).best.row.spell, 20012)
+
 -- Gloves already wearing Superior Agility (enchant 2564) count in full: nothing to do on hands, the row at 100%.
 local gloves
 for id, item in pairs(ns.Core.data().items) do

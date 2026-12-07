@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Rank.lua", "Bis.lua", "Tooltip.lua")
+local ns = T.load({}, "Rank.lua", "Sim.lua", "Bis.lua", "Tooltip.lua")
 local TT = ns.Tooltip
 
 -- Where an item can go -----------------------------------------------------------------------------
@@ -136,6 +136,60 @@ T.eq("no arrow when worn", TT.line(nil, { pct = 1, worn = true, gain = 0.1 }, "^
 T.eq("isUpgrade", TT.isUpgrade({ pct = 0.5, gain = 0.01 }), true)
 T.eq("isUpgrade: tiny gain", TT.isUpgrade({ pct = 0.5, gain = 0.0004 }), false)
 T.eq("isUpgrade: unscored", TT.isUpgrade(nil), false)
+
+-- Sim rankings (opts.sim = { run, perPoint }; fixture best set 600 DPS): the item's DPS difference from the slot's
+-- BiS as % of the best set's DPS with the raw DPS, and an upgrade's DPS gain over what you wear. A tie (≈ BiS)
+-- counts as the best set's own, so it never gains on a BiS or another tie. Items the sim didn't rank are
+-- estimated from weight points (perPoint DPS each).
+assert(loadfile("test/fixtures/SimRankings.lua"))("Prepped", ns)
+local sim = { run = ns.Sim.run(ns.SimRankings, "FERAL_CAT"), perPoint = 1.5 }
+local function simEval(id, points, wornID, wornPts, extra)
+  local o = { sim = sim, id = id, bis = { [1] = 40 }, bisIDs = { [1] = 101 }, worn = { [1] = wornPts }, wornIDs = { [1] = wornID },
+    total = 1000, places = { { inv = 1, points = points, worn = wornID == id } } }
+  for k, v in pairs(extra or {}) do o[k] = v end
+  return TT.evaluate(o)
+end
+r = simEval(104, 30, 999, 20) -- worn: unranked, estimated (20 - 40) * 1.5 = -30 DPS
+T.eq("sim diff", r.diff, -12)
+T.near("sim gain over the worn item", r.gain, 18 / 600)
+T.eq("sim line", TT.line(nil, r, "^ "), "^ Prepped: -2% vs BiS (-12 DPS) · +3% DPS")
+T.eq("sim upgrade", TT.isUpgrade(r), true)
+r = simEval(103, 39, 101, 40)
+T.eq("tie line", TT.line(nil, r, "^ "), "Prepped: ≈ BiS (-0.6 DPS)")
+T.eq("a tie over the worn BiS: no arrow", TT.isUpgrade(r), false)
+r = simEval(103, 39, 104, 30)
+T.eq("a tie over a worse worn item: an upgrade", TT.line(nil, r, "^ "), "^ Prepped: ≈ BiS (-0.6 DPS) · +2% DPS")
+r = simEval(999, 38, 104, 30) -- (38 - 40) * 1.5 = -3 DPS, estimated
+T.eq("estimated line", TT.line(nil, r, "^ "), "^ Prepped: ~-1% vs BiS (estimated from weights) · +1.5% DPS")
+r = simEval(104, 30, 104, 30)
+T.eq("worn sim line", TT.line(nil, r, "^ "), "Prepped: -2% vs BiS (-12 DPS) · worn")
+T.eq("worn: no arrow", TT.isUpgrade(r), false)
+r = simEval(101, 40, 104, 30)
+T.eq("the BiS itself", TT.line(nil, r, "^ "), "^ Prepped: BiS · +2% DPS")
+-- Rings: replaces the worn ring it gains most on.
+r = TT.evaluate({ sim = sim, id = 303, bis = { [11] = 20, [12] = 20 }, bisIDs = { [11] = 301, [12] = 302 },
+  worn = { [11] = 20, [12] = 14 }, wornIDs = { [11] = 301, [12] = 304 }, total = 1000,
+  places = { { inv = 11, points = 19 }, { inv = 12, points = 19 } } })
+T.eq("ring replaces the weaker", r.inv, 12)
+T.eq("ring line", TT.line(nil, r), "Prepped: ≈ BiS (-1.2 DPS) · +1.5% DPS")
+
+-- A tie that rounds to 0 DPS reads plain ≈ BiS, without "(0 DPS)".
+T.eq("tie at 0 DPS", TT.line(nil, { sim = true, tie = true, diff = 0.02, dps = 600 }), "Prepped: ≈ BiS")
+
+-- A near tie in force (sim.near: worn head 104 swapped in for the best set's 101 at -1.8 DPS as a set; its own row
+-- is -12): the swapped-in item reads ≈ BiS with the alternative's DPS, the best set's own item plain ≈ BiS, and
+-- neither is an upgrade on the other.
+local nearSim = { run = sim.run, perPoint = 1.5, best = { [1] = 101 }, near = { diff = -1.8, swap = { [1] = 104 } } }
+local function nearEval(id, points)
+  return TT.evaluate({ sim = nearSim, id = id, bis = { [1] = 30 }, bisIDs = { [1] = 104 }, worn = { [1] = 30 }, wornIDs = { [1] = 104 },
+    total = 1000, places = { { inv = 1, points = points, worn = id == 104 } } })
+end
+T.eq("near: the worn swapped-in item", TT.line(nil, nearEval(104, 30), "^ "), "Prepped: ≈ BiS (-1.8 DPS) · worn")
+r = nearEval(101, 40)
+T.eq("near: the best set's item", TT.line(nil, r, "^ "), "Prepped: ≈ BiS")
+T.eq("near: the best set's item no arrow", TT.isUpgrade(r), false)
+r = nearEval(103, 39)
+T.eq("near: a ≈ row", TT.line(nil, r, "^ "), "Prepped: ≈ BiS (+1.2 DPS)")
 
 -- An item you already have: where it is, in place of where it drops --------------------------------------
 T.eq("in your bags", TT.ownedLine("bags"), "In your bags")
