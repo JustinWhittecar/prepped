@@ -13,6 +13,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   rankings header says so. Holy ranks for the group healer, Discipline for the tank healer; a
   setup's "Tank" box switches it. Holy Paladins and Restoration Shamans and Druids keep SimGear's
   weights.
+- Sim rankings for Feral bear tanks, once its prepped-sim run lands: BiS, tooltips and the slot
+  panel rank bear gear by how much damage it takes (TMI) tanking a boss model built from UBRS boss
+  kills, among sets that hold enough threat, and show each item's difference from BiS as "% less
+  damage taken". Gear whose set can't hold threat reads "Below floor". Protection Warriors and
+  Paladins keep SimGear's weights.
 
 ## [0.11.0-beta] - 2026-12-07
 
