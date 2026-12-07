@@ -4,6 +4,13 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Fixed
+
+- To-dos with exactly the same gain could swap places as other to-dos came and went (Lesser Arcanum of Voracity
+  read "on legs" first for Feral cat and "on head" first for Beast Mastery). Equal to-dos now follow the same rule
+  as every other ranking: an item before an enchant, then the lower item or spell ID, then the lower slot. The
+  arcanum reads head first, and Agility on back comes before Agility on neck.
+
 ## [0.11.0-beta] - 2026-12-07
 
 Simulated rankings for Feral cat, SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal
