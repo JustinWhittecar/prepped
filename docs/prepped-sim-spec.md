@@ -209,7 +209,7 @@ ns.SimRankings[SPEC] = { [tier] = { [encounter] = {
 rule: a `near` alternative takes BiS in place of the best set when the player wears every item in its `swap` (a ring or
 trinket in either of its slots); when several apply, the highest `diff` wins. Prepped also enforces the 2 DPS bound
 (`Sim.NEAR_DPS`), so data with a wider one never applies. Each metric has its own window (`Sim.METRICS[m].near`): 2 for
-DPS and HPS, and prepped-sim's `NearTMI` for a tank (provisional, pending the owner; prepped-sim SPEC §6 "Tanks"). The player's own picks still override it slot by slot, and
+DPS and HPS, and prepped-sim's `NearTMI`, 20 TMI, for a tank (provisional, pending the owner; prepped-sim SPEC §6 "Tanks"). The player's own picks still override it slot by slot, and
 an item the filters hide is still dropped.
 
 **Display**

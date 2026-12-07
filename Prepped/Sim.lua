@@ -148,7 +148,7 @@ Sim.METRICS = {
   },
   -- near: prepped-sim's NearTMI (its SPEC §6 "Tanks"; provisional, pending the owner).
   tmi = {
-    unit = "TMI", field = "tmi", relative = true, near = 25, gainWords = "less damage taken",
+    unit = "TMI", field = "tmi", relative = true, near = 20, gainWords = "less damage taken",
     legend = "% less damage taken vs BiS",
     legendHelp = "% less damage taken vs BiS: the worn item's difference in TMI (a measure of the damage spikes a tank "
       .. "takes, net of healing; lower is better) from the slot's BiS, as a share of the best set's TMI, with the rest of "
