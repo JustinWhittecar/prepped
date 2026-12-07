@@ -954,6 +954,7 @@ local function enchantPart(spec, set, worn)
       if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
       local bestName = r.best and ns.Enchants.shortName(r.best.row)
+      local spell = r.best and r.best.row.spell -- the to-do's tie-break (Readiness.compute)
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)
       local h, known = 0, true
@@ -972,6 +973,13 @@ local function enchantPart(spec, set, worn)
       local options, simTarget, simPoints = simEnchants(sim, s, full)
       if simTarget then
         best, bestName = simPoints, simTarget.name
+        spell = nil -- the slot's own recipe for the sim's enchant (one enchant ID can serve several slots)
+        for _, e in ipairs(full.list) do if not spell and e.row.enchant == simTarget.id then spell = e.row.spell end end
+        for _, row in ipairs(ns.EnchantData.rows) do
+          if not spell and row.enchant == simTarget.id and (row.slot == s.key or (s.key == "twohand" and row.slot == "weapon")) then
+            spell = row.spell
+          end
+        end
         local wornOpt
         for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
         if simTarget.tie then
@@ -985,7 +993,8 @@ local function enchantPart(spec, set, worn)
         h = math.min(h, best)
         have, max = have + h, max + best
         if best - h > 0 then
-          todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant" }
+          todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant",
+            spell = spell }
         end
         local shown
         if options then

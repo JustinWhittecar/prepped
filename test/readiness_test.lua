@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Readiness.lua")
+local ns = T.load({}, "Rank.lua", "Readiness.lua")
 local R = ns.Readiness
 
 -- BiS gear but no enchants or consumables: gear is only its share of the total, not 100%.
