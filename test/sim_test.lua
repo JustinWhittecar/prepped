@@ -258,4 +258,14 @@ local nearScore = S.score(nearSim, nearSim.best, function(id) return weights[id]
 T.eq("near: score the swapped-in item", nearScore(104, HEAD), 600)
 T.eq("near: score the best's item", nearScore(101, HEAD), 600)
 
+-- A swap value of 0 leaves the slot empty (the off hand beside a two-hander): it applies only when that slot is
+-- empty, and withNear clears it.
+local zeroCase = { best = { [16] = 506, [17] = 701 }, near = { { diff = -1, swap = { [16] = 505, [17] = 0 } } } }
+T.eq("near 0: the slot empty", S.near(zeroCase, { [16] = 505 }).diff, -1)
+T.eq("near 0: something in the slot", S.near(zeroCase, { [16] = 505, [17] = 701 }), nil)
+T.eq("near 0: the rest not worn", S.near(zeroCase, {}), nil)
+withNear = S.withNear(zeroCase.best, zeroCase.near[1], {})
+T.eq("with near 0: the slot cleared", withNear[17], nil)
+T.eq("with near 0: the rest swapped", withNear[16], 505)
+
 T.done()

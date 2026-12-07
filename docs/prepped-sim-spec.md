@@ -181,7 +181,9 @@ ns.SimRankings = { [SPEC] = { [tier] = { [encounter] = {
 ```
 - `cases[i].filters`: the gear-filter combinations (sorted names joined by `+`) the case covers; `cases[1]` is the reference.
 - `best`: inventory slot to item ID (rings 11/12, trinkets 13/14, weapons 16/17, relic 18).
-- `near[j].swap`: only the slots that differ from `best`, numbered as in `best`. `near[j].diff`: the alternative's DPS
+- `near[j].swap`: only the slots that differ from `best`, numbered as in `best`. An item ID of **0 leaves the slot
+  empty** (the off hand beside a two-hander): the alternative then applies only when that slot is empty. Prepped also
+  empties the off hand when a two-hander is swapped into the main hand, as a fallback. Up to 8 alternatives per case. `near[j].diff`: the alternative's DPS
   minus best's (≤ 0, rounded to 0.1).
 
 **Tie rule.** Ties go to the lower item ID, but an item the player wears wins a tie. A **near tie** follows the same

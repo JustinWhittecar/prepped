@@ -84,10 +84,13 @@ end
 Sim.NEAR_DPS = 2
 
 -- Whether you wear every item in a swap ({ [inv] = id }): worn[inv], or the other slot for a ring or trinket.
+-- An id of 0 leaves its slot empty (the off hand beside a two-hander): it matches only an empty slot.
 local function wearsAll(swap, worn)
   if not next(swap) then return false end
   for inv, id in pairs(swap) do
-    if worn[inv] ~= id and not (PARTNER[inv] and worn[PARTNER[inv]] == id) then return false end
+    if id == 0 then
+      if worn[inv] then return false end
+    elseif worn[inv] ~= id and not (PARTNER[inv] and worn[PARTNER[inv]] == id) then return false end
   end
   return true
 end
@@ -108,12 +111,13 @@ function Sim.near(case, worn)
 end
 
 -- best ({ [inv] = id }, a case's best set) with a near tie's swap over it, a new table; best itself without one.
--- items: { [id] = { slot } }. A two-hander swapped into the main hand empties the off hand.
+-- items: { [id] = { slot } }. A swap id of 0 empties its slot; a two-hander swapped into the main hand empties the
+-- off hand too, as a fallback for data that doesn't say so.
 function Sim.withNear(best, alt, items)
   if not alt then return best end
   local out = {}
   for inv, id in pairs(best or {}) do out[inv] = id end
-  for inv, id in pairs(alt.swap) do out[inv] = id end
+  for inv, id in pairs(alt.swap) do out[inv] = id ~= 0 and id or nil end
   local main = alt.swap[16] and items and items[alt.swap[16]]
   if main and main.slot == "INVTYPE_2HWEAPON" and not alt.swap[17] then out[17] = nil end
   return out
