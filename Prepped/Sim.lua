@@ -141,12 +141,32 @@ function Sim.perPoint(run, pointsOf)
   return sxy / sxx
 end
 
+-- With a near tie in force (sim.near, sim.best): in a slot it swaps (a ring or trinket in either slot), its item
+-- and the best set's item it replaced as ≈ rows at their DPS against the best set: the alternative's diff and 0.
+local function nearRow(sim, inv, id)
+  local near = sim.near
+  if not (near and id) then return nil end
+  for s, sid in pairs(near.swap) do
+    if s == inv or PARTNER[s] == inv then
+      if sid == id then return { delta = near.diff, tie = true } end
+      if sim.best and sim.best[s] == id then return { delta = 0, tie = true } end
+    end
+  end
+  return nil
+end
+
 -- item against target in slot inv (each { id, points }): { diff (DPS), tie, estimated }. Both ranked: the
 -- difference of their rows, ≈ when the item's row is and the target is a best-set item (its row at 0 or ≈).
 -- Otherwise estimated: the weight points' difference at sim.perPoint DPS each. nil when it can't be told.
+-- With a near tie in force (sim.near: Sim.near's alternative, sim.best: the case's best set), its swapped-in
+-- items and the best set's items they replaced are all ≈ BiS: against each other (or themselves) each reads its
+-- own DPS against the best set (the alternative's diff, 0); other items measure against them as such ≈ rows.
 function Sim.versus(sim, inv, item, target)
+  local na, nb = nearRow(sim, inv, item.id), nearRow(sim, inv, target.id)
+  -- The near tie's item and the one it replaced: each ≈ BiS at its own DPS against the best set.
+  if na and nb then return { diff = na.delta, tie = true } end
   if item.id == target.id then return { diff = 0 } end
-  local a, b = Sim.row(sim.run, inv, item.id), Sim.row(sim.run, inv, target.id)
+  local a, b = na or Sim.row(sim.run, inv, item.id), nb or Sim.row(sim.run, inv, target.id)
   if a and b then
     return { diff = a.delta - b.delta, tie = (a.tie and (b.delta == 0 or b.tie)) or nil }
   end

@@ -69,6 +69,21 @@ local _, auto = ns.Core.pickChoices(SPEC, 3, 15)
 T.eq("auto has the near tie", auto, swap[3])
 ns.Core.setPick(SPEC, 3, nil)
 
+-- The display reads the near tie in force: the sim info the slot panel and tooltips get carries it, and the pick
+-- menu shows the best set's own item as ≈ BiS beside the swapped-in BiS (its own row, -10 DPS, would say -1.7%).
+local sim = ns.Core.simFor(SPEC, ns.Core.weightSetFor(SPEC))
+T.eq("sim info carries the near tie", sim.near and sim.near.diff, -1.8)
+T.eq("and the best set", sim.best and sim.best[3], best[3])
+local texts = {}
+for _, c in ipairs(ns.Core.pickChoices(SPEC, 3, 15)) do texts[c.id] = c.simText end
+T.eq("pick menu: the swapped-in BiS", texts[swap[3]], "BiS")
+T.eq("pick menu: the best set's item", texts[best[3]], "≈ BiS")
+T.eq("pick menu: others against the swapped-in item at its -1.8", texts[third[3]], "-3%")
+wear({})
+sim = ns.Core.simFor(SPEC, ns.Core.weightSetFor(SPEC))
+T.eq("swap not worn: no near tie in the sim info", sim.near, nil)
+wear({ [3] = swap[3], [8] = swap[8], [9] = swap[9] })
+
 -- A swapped-in item the filters hide is dropped, as a hidden best-set item is: weights fill the slot.
 local hiddenBy = ns.Bis.hiddenBy
 ns.Bis.hiddenBy = function(id, ...) if id == swap[9] then return "pvp" end return hiddenBy(id, ...) end

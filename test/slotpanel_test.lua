@@ -222,6 +222,16 @@ do
   T.eq("sim: tie at 0 DPS detail", detailText(h):match("Worn: [^|]*"), "Worn: Twin Helm (≈ BiS) ")
   sim = saved
 end
+-- A near tie in force (slotData.sim.near: the worn head 104 swapped into BiS for the best set's 101, -1.8 DPS as
+-- a set): the worn BiS reads ≈ BiS with the alternative's DPS, not plain BiS.
+do
+  local saved = sim
+  sim = { run = saved.run, perPoint = 1.5, best = { [1] = 101 }, near = { diff = -1.8, swap = { [1] = 104 } } }
+  h = simRow(1, { [1] = b(104, "Near Helm Set", 30) }, { [1] = { id = 104, name = "Near Helm Set", points = 30 } })
+  T.eq("sim near: worn swapped-in BiS", h.pctText, "≈ BiS")
+  T.eq("sim near: detail", detailText(h):match("Worn: [^|]*"), "Worn: ★ Near Helm Set (≈ BiS, -1.8 DPS) ")
+  sim = saved
+end
 -- A BiS worth nothing in weights (Wolfshead Helm's effect) still has its sim difference.
 h = simRow(1, { [1] = b(101, "Wolfshead", 0) }, { [1] = { id = 104, name = "Old Helm", points = 30 } })
 T.eq("sim: zero-point BiS still compared", h.pctText, "-2%")

@@ -563,7 +563,8 @@ local function bisFor(spec, set, auto)
 end
 
 -- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
--- point, for items the sim didn't rank) }, or nil without them.
+-- point, for items the sim didn't rank) }, or nil without them. With a near tie in force (it is in BiS),
+-- also near (Sim.near's alternative) and best (the filter case's best set), for Sim.versus.
 local function simFor(spec, set)
   if not set.sim then return nil end
   if set.simInfo == nil then
@@ -574,7 +575,9 @@ local function simFor(spec, set)
       return points(id, inv == 17 and ns.Score.inOffHand(item) or item, set.ws)
     end) }
   end
-  return set.simInfo
+  local near, case = nearFor(set)
+  if not near then return set.simInfo end
+  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, near = near, best = case.best }
 end
 Core.simFor = simFor
 

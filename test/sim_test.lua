@@ -226,4 +226,36 @@ withNear = S.withNear({ [16] = 506, [17] = 701 }, { diff = -1, swap = { [16] = 5
 T.eq("with near: a two-hander", withNear[16], 505)
 T.eq("with near: empties the off hand", withNear[17], nil)
 
+-- With a near tie in force (sim.near, the alternative in BiS, and sim.best, the case's best set): in a slot it
+-- swaps, its item and the best set's item it replaced both read ≈ BiS, each at its DPS against the best set (the
+-- alternative's diff, and 0), whichever of them is the target. Others measure against the swapped-in item as a ≈
+-- row at the alternative's diff.
+local nearSim = { run = run, perPoint = 1.5, best = { [1] = 101, [11] = 301, [12] = 302 },
+  near = { diff = -1.8, swap = { [1] = 104, [11] = 304 } } }
+local function nvs(inv, id, pts, tid, tpts) return S.versus(nearSim, inv, { id = id, points = pts }, { id = tid, points = tpts }) end
+r = nvs(1, 104, 30, 104, 30)
+T.eq("near: swapped-in item against itself", r.diff, -1.8)
+T.eq("near: swapped-in item ≈", r.tie, true)
+r = nvs(1, 101, 40, 104, 30)
+T.eq("near: the best's item", r.diff, 0)
+T.eq("near: the best's item ≈", r.tie, true)
+r = nvs(1, 104, 30, 101, 40)
+T.eq("near: swapped-in item against the best's", r.diff, -1.8)
+T.eq("near: swapped-in item against the best's ≈", r.tie, true)
+r = nvs(1, 103, 39, 104, 30)
+T.near("near: a ≈ row against the swapped-in item", r.diff, 1.2)
+T.eq("near: a ≈ row stays ≈", r.tie, true)
+r = nvs(1, 999, 30, 104, 30)
+T.eq("near: unranked still estimated", r.estimated, true)
+r = nvs(12, 304, 14, 304, 14)
+T.eq("near: a ring in the other slot", r.diff, -1.8)
+T.eq("near: ring ≈", r.tie, true)
+T.eq("near: the best's ring it replaced", nvs(12, 301, 20, 304, 14).tie, true)
+r = nvs(1, 104, 30, 104, 30)
+T.eq("near: dps text", S.dpsText(r.diff), "-1.8 DPS")
+-- Points for Equip best and the pick menu: the swapped-in item ties the best's, so what you wear wins.
+local nearScore = S.score(nearSim, nearSim.best, function(id) return weights[id] end)
+T.eq("near: score the swapped-in item", nearScore(104, HEAD), 600)
+T.eq("near: score the best's item", nearScore(101, HEAD), 600)
+
 T.done()

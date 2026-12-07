@@ -176,6 +176,21 @@ T.eq("ring line", TT.line(nil, r), "Prepped: ≈ BiS (-1.2 DPS) · +1.5% DPS")
 -- A tie that rounds to 0 DPS reads plain ≈ BiS, without "(0 DPS)".
 T.eq("tie at 0 DPS", TT.line(nil, { sim = true, tie = true, diff = 0.02, dps = 600 }), "Prepped: ≈ BiS")
 
+-- A near tie in force (sim.near: worn head 104 swapped in for the best set's 101 at -1.8 DPS as a set; its own row
+-- is -12): the swapped-in item reads ≈ BiS with the alternative's DPS, the best set's own item plain ≈ BiS, and
+-- neither is an upgrade on the other.
+local nearSim = { run = sim.run, perPoint = 1.5, best = { [1] = 101 }, near = { diff = -1.8, swap = { [1] = 104 } } }
+local function nearEval(id, points)
+  return TT.evaluate({ sim = nearSim, id = id, bis = { [1] = 30 }, bisIDs = { [1] = 104 }, worn = { [1] = 30 }, wornIDs = { [1] = 104 },
+    total = 1000, places = { { inv = 1, points = points, worn = id == 104 } } })
+end
+T.eq("near: the worn swapped-in item", TT.line(nil, nearEval(104, 30), "^ "), "Prepped: ≈ BiS (-1.8 DPS) · worn")
+r = nearEval(101, 40)
+T.eq("near: the best set's item", TT.line(nil, r, "^ "), "Prepped: ≈ BiS")
+T.eq("near: the best set's item no arrow", TT.isUpgrade(r), false)
+r = nearEval(103, 39)
+T.eq("near: a ≈ row", TT.line(nil, r, "^ "), "Prepped: ≈ BiS (+1.2 DPS)")
+
 -- An item you already have: where it is, in place of where it drops --------------------------------------
 T.eq("in your bags", TT.ownedLine("bags"), "In your bags")
 T.eq("in your bank", TT.ownedLine("bank"), "In your bank")
