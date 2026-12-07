@@ -36,8 +36,14 @@ local WANT = {
   ENHANCEMENT_DUNGEON = { 272432, 22395, 23199, 228176 },
   ENHANCEMENT_DW = { 272432, 22395, 23199, 228176 },
   ENHANCEMENT_DW_DUNGEON = { 272432, 22395, 23199, 228176 },
-  RESTORATION = { 279249, 249398, 272431 },
+  RESTORATION = { 249398, 272431 },
 }
+-- Totem of Urgency takes a raid reagent (274030, Malleable Essence of Nature), as the epic Enchanting idols do, so
+-- it is never a Pre-raid target. Its override stays, so a player who picks it still sees its worth.
+local excluded = ns.Excluded
+T.eq("Totem of Urgency excluded as a raid reagent", type(excluded[279249]), "string")
+T.eq("Urgency keeps its Restoration value", (ns.Core.bisReport("RESTORATION", { 279249 }).items[279249] or {}).points, 6)
+
 for spec, order in pairs(WANT) do
   local bis, pts = report(spec)
   T.eq(spec .. ": BiS relic", bis, order[1])
@@ -49,7 +55,7 @@ for spec, order in pairs(WANT) do
   local listed = {}
   for _, id in ipairs(order) do listed[id] = true end
   for id, name in pairs(TOTEMS) do
-    if not listed[id] then T.eq(spec .. ": " .. name .. " stays 0", pts[id], 0) end
+    if not listed[id] and not excluded[id] then T.eq(spec .. ": " .. name .. " stays 0", pts[id], 0) end
   end
 end
 

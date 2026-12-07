@@ -10,8 +10,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   Each totem's effect is now valued per spec (Prepped's estimates, with shares from a wowsims Forever run; see
   data/Overrides.lua): Elemental's BiS relic is the classic Totem of the Storm (+33 Lightning Bolt and Chain
   Lightning damage), then Burning Totem; Enhancement's is Totem of the Maelstrom, then Totem of Rage;
-  Restoration's is Totem of Urgency, then Polished Driftwood Icon and Tidal Totem. Totems no spec gains from
-  (Totem of Sustaining, Totem of Ancestral Protection, Totem of Charged Flames) stay at 0.
+  Restoration's is Polished Driftwood Icon, then Tidal Totem. Totems no spec gains from (Totem of Sustaining,
+  Totem of Ancestral Protection, Totem of Charged Flames) stay at 0.
+- Totem of Urgency takes a raid reagent (Malleable Essence of Nature), as Idol of Swiftness and Idol of the Ursine
+  Twins do, so Prepped no longer suggests it as a Pre-raid target.
 
 ## [0.11.0-beta] - 2026-12-07
 

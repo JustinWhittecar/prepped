@@ -85,7 +85,7 @@ ns.EffectOverrides[22395] = { specStats = forSpecs(ELE, { SpellPower = 3.5 }), a
 -- Weapon, at half the chance. Enhancement only (the talent): measured +6.4 DPS, 6 / 0.196 = 30 attack power.
 ns.EffectOverrides[272432] = { ap = forSpecs(ENH, 30) }
 -- Totem of Urgency: +4% crit on Lesser Healing Wave: 4% x 0.5 x 30% = 0.6% more healing, 2.4 per second = 6
--- healing power.
+-- healing power. Never a Pre-raid target (data/Excluded.lua: a raid reagent), but valued for a player's own pick.
 ns.EffectOverrides[279249] = { specStats = { RESTORATION = { HealingPower = 6 } } }
 -- Polished Driftwood Icon: 8% of mana regeneration continues while casting: 8% x 15 x 144 s = 173 mana a fight =
 -- 11 Intellect. (Elemental measured -0.4 DPS: its mana lasts the fight anyway.)

@@ -32,6 +32,7 @@ ns.Excluded = {
   [22380] = "AQ20: The Perfect Poison", -- Simone's Cultivating Hammer
   [279250] = "raid reagent: Malleable Essence of Nature (Hyjal Summit, Barrow Deeps)", -- Idol of Swiftness
   [279251] = "raid reagent: Malleable Essence of Nature (Hyjal Summit, Barrow Deeps)", -- Idol of the Ursine Twins
+  [279249] = "raid reagent: Malleable Essence of Nature (Hyjal Summit, Barrow Deeps)", -- Totem of Urgency
   [22589] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   [22630] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   [22631] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
