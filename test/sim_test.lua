@@ -214,4 +214,16 @@ T.eq("near: several apply, the highest diff", S.near(nearCase, { [3] = 161, [8] 
 T.eq("near: past 2 DPS never applies", S.near(nearCase, { [14] = 403 }), nil)
 T.eq("near: an empty swap never applies", S.near({ near = { { diff = 0, swap = {} } } }, {}), nil)
 
+-- The best set with a near tie's swap over it (for Sim.locked); a two-hander swapped into the main hand empties
+-- the off hand (a swap can't list an empty slot). No alternative: best as it is.
+local withNear = S.withNear(nearCase.best, nearCase.near[2], items)
+T.eq("with near: swapped shoulder", withNear[3], 161)
+T.eq("with near: swapped wrist", withNear[9], 163)
+T.eq("with near: the rest kept", withNear[11], 301)
+T.eq("with near: best untouched", nearCase.best[3], 151)
+T.eq("without near: best", S.withNear(nearCase.best, nil, items), nearCase.best)
+withNear = S.withNear({ [16] = 506, [17] = 701 }, { diff = -1, swap = { [16] = 505 } }, items)
+T.eq("with near: a two-hander", withNear[16], 505)
+T.eq("with near: empties the off hand", withNear[17], nil)
+
 T.done()

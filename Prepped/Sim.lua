@@ -107,6 +107,18 @@ function Sim.near(case, worn)
   return pick
 end
 
+-- best ({ [inv] = id }, a case's best set) with a near tie's swap over it, a new table; best itself without one.
+-- items: { [id] = { slot } }. A two-hander swapped into the main hand empties the off hand.
+function Sim.withNear(best, alt, items)
+  if not alt then return best end
+  local out = {}
+  for inv, id in pairs(best or {}) do out[inv] = id end
+  for inv, id in pairs(alt.swap) do out[inv] = id end
+  local main = alt.swap[16] and items and items[alt.swap[16]]
+  if main and main.slot == "INVTYPE_2HWEAPON" and not alt.swap[17] then out[17] = nil end
+  return out
+end
+
 -- DPS per weight point: the slope through 0 of each ranked row's DPS difference against its weight points
 -- less its slot's best item's (the row at 0). pointsOf(inv, id): an item's weight points, or nil. nil when
 -- nothing can be measured.
