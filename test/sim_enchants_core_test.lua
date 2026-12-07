@@ -28,8 +28,10 @@ local function simWith(enchants)
   ns.Core.changed(true)
 end
 
--- No sim data: exactly as before, Prepped's weights (Superior Agility, a Nexus Crystal recipe, leads hands) and
+-- No sim data (whatever data/SimRankings.lua ships): exactly as before, Prepped's weights (Superior Agility, a Nexus Crystal recipe, leads hands) and
 -- no options on the rows.
+ns.SimRankings = {}
+ns.Core.changed(true)
 T.eq("no sim: hands to-do by weights", todo(10), "Superior Agility on hands")
 T.eq("no sim: no options", row("hands").options, nil)
 local before = row("hands").pct
