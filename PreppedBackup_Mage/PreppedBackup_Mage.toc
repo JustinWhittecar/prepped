@@ -2,7 +2,7 @@
 ## Title: Prepped Backup - Mage
 ## Notes: Prepped's snapshot of SimGear Forever's Mage data, loaded only when SimGear's own can't be read. Leave it enabled.
 ## Author: Justin Dielmann
-## Version: 0.19.2-rc1-2026-12-06
+## Version: 0.19.2-2026-12-07
 ## LoadOnDemand: 1
 
 Data.lua
