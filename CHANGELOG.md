@@ -4,6 +4,16 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Sim rankings for Holy and Discipline Priests, once their prepped-sim runs land: BiS, tooltips and
+  the slot panel rank healer gear by its effective healing per second against healing demand
+  measured from UBRS boss kills, and show each item's difference from BiS in HPS ("-4.2 HPS vs
+  BiS"). It is a model of healing against measured demand, not a full healing sim, and the
+  rankings header says so. Holy ranks for the group healer, Discipline for the tank healer; a
+  setup's "Tank" box switches it. Holy Paladins and Restoration Shamans and Druids keep SimGear's
+  weights.
+
 ## [0.11.0-beta] - 2026-12-07
 
 Simulated rankings for Feral cat, SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal
