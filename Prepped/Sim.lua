@@ -10,10 +10,44 @@ local LIST = { [12] = 11, [14] = 13 }
 local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, enchants, consumables, estimated }), or nil
--- when the sim has none. tier and encounter default to Pre-raid, single target.
-function Sim.run(all, spec, tier, encounter)
+-- when the sim has none. tier and encounter default to Pre-raid, single target. A healer run (role "healer") is keyed
+-- by its healing-demand profile ("tank", "group") in place of the encounter, and has hps in place of dps. class (the
+-- player's class token): a run that names a class is that class's only, since HOLY and RESTORATION are two classes'
+-- spec keys (a Holy Paladin never reads a Holy Priest's run).
+function Sim.run(all, spec, tier, encounter, class)
   local t = type(all) == "table" and all[spec] and all[spec][tier or "preraid"]
-  return t and t[encounter or "single"] or nil
+  local run = t and t[encounter or "single"] or nil
+  if run and class and run.class and run.class ~= class then return nil end
+  return run
+end
+
+-- Whether the spec has any Pre-raid run the class may read: its default weights choice is then the sim.
+function Sim.has(all, spec, class)
+  local t = type(all) == "table" and all[spec] and all[spec].preraid
+  for encounter in pairs(type(t) == "table" and t or {}) do
+    if Sim.run(all, spec, "preraid", encounter, class) then return true end
+  end
+  return false
+end
+
+-- The healing-demand profiles a spec's Pre-raid data ranks against, tank first ({ "tank", "group" }); nil for a
+-- spec with no healer run the class may read.
+local PROFILES = { "tank", "group" }
+function Sim.healerProfiles(all, spec, class)
+  local out = {}
+  for _, p in ipairs(PROFILES) do
+    local run = Sim.run(all, spec, "preraid", p, class)
+    if run and run.role == "healer" then out[#out + 1] = p end
+  end
+  return #out > 0 and out or nil
+end
+
+-- The profile a healer setup ranks against: its own choice (a setup's healProfile, set as its AoE switch is), else
+-- the spec's default: Holy heals the group, Discipline the tank (owner, 2026-12-07); any other spec the group.
+Sim.DEFAULT_PROFILE = { HOLY = "group", DISCIPLINE = "tank" }
+function Sim.healerProfile(spec, chosen)
+  if chosen == "tank" or chosen == "group" then return chosen end
+  return Sim.DEFAULT_PROFILE[spec] or "group"
 end
 
 -- Each run's rows by slot and item, built once.
@@ -47,15 +81,70 @@ local function pct(x)
   return s .. "%"
 end
 
--- A difference in DPS as a share of the best set's: "-1.5%", "≈ BiS" for a tie, "~-3%" (whole percent) when
--- it is estimated from weights.
-function Sim.text(diff, dps, tie, estimated)
+-- A signed figure in a unit: one decimal, none when it's whole: "-12 DPS", "-0.6 DPS", "+6 HPS".
+local function signed(x, unit)
+  local s = string.format("%.1f", x):gsub("%.0$", "")
+  if s == "-0" then s = "0" end
+  if x > 0 and s ~= "0" then s = "+" .. s end
+  return s .. " " .. unit
+end
+
+local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 1) end
+
+-- What a run's figures measure, by its metric (DPS when it names none). Each metric says how its differences read:
+--   unit      the figure's unit
+--   field     where the run keeps its best set's figure
+--   relative  differences read as a share of the best set's figure ("-1.5%"); else as they are ("-4.2 HPS")
+--   legend, legendHelp   the slot panel's legend item and its hover
+--   provenance(run), scope(run)   the header's words after the tier, and the tooltip's scope line; nil: DPS's
+-- A tank's run (milestone 4) adds its metric here ("tmi": lower is better, so its differences read as "3% less damage
+-- taken"), with its own text in place of relative's.
+Sim.METRICS = {
+  dps = {
+    unit = "DPS", field = "dps", relative = true, legend = "% DPS vs BiS",
+    legendHelp = "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, "
+      .. "with the rest of the best set equipped. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim "
+      .. "didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
+  },
+  hps = {
+    unit = "HPS", field = "hps", relative = false, legend = "HPS vs BiS",
+    legendHelp = "HPS vs BiS: the worn item's effective healing per second (overhealing excluded) against the slot's "
+      .. "BiS, with the rest of the best set equipped, healing the demand measured from UBRS boss kills: a model of "
+      .. "healing against measured demand, not a full healing sim. Sets that last the fight on mana and heal the "
+      .. "whole demand rank by how much more they could heal. ≈ BiS: within the sim's noise of the best item. ~N HPS: "
+      .. "an item the sim didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as "
+      .. "Prep % is.",
+    provenance = function(run)
+      return tostring(run.encounter) .. " vs " .. tostring(run.demand) .. ". Model: healing against measured demand, "
+        .. "not a full healing sim"
+    end,
+    scope = function(run)
+      return "vs the best " .. tostring(run.tier) .. " set, healing the " .. tostring(run.profile) .. "'s "
+        .. tostring(run.demand) .. "; full raid buffs, no world buffs; a model of healing against measured demand, not "
+        .. "a full healing sim; assumes the rest of that set is worn, not your own picks"
+    end,
+  },
+}
+
+-- A run's metric (Sim.METRICS); DPS for a run that names none, or none at all.
+function Sim.metric(run)
+  return Sim.METRICS[type(run) == "table" and run.metric or "dps"] or Sim.METRICS.dps
+end
+
+-- The best set's figure in its metric: dps, or a healer's hps.
+function Sim.best(run)
+  return run and run[Sim.metric(run).field]
+end
+
+-- A difference against BiS. In a relative metric (DPS) a share of the best set's figure (best): "-1.5%", "~-3%"
+-- (whole percent) estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS"
+-- for a tie either way. run: whose metric (none: DPS).
+function Sim.text(diff, best, tie, estimated, run)
   if tie then return "≈ BiS" end
-  local x = diff / dps * 100
-  if estimated then
-    local whole = math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 1)
-    return "~" .. pct(whole)
-  end
+  local m = Sim.metric(run)
+  if not m.relative then return estimated and ("~" .. signed(whole(diff), m.unit)) or signed(diff, m.unit) end
+  local x = diff / best * 100
+  if estimated then return "~" .. pct(whole(x)) end
   return pct(x)
 end
 
@@ -179,11 +268,16 @@ function Sim.versus(sim, inv, item, target)
 end
 
 -- A difference in DPS: "-12 DPS", "-0.6 DPS", "+6 DPS".
-function Sim.dpsText(diff)
-  local s = string.format("%.1f", diff):gsub("%.0$", "")
-  if s == "-0" then s = "0" end
-  if diff > 0 and s ~= "0" then s = "+" .. s end
-  return s .. " DPS"
+function Sim.dpsText(diff) return signed(diff, "DPS") end
+
+-- A difference in the run's unit: "-12 DPS", "-4.2 HPS".
+function Sim.diffText(diff, run) return signed(diff, Sim.metric(run).unit) end
+
+-- What an upgrade gains over the worn item, for the tooltip: "+3% DPS" (a share of best), "+2.5 HPS".
+function Sim.gainText(gain, best, run)
+  local m = Sim.metric(run)
+  if m.relative then return Sim.text(gain, best) .. " " .. m.unit end
+  return signed(gain, m.unit)
 end
 
 -- Enchant values (the run's enchants section): a slot's enchants as { id (enchant effect ID), gain (DPS against no
@@ -277,13 +371,13 @@ local SLOT = {
   INVTYPE_SHIELD = 17, INVTYPE_HOLDABLE = 17, INVTYPE_WEAPONOFFHAND = 17,
 }
 
--- Bis.pick's opts.score from the sim: function(id, item, offHand) -> the best set's DPS plus the item's difference
+-- Bis.pick's opts.score from the sim: function(id, item, offHand) -> the best set's DPS (a healer's HPS) plus the item's difference
 -- from best's item in its slot (Sim.versus; a tie counts as 0), twice the DPS for a two-hander (it fills both
 -- hands, so it weighs against a main hand plus an off hand). An off hand beside a best two-hander, or any item
 -- for a slot the case leaves empty, is estimated against an empty slot. 0 when it can't be told. weigh(id, item, offHand):
 -- weight points (item may be nil), for items the sim didn't rank.
 function Sim.score(sim, best, weigh)
-  local dps = sim.run.dps
+  local dps = Sim.best(sim.run)
   return function(id, item, offHand)
     local inv = offHand and 17 or SLOT[item.slot]
     if not inv then return 0 end
@@ -302,12 +396,15 @@ end
 function Sim.provenance(run, setAsideBy)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
   if not run then return "Rankings: estimated from weights" end
+  local m = Sim.metric(run)
   return "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
-    .. tostring(run.tier) .. ", " .. tostring(run.encounter)
+    .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))
 end
 
 -- What a sim difference is measured against, for the item tooltip.
 function Sim.scope(run)
+  local m = Sim.metric(run)
+  if m.scope then return m.scope(run) end
   local fight = (run.encounter or ""):find("single", 1, true) and "single target, 5-min boss" or "4 targets, 1 min"
   return "vs the best " .. tostring(run.tier) .. " set, " .. fight .. ", full raid buffs, no world buffs; "
     .. "assumes the rest of that set is worn, not your own picks"

@@ -15,10 +15,8 @@ local STAR = "★"
 local PICK = "⚑" -- your pick (SlotPanelUI draws it as a lock)
 local NOT_SCORED = "Not scored by Prepped"
 local LEGEND = "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain"
-local SIM_LEGEND = "★ wearing BiS · ⚑ your pick · % DPS vs BiS · readiness gain"
-local SIM_LEGEND_HELP = "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, "
-  .. "with the rest of the best set equipped. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim "
-  .. "didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is."
+-- With sim rankings, the legend names the run's metric (Sim.METRICS: "% DPS vs BiS", a healer's "HPS vs BiS").
+local function simLegend(m) return "★ wearing BiS · ⚑ your pick · " .. m.legend .. " · readiness gain" end
 
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
 
@@ -80,21 +78,26 @@ local function pairTargets(a, c, bis, worn)
   return out
 end
 
--- With sim rankings (sim = { run, perPoint }): the worn item's DPS difference from the target, as % of the
--- best set's DPS. Sets r.simDiff, r.simTie, r.simEstimated, r.pctText and r.simHow (the detail's words).
+-- With sim rankings (sim = { run, perPoint }): the worn item's difference from the target in the run's metric: DPS
+-- as % of the best set's DPS, a healer's HPS as it is (Sim.text). Sets r.simDiff, r.simTie, r.simEstimated,
+-- r.pctText and r.simHow (the detail's words).
 local function simCompare(r, sim, inv, target, w, wornPts)
   local v = ns.Sim.versus(sim, inv, { id = w and w.id, points = wornPts }, { id = target.id, points = target.points })
   -- Wearing the BiS: "BiS", or ≈ BiS when it is a near tie's item (Sim.versus says how far behind the best set).
   if r.isBis and not (v and v.tie) then r.simDiff, r.pctText = 0, "BiS"; return end
   if not v then return end
-  local dps = sim.run.dps
+  local run = sim.run
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
-  r.pctText = ns.Sim.text(v.diff, dps, v.tie, v.estimated)
+  r.pctText = ns.Sim.text(v.diff, ns.Sim.best(run), v.tie, v.estimated, run)
   local vs = r.pinned and " vs your pick" or " vs BiS"
-  if v.tie and ns.Sim.dpsText(v.diff) == "0 DPS" then r.simHow = r.pctText
-  elseif v.tie then r.simHow = r.pctText .. ", " .. ns.Sim.dpsText(v.diff)
+  local diff = ns.Sim.diffText(v.diff, run)
+  -- A metric read as it is (HPS) already says the figure: no second one after it.
+  local relative = ns.Sim.metric(run).relative
+  if v.tie and ns.Sim.diffText(0, run) == diff then r.simHow = r.pctText
+  elseif v.tie then r.simHow = r.pctText .. ", " .. diff
   elseif v.estimated then r.simHow = r.pctText .. vs .. ", estimated from weights"
-  else r.simHow = r.pctText .. vs .. ", " .. ns.Sim.dpsText(v.diff) end
+  elseif relative then r.simHow = r.pctText .. vs .. ", " .. diff
+  else r.simHow = r.pctText .. vs end
 end
 
 -- bop: { [id] = true } for crafts bound on pickup, or nil when unknown.
@@ -144,7 +147,11 @@ function SlotPanel.build(view)
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
   out.provenance = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside)
   if sd.sim then
-    out.legend, out.legendHelp, out.simDps = SIM_LEGEND, SIM_LEGEND_HELP, sd.sim.run.dps
+    local m = ns.Sim.metric(sd.sim.run)
+    -- simBest: the best set's figure in the run's metric (simDps, its older name, for the row colours).
+    out.legend, out.legendHelp = simLegend(m), m.legendHelp
+    out.simBest = ns.Sim.best(sd.sim.run)
+    out.simDps = out.simBest
   else
     out.legend = LEGEND
   end

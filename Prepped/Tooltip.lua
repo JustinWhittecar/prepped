@@ -92,7 +92,7 @@ local function evaluateSim(opts)
     local v, gain = simPlace(opts, pl)
     if v and (not best or gain > best.gainDPS) then
       best = { sim = true, diff = v.diff, tie = v.tie, estimated = v.estimated, gainDPS = gain, inv = pl.inv, worn = pl.worn,
-        dps = opts.sim.run.dps }
+        dps = ns.Sim.best(opts.sim.run), run = opts.sim.run }
     end
   end
   if not best then return nil end
@@ -146,18 +146,21 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 
 -- The tooltip text. label: a spec's short name, for the other spec's line; nil for the active one.
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
+-- r.run: the run whose metric the figures are in (DPS when absent; a healer's HPS read as they are, not as a share).
 local function simLine(who, r, arrow)
   local s = "Prepped" .. who .. ": "
+  local S, run = ns.Sim, r.run
   if r.tie then
-    local d = ns.Sim.dpsText(r.diff)
-    s = s .. "≈ BiS" .. (d ~= "0 DPS" and (" (" .. d .. ")") or "")
-  elseif r.estimated then s = s .. ns.Sim.text(r.diff, r.dps, false, true) .. " vs BiS (estimated from weights)"
+    local d = S.diffText(r.diff, run)
+    s = s .. "≈ BiS" .. (d ~= S.diffText(0, run) and (" (" .. d .. ")") or "")
+  elseif r.estimated then s = s .. S.text(r.diff, r.dps, false, true, run) .. " vs BiS (estimated from weights)"
   elseif r.diff == 0 then s = s .. "BiS"
-  else s = s .. ns.Sim.text(r.diff, r.dps) .. " vs BiS (" .. ns.Sim.dpsText(r.diff) .. ")" end
+  elseif S.metric(run).relative then s = s .. S.text(r.diff, r.dps, false, false, run) .. " vs BiS (" .. S.diffText(r.diff, run) .. ")"
+  else s = s .. S.text(r.diff, r.dps, false, false, run) .. " vs BiS" end
   if r.worn then
     s = s .. " · worn"
   elseif Tooltip.isUpgrade(r) then
-    s = s .. " · " .. ns.Sim.text(r.gainDPS, r.dps) .. " DPS"
+    s = s .. " · " .. S.gainText(r.gainDPS, r.dps, run)
     if arrow then s = arrow .. s end
   end
   return s
