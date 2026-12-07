@@ -40,8 +40,16 @@ local WANT = {
 }
 -- Totem of Urgency takes a raid reagent (274030, Malleable Essence of Nature), as the epic Enchanting idols do, so
 -- it is never a Pre-raid target. Its override stays, so a player who picks it still sees its worth.
-local excluded = ns.Excluded
-T.eq("Totem of Urgency excluded as a raid reagent", type(excluded[279249]), "string")
+local excluded = ns.Core.unavailableItems()
+T.eq("Totem of Urgency excluded as a raid reagent", excluded[279249], true)
+-- Issue #31: one rule for the reagent. No Shaman spec's BiS is crafted from it (Spiritcaller Boots were Elemental's).
+local raidCrafts = ns.SimGear.needsReagent(ns.Core.data().items, ns.RaidReagents)
+for _, spec in ipairs({ "ELEMENTAL", "ELEMENTAL_DUNGEON", "ENHANCEMENT", "ENHANCEMENT_DUNGEON", "ENHANCEMENT_DW",
+  "ENHANCEMENT_DW_DUNGEON", "RESTORATION" }) do
+  local bad = {}
+  for slot, b in pairs(ns.Core.bisReport(spec).slots) do if raidCrafts[b.id] then bad[#bad + 1] = slot .. ":" .. b.name end end
+  T.eq(spec .. ": no BiS needs a raid reagent", table.concat(bad, ", "), "")
+end
 T.eq("Urgency keeps its Restoration value", (ns.Core.bisReport("RESTORATION", { 279249 }).items[279249] or {}).points, 6)
 
 for spec, order in pairs(WANT) do
