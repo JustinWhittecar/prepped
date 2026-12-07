@@ -4,11 +4,20 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
-SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal enchants, and fixes to off-hand weapons,
-Blackhand's Breadth and ranged hit.
+## [0.11.0-beta] - 2026-12-07
+
+Simulated rankings for Feral cat, SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal
+enchants, and fixes to off-hand weapons, Blackhand's Breadth and ranged hit.
 
 ### Added
 
+- Sim rankings for Feral cat: BiS, tooltips and the slot panel rank cat gear by a full combat
+  simulation (prepped-sim, on wowsims Forever) instead of stat weights, and show each item's
+  difference from BiS in DPS ("-1.2% vs BiS (-11.1 DPS)"). Items within the simulation's noise read
+  "≈ BiS". Items the simulator doesn't have yet are estimated from weights and say so. Choosing a
+  weights preset or Custom weights sets the sim aside, as before.
+- Enchant values from the same simulation: cat enchant to-dos follow the simmed ranking, and each
+  enchant row lists its options with the DPS each one adds.
 - Near ties in the sim rankings: when a set within 2 DPS of the sim's best keeps gear you already
   wear, BiS keeps your pieces, as an exact tie already goes to what you wear. Those pieces show as
   "≈ BiS (-x DPS)" and the sim's own picks for those slots as "≈ BiS", so neither reads as an
