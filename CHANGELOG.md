@@ -9,6 +9,12 @@ Blackhand's Breadth and ranged hit.
 
 ### Added
 
+- Near ties in the sim rankings: when a set within 2 DPS of the sim's best keeps gear you already
+  wear (the Feralheart Raiment 4-piece for Feral cat, for example), BiS keeps your pieces, as an
+  exact tie already goes to what you wear. Those pieces show as "≈ BiS (-1.8 DPS)" and the sim's own
+  picks for those slots as "≈ BiS", so neither reads as an upgrade on the other. Your own picks
+  still win their slots.
+
 - Option "Exclude Nexus Crystal enchants": enchant to-dos suggest the best enchant that needs no Nexus
   Crystal (Greater Agility on hands instead of Superior Agility, for example). A Nexus enchant you
   already wear still counts. Off by default, so BiS stays BiS.
