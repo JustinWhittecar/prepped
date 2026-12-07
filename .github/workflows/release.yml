@@ -2,10 +2,17 @@ name: Release
 
 # Push a tag (v0.1.0-beta, v0.1.0...) to build one zip with the BigWigs packager and upload it to
 # CurseForge (and Wago, once the .toc names a Wago project). A tag containing "alpha" or "beta" uploads as that release type.
+# Or run it by hand (Actions > Release > Run workflow) for a tag already pushed: GitHub has failed to start
+# tag-push runs (startup_failure, v0.11.0-beta), and this releases the tag without pushing it again.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag, already pushed (v0.11.0-beta)"
+        required: true
 
 permissions:
   contents: write # the packager also attaches the zip to a GitHub release
@@ -17,6 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the packager reads tags and history
+          ref: ${{ inputs.tag || github.ref }}
 
       # The packager skips an upload quietly when a project ID or token is missing. Fail here instead,
       # so a release that reaches neither site can't look like a success.
@@ -24,6 +32,7 @@ jobs:
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           fail=0
           [ -n "$CF_API_KEY" ] || { echo "::error::Secret CF_API_KEY is not set (CurseForge upload token)"; fail=1; }
@@ -33,9 +42,12 @@ jobs:
           if grep -Eq '^## X-Wago-ID:' Prepped/Prepped.toc; then
             [ -n "$WAGO_API_TOKEN" ] || { echo "::error::Prepped.toc names a Wago project but secret WAGO_API_TOKEN is not set"; fail=1; }
           fi
-          version="${GITHUB_REF_NAME#v}"
+          # A hand run names an existing tag, and the checkout above is that tag's commit.
+          [ "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$TAG^{commit}" 2>/dev/null)" ] \
+            || { echo "::error::$TAG is not a pushed tag, or the checkout isn't its commit"; fail=1; }
+          version="${TAG#v}"
           grep -q "^## \[$version\]" CHANGELOG.md \
-            || { echo "::error::CHANGELOG.md has no '## [$version]' section for tag $GITHUB_REF_NAME"; fail=1; }
+            || { echo "::error::CHANGELOG.md has no '## [$version]' section for tag $TAG"; fail=1; }
           exit $fail
 
       - name: Install luajit
