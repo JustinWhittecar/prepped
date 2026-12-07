@@ -69,6 +69,33 @@ function ForeverItems.addSources(items, extra)
   return out
 end
 
+-- Forever's names for items SimGear has under another name (SimGear's 272432 is "Totem of the Storm", the
+-- classic 23199's name; Forever calls it Totem of the Maelstrom). records: harvested records (what the game
+-- said, so they win); names: Prepped's hand-kept { [id] = name } for items no harvest covers. Renamed items
+-- are copies, since SimGear's tables are shared; IDs not in items are ignored. Returns items itself when
+-- nothing changes.
+function ForeverItems.foreverNames(items, records, names)
+  local changed
+  local function rename(id, name)
+    local item = items[id]
+    if item and type(name) == "string" and name ~= "" and item.name ~= name then
+      changed = changed or {}
+      local copy = {}
+      for k, v in pairs(item) do copy[k] = v end
+      copy.name = name
+      changed[id] = copy
+    end
+  end
+  for id, name in pairs(names or {}) do
+    if not (records and records[id] and records[id].name) then rename(id, name) end
+  end
+  for id, r in pairs(records or {}) do rename(id, r.name) end
+  if not changed then return items end
+  local out = {}
+  for id, item in pairs(items) do out[id] = changed[id] or item end
+  return out
+end
+
 -- A vendor price as text: "100 Tarnished Undermine Real", "2 Arcanite Bar + 25g", "15s".
 -- copper: the gold price; costs: { {amount, name} } for currencies and items.
 function ForeverItems.costText(copper, costs)

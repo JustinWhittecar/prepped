@@ -12,6 +12,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   Lightning damage), then Burning Totem; Enhancement's is Totem of the Maelstrom, then Totem of Rage;
   Restoration's is Polished Driftwood Icon, then Tidal Totem. Totems no spec gains from (Totem of Sustaining,
   Totem of Ancestral Protection, Totem of Charged Flames) stay at 0.
+- Item 272432 reads as Totem of the Maelstrom, Forever's name, in BiS, tooltips, the pick menu and to-dos. SimGear
+  calls it Totem of the Storm, so Elemental's BiS (the classic Totem of the Storm) and Enhancement's read the same.
+  Where Forever's own name for an item (from a harvest, or Prepped's hand-kept list) differs from SimGear's,
+  Forever's now wins.
 - Totem of Urgency takes a raid reagent (Malleable Essence of Nature), as Idol of Swiftness and Idol of the Ursine
   Twins do, so Prepped no longer suggests it as a Pre-raid target.
 - To-dos with exactly the same gain could swap places as other to-dos came and went (Lesser Arcanum of Voracity
