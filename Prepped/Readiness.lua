@@ -44,9 +44,27 @@ local function enchantsAfterGear(steps)
   return out
 end
 
--- steps: optional list of { label, gain, id?, inv?, kind?, chain? } with gain in score points (id: the
--- item, if any; inv + kind "gear"/"enchant": which slot it is for, so an enchant follows its slot's
--- item; chain: a tier 0.5 piece's quest step, so the pieces come in chain order).
+-- Biggest gain first, by Rank.lua's rule: gains (score points) compare rounded (Rank.round); on a tie an item
+-- comes before an enchant, then the lower ID (an item's ID, an enchant's spell ID: Rank.lowerID), then the
+-- lower slot, then the order given. A strict order, so table.sort (not stable) can't flip two equal steps.
+local function ahead(a, b)
+  local ra, rb = ns.Rank.round(a.points), ns.Rank.round(b.points)
+  if ra ~= rb then return ra > rb end
+  local ga, gb = a.kind == "gear", b.kind == "gear"
+  if ga ~= gb then return ga end
+  local ia, ib = a.id or a.spell, b.id or b.spell
+  if ia ~= ib then
+    if ia == nil or ib == nil then return ib == nil end
+    return ns.Rank.lowerID(ia, ib)
+  end
+  local sa, sb = a.inv or math.huge, b.inv or math.huge
+  if sa ~= sb then return sa < sb end
+  return a.order < b.order
+end
+
+-- steps: optional list of { label, gain, id?, spell?, inv?, kind?, chain? } with gain in score points (id: the
+-- item, if any; spell: an enchant's spell ID; inv + kind "gear"/"enchant": which slot it is for, so an enchant
+-- follows its slot's item; chain: a tier 0.5 piece's quest step, so the pieces come in chain order).
 function Readiness.compute(parts, steps)
   local result, have, bis = {}, 0, 0
   for _, name in ipairs(PARTS) do
@@ -61,9 +79,11 @@ function Readiness.compute(parts, steps)
   result.pct = have / bis
 
   for i, s in ipairs(steps or {}) do
-    result.steps[i] = { label = s.label, gain = s.gain / bis, id = s.id, inv = s.inv, kind = s.kind, chain = s.chain }
+    result.steps[i] = { label = s.label, gain = s.gain / bis, id = s.id, spell = s.spell, inv = s.inv, kind = s.kind,
+      chain = s.chain, points = s.gain, order = i }
   end
-  table.sort(result.steps, function(a, b) return a.gain > b.gain end)
+  table.sort(result.steps, ahead)
+  for _, s in ipairs(result.steps) do s.points, s.order = nil, nil end
   result.steps = enchantsAfterGear(chainOrder(result.steps))
   result.next = result.steps[1]
   return result
