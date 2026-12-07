@@ -83,20 +83,25 @@ local function simPlace(opts, pl)
   local wornPts = pl.twoHand and (n(opts.worn[16]) + n(opts.worn[17])) or n(opts.worn[inv])
   local wv = ns.Sim.versus(opts.sim, inv, { id = wornIDs[inv], points = wornPts }, target)
   local function eff(x) return x.tie and 0 or x.diff end
+  -- A tank's item under the threat floor (Sim.versus): never an upgrade; anything ranked over a worn one under it
+  -- is, by clearing the floor.
+  if v.belowFloor then return v, -math.huge end
+  if wv and wv.belowFloor and not pl.worn then return v, math.huge, true end
   return v, (pl.worn or not wv) and 0 or eff(v) - eff(wv)
 end
 
 local function evaluateSim(opts)
   local best
   for _, pl in ipairs(opts.places or {}) do
-    local v, gain = simPlace(opts, pl)
+    local v, gain, clears = simPlace(opts, pl)
     if v and (not best or gain > best.gainDPS) then
       best = { sim = true, diff = v.diff, tie = v.tie, estimated = v.estimated, gainDPS = gain, inv = pl.inv, worn = pl.worn,
-        dps = ns.Sim.best(opts.sim.run), run = opts.sim.run }
+        dps = ns.Sim.best(opts.sim.run), run = opts.sim.run, belowFloor = v.belowFloor, clearsFloor = clears }
     end
   end
   if not best then return nil end
-  if best.gainDPS > 0 then best.gain = best.gainDPS / best.dps end
+  if best.clearsFloor then best.gain = 1
+  elseif best.gainDPS > 0 then best.gain = best.gainDPS / best.dps end
   return best
 end
 
@@ -150,6 +155,9 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 local function simLine(who, r, arrow)
   local s = "Prepped" .. who .. ": "
   local S, run = ns.Sim, r.run
+  if r.belowFloor then
+    return s .. "below the " .. math.floor((run.floor or 0) + 0.5) .. " TPS threat floor (not ranked)"
+  end
   if r.tie then
     local d = S.diffText(r.diff, run)
     s = s .. "≈ BiS" .. (d ~= S.diffText(0, run) and (" (" .. d .. ")") or "")
@@ -160,7 +168,7 @@ local function simLine(who, r, arrow)
   if r.worn then
     s = s .. " · worn"
   elseif Tooltip.isUpgrade(r) then
-    s = s .. " · " .. S.gainText(r.gainDPS, r.dps, run)
+    s = s .. " · " .. (r.clearsFloor and "clears the threat floor" or S.gainText(r.gainDPS, r.dps, run))
     if arrow then s = arrow .. s end
   end
   return s

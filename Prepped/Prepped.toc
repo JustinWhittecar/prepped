@@ -61,6 +61,7 @@ data\sim\ARMS.lua
 data\sim\FURY.lua
 data\sim\HOLY.lua
 data\sim\DISCIPLINE.lua
+data\sim\FERAL_BEAR.lua
 SimGear.lua
 Sim.lua
 Backup.lua
