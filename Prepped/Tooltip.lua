@@ -148,7 +148,9 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
 local function simLine(who, r, arrow)
   local s = "Prepped" .. who .. ": "
-  if r.tie then s = s .. "≈ BiS (" .. ns.Sim.dpsText(r.diff) .. ")"
+  if r.tie then
+    local d = ns.Sim.dpsText(r.diff)
+    s = s .. "≈ BiS" .. (d ~= "0 DPS" and (" (" .. d .. ")") or "")
   elseif r.estimated then s = s .. ns.Sim.text(r.diff, r.dps, false, true) .. " vs BiS (estimated from weights)"
   elseif r.diff == 0 then s = s .. "BiS"
   else s = s .. ns.Sim.text(r.diff, r.dps) .. " vs BiS (" .. ns.Sim.dpsText(r.diff) .. ")" end
