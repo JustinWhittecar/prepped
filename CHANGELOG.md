@@ -17,7 +17,7 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   Where Forever's own name for an item (from a harvest, or Prepped's hand-kept list) differs from SimGear's,
   Forever's now wins.
 - Totem of the Maelstrom is valued per Enhancement variant, each from its own wowsims run, instead of all four
-  sharing the two-hander's value: 40 attack power with a two-hander (was 30), 29 dual wielding (a faster main hand
+  sharing the two-hander's value: 33 attack power with a two-hander (was 30), 29 dual wielding (a faster main hand
   gets fewer procs), 12 and 11 in dungeons. In a dungeon Totem of Rage measured higher, so it becomes the BiS relic
   for Enhancement (dungeon) and dual-wield Enhancement (dungeon); Totem of the Maelstrom stays BiS for the other two.
 - Totem of Urgency takes a raid reagent (Malleable Essence of Nature), as Idol of Swiftness and Idol of the Ursine

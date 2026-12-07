@@ -82,7 +82,7 @@ T.eq("pick menu names it Totem of the Maelstrom", pickName, "Totem of the Maelst
 -- Issue #32: Totem of the Maelstrom is valued per Enhancement variant, from a wowsims run of each (attack power
 -- equivalents in data/Overrides.lua). A dual wielder's faster main hand gets fewer procs per Lightning Bolt.
 local mael = ns.EffectOverrides[272432].ap
-T.eq("Maelstrom: two-hander", mael.ENHANCEMENT, 40)
+T.eq("Maelstrom: two-hander", mael.ENHANCEMENT, 33)
 T.eq("Maelstrom: dual wield", mael.ENHANCEMENT_DW, 29)
 T.eq("Maelstrom: dungeon", mael.ENHANCEMENT_DUNGEON, 12)
 T.eq("Maelstrom: dual-wield dungeon", mael.ENHANCEMENT_DW_DUNGEON, 11)
