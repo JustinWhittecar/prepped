@@ -4,10 +4,13 @@
 local T = dofile("test/lib.lua")
 
 -- Every DPS spec prepped-sim maps (its profile/specmap.json, milestone 2), by Prepped spec key. Priest SMITE has no
--- upstream build; tanks and healers wait for milestones 4 and 5.
+-- upstream build; tanks wait for milestone 4.
 local DPS = { "BALANCE", "FERAL_CAT", "BEAST_MASTERY", "MARKSMANSHIP", "SURVIVAL", "SURVIVAL_MELEE", "ARCANE", "FIRE",
   "FROST", "RETRIBUTION", "SHADOW", "ASSASSINATION", "COMBAT", "SUBTLETY", "ELEMENTAL", "ENHANCEMENT", "AFFLICTION",
   "DEMONOLOGY", "DESTRUCTION", "ARMS", "FURY" }
+-- The healer specs prepped-sim sims (its heal/specmap.json, milestone 5): Priest only. Their runs name their class.
+local HEALERS = { "HOLY", "DISCIPLINE" }
+for _, spec in ipairs(HEALERS) do DPS[#DPS + 1] = spec end
 
 local listed, order, index = {}, {}, nil
 for l in io.lines("Prepped/Prepped.toc") do
@@ -26,7 +29,7 @@ T.eq("the toc loads the index", index ~= nil, true)
 for _, spec in ipairs(DPS) do T.eq(spec .. " listed in the toc", listed[spec], true) end
 local n = 0
 for _ in pairs(listed) do n = n + 1 end
-T.eq("the toc lists only the DPS specs' files", n, #DPS)
+T.eq("the toc lists only the DPS and healer specs' files", n, #DPS)
 
 -- Every file on disk is listed (an unlisted one would never load in the game), and each adds only its own spec.
 local p = io.popen("ls Prepped/data/sim")

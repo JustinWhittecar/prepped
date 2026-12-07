@@ -59,6 +59,8 @@ data\sim\DEMONOLOGY.lua
 data\sim\DESTRUCTION.lua
 data\sim\ARMS.lua
 data\sim\FURY.lua
+data\sim\HOLY.lua
+data\sim\DISCIPLINE.lua
 SimGear.lua
 Sim.lua
 Backup.lua

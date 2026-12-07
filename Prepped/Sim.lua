@@ -81,6 +81,26 @@ local function pct(x)
   return s .. "%"
 end
 
+-- The encounter a setup (or nil: a spec's own profile, no setup) reads: a spec with healer runs its healing-demand
+-- profile (Sim.healerProfile: the setup's healProfile, else the spec's default); any other the setup's AoE switch's
+-- ("aoe") or single target.
+function Sim.encounter(all, spec, class, setup)
+  if Sim.healerProfiles(all, spec, class) then return Sim.healerProfile(spec, setup and setup.healProfile) end
+  return (setup and setup.aoe == true) and "aoe" or "single"
+end
+
+-- The switch a setup row offers for the spec: "tank" (rank against the tank healer's demand, not the group's) for a
+-- spec with healer runs, else "aoe" (AoE pulls). Both are stored on the setup (healProfile, aoe).
+function Sim.switch(all, spec, class)
+  return Sim.healerProfiles(all, spec, class) and "tank" or "aoe"
+end
+
+-- A setup's switch in words, for /prep setup: ", tank healer" or ", group healer" (default by spec), ", AoE", or "".
+function Sim.switchText(spec, setup, switch)
+  if switch == "tank" then return ", " .. Sim.healerProfile(spec, setup and setup.healProfile) .. " healer" end
+  return (setup and setup.aoe) and ", AoE" or ""
+end
+
 -- A signed figure in a unit: one decimal, none when it's whole: "-12 DPS", "-0.6 DPS", "+6 HPS".
 local function signed(x, unit)
   local s = string.format("%.1f", x):gsub("%.0$", "")

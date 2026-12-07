@@ -392,11 +392,13 @@ local function weightSet(spec, choice, pkey)
     local p = Core.profileFor(spec)
     choice, pkey = choice or p.choice, pkey or p.key
   end
-  -- AoE: a setup's own switch (Setups.lua), so read from the setup the key names.
+  -- AoE: a setup's own switch (Setups.lua), so read from the setup the key names. A healer spec's switch is its
+  -- healing-demand profile instead (Sim.encounter: tank or group, by default Holy group, Discipline tank).
   local sid = type(pkey) == "string" and tonumber(pkey:match("^setup:(%d+)$"))
   local st = sid and ns.Setups.byId(ns.cdb.setups, sid)
   local aoe = st and st.aoe == true or false
-  local id = key .. ":" .. choice .. ":" .. pkey .. (aoe and ":aoe" or "")
+  local encounter = ns.Sim.encounter(ns.SimRankings, spec, token, st)
+  local id = key .. ":" .. choice .. ":" .. pkey .. (aoe and ":aoe" or "") .. ":" .. encounter
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
   if not raw then setCache[id] = false; return nil end
@@ -415,8 +417,8 @@ local function weightSet(spec, choice, pkey)
   ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
   -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; a preset or Custom
-  -- sets them aside. An AoE setup reads the AoE run.
-  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", aoe and "aoe" or "single")
+  -- sets them aside. An AoE setup reads the AoE run, a healer its profile's; a run naming another class, none.
+  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   local sim = choice == "simgear" and run or nil
   local setAside = run and not sim and chosen and chosen.name or nil
   setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside }
@@ -604,8 +606,11 @@ local function simFor(spec, set)
 end
 Core.simFor = simFor
 
--- Whether a spec has sim rankings (single target), so its default weights choice is the sim.
-function Core.simmed(spec) return ns.Sim.run(ns.SimRankings, spec) ~= nil end
+-- Whether a spec has sim rankings for this class (any Pre-raid run), so its default weights choice is the sim.
+function Core.simmed(spec) return ns.Sim.has(ns.SimRankings, spec, classToken()) end
+
+-- The switch a setup row offers for a spec (Sim.switch): "tank" for a simmed healer, else "aoe".
+function Core.setupSwitch(spec) return ns.Sim.switch(ns.SimRankings, spec, classToken()) end
 
 -- Weight points for Sim.score and Sim.versus: an item by ID (item nil: the spec's record), as an off hand or not.
 local function weigher(spec, set)
@@ -670,7 +675,7 @@ function Core.pickChoices(spec, inv, n)
     if sim and auto then
       local off = inv == 17
       local v = ns.Sim.versus(sim, inv, { id = c.id, points = weigh(c.id, c.item, off) }, { id = auto.id, points = weigh(auto.id, nil, off) })
-      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, sim.run.dps, v.tie, v.estimated) end
+      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, ns.Sim.best(sim.run), v.tie, v.estimated, sim.run) end
     end
   end
   return out, auto and auto.id

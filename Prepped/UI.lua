@@ -497,14 +497,21 @@ function UI.setupTable(parent, top)
     r.name:SetWordWrap(false)
     r.spec = choiceMenu(parent, 114)
     r.weights = choiceMenu(parent, 116)
-    -- AoE: area damage (Seeping Willow, Chained Essence of Eranikus) counts on a pack, not one target.
+    -- AoE: area damage (Seeping Willow, Chained Essence of Eranikus) counts on a pack, not one target. For a
+    -- simmed healer (r.switch "tank") the same box is the healing-demand profile: ticked, the tank healer's.
     r.aoe = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     r.aoe:SetSize(24, 24)
     r.aoe:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText("AoE pulls")
-      GameTooltip:AddLine("Count area damage (Seeping Willow, Chained Essence of Eranikus) on a pack of "
-        .. ns.AREA_TARGETS .. " enemies instead of your target alone.", 1, 1, 1, true)
+      if r.switch == "tank" then
+        GameTooltip:SetText("Tank healer")
+        GameTooltip:AddLine("Rank gear for healing the tank (the damage the tank takes in UBRS boss kills) instead of "
+          .. "the rest of the group. Holy starts on the group, Discipline on the tank.", 1, 1, 1, true)
+      else
+        GameTooltip:SetText("AoE pulls")
+        GameTooltip:AddLine("Count area damage (Seeping Willow, Chained Essence of Eranikus) on a pack of "
+          .. ns.AREA_TARGETS .. " enemies instead of your target alone.", 1, 1, 1, true)
+      end
       GameTooltip:Show()
     end)
     r.aoe:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -556,6 +563,7 @@ function UI.setupTable(parent, top)
     for _, e in ipairs(Core.equipmentSets()) do worn[e.name:lower()] = true end
     local y = top - 16
     local n = 0
+    local healers = 0 -- rows whose box is the tank healer switch, for the column's header
     for i = 1, math.min(#setups, SETUP_MAX) do
       local st = setups[i]
       local r = row(i)
@@ -569,12 +577,20 @@ function UI.setupTable(parent, top)
       r.weights:set(weightEntries(st.spec), st.weights, function(v) st.weights = v; Core.settingsChanged() end)
       r.del:SetScript("OnClick", function() StaticPopup_Show("PREPPED_REMOVE_SETUP", st.name, nil, st.name) end)
       r.del:Show()
-      r.aoe:SetChecked(st.aoe == true)
-      r.aoe:SetScript("OnClick", function(self) st.aoe = self:GetChecked() and true or nil; Core.settingsChanged() end)
+      r.switch = Core.setupSwitch(st.spec)
+      if r.switch == "tank" then
+        healers = healers + 1
+        r.aoe:SetChecked(ns.Sim.healerProfile(st.spec, st.healProfile) == "tank")
+        r.aoe:SetScript("OnClick", function(self) st.healProfile = self:GetChecked() and "tank" or "group"; Core.settingsChanged() end)
+      else
+        r.aoe:SetChecked(st.aoe == true)
+        r.aoe:SetScript("OnClick", function(self) st.aoe = self:GetChecked() and true or nil; Core.settingsChanged() end)
+      end
       r.aoe:Show()
       r.name:Show(); r.spec:Show(); r.weights:Show()
       y = y - SETUP_ROW
     end
+    head.aoe:SetText(healers == 0 and "AoE" or healers == n and "Tank" or "AoE/Tank")
     -- The row for any other gear: the talent group's spec (chosen, or "detect") and its weights.
     local r = row(n + 1)
     r.place(y)
@@ -1069,7 +1085,7 @@ function UI.setup(args)
     if #list == 0 then Core.print("no setups yet") end
     for _, st in ipairs(list) do
       Core.print(("%s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, st.weights),
-        (st.aoe and ", AoE" or "") .. ((active and active.name == st.name) and " (worn)" or "")))
+        ns.Sim.switchText(st.spec, st, Core.setupSwitch(st.spec)) .. ((active and active.name == st.name) and " (worn)" or "")))
     end
     Core.print("/prep setup <equipment set> " .. ns.Spec.usage(token) .. " [weights] · /prep setup remove <equipment set>")
     return

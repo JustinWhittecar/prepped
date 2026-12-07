@@ -111,4 +111,22 @@ T.eq("tooltip: worn", TT.line(nil, r), "Prepped: -4.2 HPS vs BiS · worn")
 r = eval(999, 20, 104, 30) -- (20 - 40) * 0.2 = -4 HPS, estimated
 T.eq("tooltip: estimated", TT.line(nil, r), "Prepped: ~-4 HPS vs BiS (estimated from weights)")
 
+-- The run a setup reads (Core's weight set): a healer spec with healer runs reads its profile's (the setup's
+-- healProfile, else the spec's default); any other its AoE switch's run. The setup row's switch says which it is.
+T.eq("encounter: holy default", S.encounter(all, "HOLY", "PRIEST", nil), "group")
+T.eq("encounter: holy setup on tank", S.encounter(all, "HOLY", "PRIEST", { healProfile = "tank" }), "tank")
+T.eq("encounter: holy setup, AoE ignored", S.encounter(all, "HOLY", "PRIEST", { aoe = true }), "group")
+T.eq("encounter: paladin holy", S.encounter(all, "HOLY", "PALADIN", { aoe = true }), "aoe")
+T.eq("encounter: cat", S.encounter(all, "FERAL_CAT", "DRUID", nil), "single")
+T.eq("encounter: cat AoE", S.encounter(all, "FERAL_CAT", "DRUID", { aoe = true }), "aoe")
+T.eq("switch: holy priest", S.switch(all, "HOLY", "PRIEST"), "tank")
+T.eq("switch: holy paladin", S.switch(all, "HOLY", "PALADIN"), "aoe")
+T.eq("switch: cat", S.switch(all, "FERAL_CAT", "DRUID"), "aoe")
+-- A switch's words: the setup row's tick and the /prep setup listing.
+T.eq("switch on: tank", S.switchText("HOLY", { healProfile = "tank" }, "tank"), ", tank healer")
+T.eq("switch default: holy", S.switchText("HOLY", {}, "tank"), ", group healer")
+T.eq("switch default: disc", S.switchText("DISCIPLINE", {}, "tank"), ", tank healer")
+T.eq("switch: aoe", S.switchText("FERAL_CAT", { aoe = true }, "aoe"), ", AoE")
+T.eq("switch: aoe off", S.switchText("FERAL_CAT", {}, "aoe"), "")
+
 T.done()
