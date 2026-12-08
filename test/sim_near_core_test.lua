@@ -1,6 +1,6 @@
 -- Near ties in the addon (prepped-sim's near lists, Sim.near): a filter case's alternative within 2 DPS of its best
 -- set takes BiS when you wear its swap, as a tie goes to what you wear. Through tools/smoke.lua's stubs and real
--- SimGear Druid data, Feral cat; the run is made up in data/SimRankings.lua's format, its items the two best
+-- SimGear Druid data, Feral cat; the run is made up in prepped-sim's run format, its items the two best
 -- unfiltered items by weights in shoulder, feet and wrist (each slot's first is the sim's best, the second the
 -- near tie's swap).
 local T = dofile("test/lib.lua")

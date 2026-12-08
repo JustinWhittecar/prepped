@@ -1,0 +1,2 @@
+-- No sim rankings for ASSASSINATION yet: Prepped ranks it by weights. prepped-sim's run for the spec replaces this file
+-- (emit.Lua), which then sets ns.SimRankings.ASSASSINATION. Listed in Prepped.toc so the replacement loads.

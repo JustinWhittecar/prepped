@@ -53,7 +53,7 @@ function Weights.migrate(choice)
   return RENAMED[choice] or choice
 end
 
--- The default for a spec with sim rankings (data/SimRankings.lua): the sim ranks its gear, SimGear's weights only
+-- The default for a spec with sim rankings (data/sim/<SPEC>.lua): the sim ranks its gear, SimGear's weights only
 -- estimate what the sim didn't rank. Its id stays "simgear", the default.
 Weights.SIM = "Sim rankings (wowsims/forever)"
 

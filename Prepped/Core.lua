@@ -419,7 +419,7 @@ local function weightSet(spec, choice, pkey)
   local area = ns.Effects.area(ns.AreaEffects, spec, aoe and ns.AREA_TARGETS or 1, ns.AREA_AP)
   ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
-  -- Sim rankings (data/SimRankings.lua) rank the gear when the weights are the default; a preset or Custom
+  -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; a preset or Custom
   -- sets them aside. An AoE setup reads the AoE run.
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", aoe and "aoe" or "single")
   local sim = choice == "simgear" and run or nil

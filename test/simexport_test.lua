@@ -41,6 +41,8 @@ for _, c in ipairs({
   { 13213, "Smolderweb's Eye", { SpellHit = 1, MeleeHit = 1 }, "StatHitRating=10" },
   { 754, "Shortsword of Vengeance", { MainHandDps = 31.66666603088379 }, "" },
   { 13399, "Gargoyle Shredder Talons", { OffHandDps = 40.83333206176758 }, "" },
+  -- Ranged-only hit: upstream keeps it as a pseudo-stat (ranged hit %), outside the stats prepped-sim compares.
+  { 18296, "Marksman Bands", { Agility = 12, Armor = 146, RangedHit = 1, Stamina = 8 }, "StatAgility=12 StatArmor=146 StatStamina=8" },
 }) do
   local ok, got = pcall(X.stats, c[3])
   T.eq(c[1] .. " " .. c[2], ok and line(got) or got, c[4])

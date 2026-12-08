@@ -141,7 +141,7 @@ T.eq("isUpgrade: unscored", TT.isUpgrade(nil), false)
 -- BiS as % of the best set's DPS with the raw DPS, and an upgrade's DPS gain over what you wear. A tie (≈ BiS)
 -- counts as the best set's own, so it never gains on a BiS or another tie. Items the sim didn't rank are
 -- estimated from weight points (perPoint DPS each).
-assert(loadfile("test/fixtures/SimRankings.lua"))("Prepped", ns)
+assert(loadfile("test/fixtures/FERAL_CAT.lua"))("Prepped", ns)
 local sim = { run = ns.Sim.run(ns.SimRankings, "FERAL_CAT"), perPoint = 1.5 }
 local function simEval(id, points, wornID, wornPts, extra)
   local o = { sim = sim, id = id, bis = { [1] = 40 }, bisIDs = { [1] = 101 }, worn = { [1] = wornPts }, wornIDs = { [1] = wornID },

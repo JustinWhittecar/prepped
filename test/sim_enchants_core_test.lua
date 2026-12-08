@@ -1,6 +1,6 @@
 -- Sim enchant values in the addon (prepped-sim's enchants section, Sim.enchantOptions): the enchant to-dos follow the
 -- simmed ranking and each enchant row lists its options with their simmed gain. Through tools/smoke.lua's stubs and
--- real SimGear Druid data, Feral cat; the run is made up in data/SimRankings.lua's format (test/fixtures), with an
+-- real SimGear Druid data, Feral cat; the run is made up in prepped-sim's run format (test/fixtures), with an
 -- empty best set so weights fill the gear and only the enchant values come from the sim.
 local T = dofile("test/lib.lua")
 local testName = arg and arg[0]
@@ -28,7 +28,7 @@ local function simWith(enchants)
   ns.Core.changed(true)
 end
 
--- No sim data (whatever data/SimRankings.lua ships): exactly as before, Prepped's weights (Superior Agility, a Nexus Crystal recipe, leads hands) and
+-- No sim data (whatever data/sim/FERAL_CAT.lua ships): exactly as before, Prepped's weights (Superior Agility, a Nexus Crystal recipe, leads hands) and
 -- no options on the rows.
 ns.SimRankings = {}
 ns.Core.changed(true)

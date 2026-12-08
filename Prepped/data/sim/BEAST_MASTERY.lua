@@ -1,0 +1,2 @@
+-- No sim rankings for BEAST_MASTERY yet: Prepped ranks it by weights. prepped-sim's run for the spec replaces this file
+-- (emit.Lua), which then sets ns.SimRankings.BEAST_MASTERY. Listed in Prepped.toc so the replacement loads.
