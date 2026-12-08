@@ -42,7 +42,12 @@ local function check(ns, spec)
 end
 
 check(load("Druid"), "FERAL_CAT")
-check(load("Hunter"), "BEAST_MASTERY")
+-- Beast Mastery is checked on Prepped's weights: once its sim run ships, the sim's enchant values decide its
+-- to-dos and the two arcanums stop tying, so the weights tie this test covers would no longer be exercised.
+local hunter = load("Hunter")
+hunter.SimRankings = {}
+hunter.Core.changed(true)
+check(hunter, "BEAST_MASTERY")
 
 arg = { [0] = testName }
 T.done()
