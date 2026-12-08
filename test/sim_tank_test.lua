@@ -37,14 +37,10 @@ T.eq("tmi enchant text", S.enchantText(31.2, false, false, bear), "+31.2 TMI")
 T.eq("tmi enchant tie", S.enchantText(0.4, true, false, bear), "≈ 0 TMI")
 T.eq("dps enchant text unchanged", S.enchantText(6.2, false, false), "+6.2 DPS")
 
--- Provenance: the boss model and the threat floor, in the header and About; the tooltip's scope line.
+-- Provenance: the boss model and the threat floor, in About and the legend's hover.
 T.eq("tank provenance", S.provenance(bear),
   "Rankings: wowsims/forever v1.0.30, run 2026-12-08, Pre-raid, single target vs the UBRS pooled boss model "
   .. "(UBRS boss kills), ranked by TMI (lower is better) above a 589 TPS threat floor")
-T.eq("tank scope", S.scope(bear),
-  "vs the best Pre-raid set, tanking the UBRS pooled boss model (UBRS boss kills) with its logged healing; sets "
-  .. "under the 589 TPS threat floor not ranked; full raid buffs, no world buffs; assumes the rest of that set is "
-  .. "worn, not your own picks")
 -- A best set under the floor (nothing clears it): said in the provenance.
 local low = setmetatable({ tps = 500 }, { __index = bear })
 T.eq("best set below the floor", S.provenance(low):find("best set below the threat floor (500 TPS)", 1, true) ~= nil, true)
@@ -90,10 +86,10 @@ local head, panel = headRow(104, 30)
 T.eq("panel: tmi difference", head.pctText, "-2%")
 T.eq("panel: detail", head.simHow, "-2% vs BiS, -40 TMI")
 T.eq("panel: readiness gain stays in weight points", head.gainText, "+5%")
-T.eq("panel: legend", panel.legend, "★ wearing BiS · ⚑ your pick · % less damage taken vs BiS · readiness gain")
+T.eq("panel: legend", panel.legend, "★ BiS · ⚑ your pick · % less dmg taken · gain")
 T.eq("panel: legend help names TMI and the floor", panel.legendHelp:find("threat floor", 1, true) ~= nil
   and panel.legendHelp:find("TMI", 1, true) ~= nil, true)
-T.eq("panel: provenance", panel.provenance, S.provenance(bear))
+T.eq("panel: provenance", panel.provenanceFull, S.provenance(bear))
 head = headRow(105, 35)
 T.eq("panel: below the floor", head.pctText, "Below floor")
 T.eq("panel: below the floor detail", head.simHow, "below the 589 TPS threat floor: not ranked")

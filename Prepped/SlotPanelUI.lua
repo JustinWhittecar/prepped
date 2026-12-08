@@ -159,11 +159,15 @@ local function build()
   legend:SetSize(WIDTH - 2 * PAD, 16)
   legend.text = text(legend, 12, 0.7, 0.7, 0.7)
   legend.text:SetPoint("LEFT")
+  legend.text:SetWidth(WIDTH - 2 * PAD)
+  legend.text:SetJustifyH("LEFT")
+  legend.text:SetWordWrap(false) -- never past the panel's edge
   legend:SetScript("OnEnter", function(self)
     if not (built and built.legendHelp) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine("Slot panel")
     GameTooltip:AddLine(built.legendHelp, 1, 1, 1, true)
+    if built.provenanceFull then GameTooltip:AddLine(built.provenanceFull, 0.7, 0.7, 0.7, true) end
     GameTooltip:Show()
   end)
   legend:SetScript("OnLeave", GameTooltip_Hide)

@@ -125,13 +125,11 @@ function IT.arrow(size)
 end
 
 -- The line for a spec, or nil for none (an upgrade's line starts with the arrow). label: nil for the active spec.
--- Also whether it's unscored, and for a sim result the scope line (what its difference is measured against).
+-- Also whether it's unscored.
 function IT.lineFor(spec, id, link, label, lines, choice, pkey)
   local r = result(spec, id, link, lines or {}, choice, pkey)
   if r == SKIP then return nil end
-  local ctx = type(r) == "table" and r.sim and context(spec, choice, pkey)
-  local scope = ctx and ctx.sim and ns.Sim.scope(ctx.sim.run) or nil
-  return TT.line(label, r ~= UNSCORED and r or nil, IT.arrow() .. " "), r == UNSCORED, scope
+  return TT.line(label, r ~= UNSCORED and r or nil, IT.arrow() .. " "), r == UNSCORED
 end
 
 -- Whether an item (by link) is an upgrade on what you wear for the spec Prepped is scoring.
@@ -216,9 +214,8 @@ local function addLines(tooltip, data)
   local shift = IsShiftKeyDown and IsShiftKeyDown()
   -- With Shift held every line carries its setup's (or spec's) name, so they can't be mixed up.
   local labelled = shift and #others > 0
-  local text, unscored, scope = IT.lineFor(spec, id, link, labelled and (activeName or ns.Spec.SHORT[spec] or spec) or nil, lines)
+  local text, unscored = IT.lineFor(spec, id, link, labelled and (activeName or ns.Spec.SHORT[spec] or spec) or nil, lines)
   add(text, unscored)
-  if scope then tooltip:AddLine(scope, 0.6, 0.6, 0.6, true) end
   if labelled then
     for _, o in ipairs(others) do add(IT.lineFor(o.spec, id, link, o.label, lines, o.choice, o.key)) end
   end

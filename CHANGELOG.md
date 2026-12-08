@@ -21,6 +21,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ### Changed
 
+- The slot panel's header is shorter and stays inside the window: the legend reads "★ BiS · ⚑ your pick · % DPS vs BiS
+  · gain" (a bear's "% less dmg taken", a healer's "HPS vs BiS"), and the rankings line names just the engine, run date
+  and tier. The full rankings line is in the legend's hover and in About.
+- Item tooltips no longer carry the grey line under a sim ranking that said what it was measured against.
 - Near ties: an alternative set within 0.5% of the sim's best set (was 2 DPS) goes to what you
   wear, the same share for DPS, healers and tanks (0.5% shared, owner 2026-12-07).
 - Alterac Valley's Frostwolf rewards are no longer recommended to Alliance players, nor Stormpike
