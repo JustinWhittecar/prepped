@@ -49,4 +49,7 @@ local cands = X.candidates(ns.Bis, opts)
 io.write(X.json(cands))
 local n = 0
 for _ in pairs(ns.Core.data().items) do n = n + 1 end
-io.stderr:write(string.format("%s %s: %d candidates from %d items (SimGear class data + Forever harvest)\n", class, spec, #cands, n))
+-- One faction (prepped-sim SPEC §4's reference profile: Alliance, the owner's): smoke.lua's UnitFactionGroup, so the
+-- other side's items (Core.data's wrongSide: PvP vendors, reputation factions) are left out like any unavailable item.
+io.stderr:write(string.format("%s %s: %d candidates from %d items (SimGear class data + Forever harvest), faction %s\n",
+  class, spec, #cands, n, UnitFactionGroup("player")))

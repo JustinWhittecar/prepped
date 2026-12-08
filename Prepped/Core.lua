@@ -142,6 +142,7 @@ function Core.data()
     local side = UnitFactionGroup and UnitFactionGroup("player")
     local rep = ns.SimGear.repItems(d.reps, d.factions, side)
     for id in pairs(ns.SimGear.otherSide(data.items, side)) do rep.wrongSide[id] = true end
+    for id in pairs(ns.SimGear.listedOtherSide(ns.Lists.reputation, d.reps, side)) do rep.wrongSide[id] = true end
     data.items = ns.ForeverItems.addSources(data.items, rep.sources)
     local tagged = {}
     for id, f in pairs(ns.Lists.reputation or {}) do tagged[id] = f end
@@ -1166,7 +1167,8 @@ function Core.compute()
   local inInstance, kind = IsInInstance()
   local inRaid = inInstance and kind == "raid"
   local inDungeon = inInstance and kind == "party"
-  local state = { level = level, collapsed = ns.cdb.collapsed, inRaid = inRaid, blockers = blockers() }
+  local state = { level = level, collapsed = ns.cdb.collapsed, inRaid = inRaid, blockers = blockers(),
+    faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
   local view = { state = state, instance = inInstance and kind or "none" }
   local spec, choices = Core.spec()
   state.specChoices = (level >= LEVEL) and choices or nil

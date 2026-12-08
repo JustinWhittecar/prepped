@@ -163,6 +163,21 @@ local pvp = S.otherSide({
 T.eq("Horde barracks vendor ruled out", pvp[16550], true)
 T.eq("Alliance barracks vendor kept", pvp[16451], nil)
 
+-- Reputation rewards Prepped's own list (data/Lists.lua) tags and SimGear's reps don't cover: Alterac Valley's and
+-- Arathi Basin's factions name their side (SimGear.FACTION_SIDES). The bear's first sim run wore both insignias
+-- (2026-12-07): only one side can earn each. Warsong Gulch's tags aren't trusted (the list gives both sides' rewards
+-- to Warsong Outriders); SimGear's reps decide an item they cover.
+local listed = { [17904] = 730, [17909] = 729, [20052] = 509, [20169] = 510, [19538] = 889, [18169] = 529 }
+local listOther = S.listedOtherSide(listed, { [20169] = { 510, 5 } }, "Alliance")
+T.eq("Frostwolf Insignia: Horde only", listOther[17909], true)
+T.eq("Stormpike Insignia: kept for Alliance", listOther[17904], nil)
+T.eq("Highlander's: kept for Alliance", listOther[20052], nil)
+T.eq("an item SimGear's reps cover: theirs to decide", listOther[20169], nil)
+T.eq("Warsong Gulch's tag: not trusted", listOther[19538], nil)
+T.eq("Argent Dawn: either side", listOther[18169], nil)
+T.eq("for Horde, Stormpike is the other side", S.listedOtherSide(listed, {}, "Horde")[17904], true)
+T.eq("no side known: nothing", next(S.listedOtherSide(listed, {}, nil)), nil)
+
 -- Crafts that bind on pickup, for the profession filter: crafted and not in SimGear's tradable list.
 -- Forever's own crafts (Legionite Glaive, 250619) are missing from Prepped's cMaNGOS list.
 local bop = S.bopCrafts({
