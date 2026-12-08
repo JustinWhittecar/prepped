@@ -64,6 +64,7 @@ local data, dataProblem
 -- SimGear's class data, loading its LoadOnDemand addon if nothing has yet. Returns data or nil, reason.
 -- SimGear's items plus the Forever items it can't see (ForeverItems.lua): those Prepped keeps in
 -- data/ForeverItems.lua and those harvested on this account (/prep harvest), the harvest winning.
+-- Where Forever names an item SimGear has differently, Forever's name wins (ForeverItems.foreverNames).
 -- A new table, so SimGear's own stays untouched.
 function Core.withForeverItems(items, token)
   local records = {}
@@ -111,6 +112,8 @@ function Core.withForeverItems(items, token)
     for id, cost in pairs(v.items or {}) do sources[id] = { kind = "vendor", text = v.name .. ", " .. (v.zone or "?") .. " · " .. cost } end
   end
   for id, src in pairs(ns.ExtraSources or {}) do sources[id] = src end
+  -- Forever's names win where SimGear's differ: the harvest's, then the hand-kept list (data/Overrides.lua).
+  out = ns.ForeverItems.foreverNames(out, records, ns.ForeverNames)
   return ns.ForeverItems.addSources(out, sources)
 end
 
@@ -159,8 +162,8 @@ function Core.data()
   return data, dataProblem
 end
 
--- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list and
--- the hand-kept exclusions.
+-- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list, crafts
+-- from a raid reagent (data/Excluded.lua's RaidReagents) and the hand-kept exclusions.
 local unavailable
 local function unavailableItems()
   if unavailable then return unavailable end
@@ -173,8 +176,10 @@ local function unavailableItems()
   for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.AbyssalCouncil or {}) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.cmangosQuestOnly(d.items) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do unavailable[id] = true end
   return unavailable
 end
+Core.unavailableItems = unavailableItems
 
 -- Enchant recipes whose formula only drops in a raid aren't targets, nor the hand-kept ExcludedEnchants
 -- (data/Excluded.lua). Prepped's own copy of the enchant table is filtered once; the full list stays for
@@ -959,6 +964,7 @@ local function enchantPart(spec, set, worn)
       if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
       local bestName = r.best and ns.Enchants.shortName(r.best.row)
+      local spell = r.best and r.best.row.spell -- the to-do's tie-break (Readiness.compute)
       local w = worn[s.inv]
       local id = w and ns.Enchants.enchantOfLink(w.link)
       local h, known = 0, true
@@ -977,6 +983,13 @@ local function enchantPart(spec, set, worn)
       local options, simTarget, simPoints = simEnchants(sim, s, full)
       if simTarget then
         best, bestName = simPoints, simTarget.name
+        spell = nil -- the slot's own recipe for the sim's enchant (one enchant ID can serve several slots)
+        for _, e in ipairs(full.list) do if not spell and e.row.enchant == simTarget.id then spell = e.row.spell end end
+        for _, row in ipairs(ns.EnchantData.rows) do
+          if not spell and row.enchant == simTarget.id and (row.slot == s.key or (s.key == "twohand" and row.slot == "weapon")) then
+            spell = row.spell
+          end
+        end
         local wornOpt
         for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
         if simTarget.tie then
@@ -990,7 +1003,8 @@ local function enchantPart(spec, set, worn)
         h = math.min(h, best)
         have, max = have + h, max + best
         if best - h > 0 then
-          todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant" }
+          todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant",
+            spell = spell }
         end
         local shown
         if options then
