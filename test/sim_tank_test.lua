@@ -49,6 +49,14 @@ T.eq("tank scope", S.scope(bear),
 local low = setmetatable({ tps = 500 }, { __index = bear })
 T.eq("best set below the floor", S.provenance(low):find("best set below the threat floor (500 TPS)", 1, true) ~= nil, true)
 
+-- One faction per run (the reference profile's: Alliance, the owner's). A player of the other side reads it with that
+-- side's items out of BiS (Bis.hiddenBy's "unavailable"), their slots filled by weights, and the header says so.
+local allied = setmetatable({ faction = "Alliance" }, { __index = bear })
+T.eq("same side: nothing added", S.provenance(allied, nil, "Alliance"), S.provenance(bear))
+T.eq("other side: said", S.provenance(allied, nil, "Horde"), S.provenance(bear) .. ". Ranked for Alliance: "
+  .. "Alliance-only items fall back to weights")
+T.eq("a run naming no faction: nothing added", S.provenance(bear, nil, "Horde"), S.provenance(bear))
+
 -- Below the floor: an item whose set falls under it is flagged, never ranked or estimated.
 T.eq("below the floor", S.belowFloor(bear, 105), true)
 T.eq("ranked item", S.belowFloor(bear, 104), false)
@@ -57,13 +65,11 @@ local v = S.versus({ run = bear, perPoint = 2 }, 1, { id = 105, points = 30 }, {
 T.eq("versus: below the floor", v and v.belowFloor, true)
 T.eq("below-floor text", S.text(nil, 2000, false, false, bear, true), "Below floor")
 
--- Near ties: a window on TMI's scale (prepped-sim's NearTMI), not the DPS window of 2.
-local W = S.METRICS.tmi.near
-T.eq("tmi window is wider than DPS's", W > S.METRICS.dps.near, true)
-T.eq("dps window unchanged", S.METRICS.dps.near, 2)
+-- Near ties: the shared window, 0.5% of the best set's figure (owner 2026-12-07): 10 TMI on 2000.
+T.eq("tmi window", S.nearWindow(bear), 10)
 local case = bear.cases[1]
 local alt = S.near(case, { [1] = 102, [5] = 202 }, bear)
-T.eq("near tie within the TMI window", alt and alt.diff, -12.5)
+T.eq("near tie within the TMI window", alt and alt.diff, -8.5)
 T.eq("a near tie past the window is cut", S.near(case, { [1] = 103, [5] = 203 }, bear), nil)
 T.eq("the DPS window still applies to DPS", S.near(case, { [1] = 102, [5] = 202 }, cat), nil)
 

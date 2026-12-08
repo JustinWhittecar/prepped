@@ -1,4 +1,4 @@
--- Near ties in the addon (prepped-sim's near lists, Sim.near): a filter case's alternative within 2 DPS of its best
+-- Near ties in the addon (prepped-sim's near lists, Sim.near): a filter case's alternative within 0.5% (3 DPS on 600) of its best
 -- set takes BiS when you wear its swap, as a tie goes to what you wear. Through tools/smoke.lua's stubs and real
 -- SimGear Druid data, Feral cat; the run is made up in prepped-sim's run format, its items the two best
 -- unfiltered items by weights in shoulder, feet and wrist (each slot's first is the sim's best, the second the
@@ -94,8 +94,8 @@ ns.Bis.hiddenBy = hiddenBy
 ns.Core.changed(true)
 
 -- Data with a wider bound than Prepped's: never applies.
-rankings({ { diff = -2.6, swap = { [3] = swap[3], [8] = swap[8], [9] = swap[9] } } })
-T.eq("past 2 DPS: the best set", bis(3), best[3])
+rankings({ { diff = -3.1, swap = { [3] = swap[3], [8] = swap[8], [9] = swap[9] } } })
+T.eq("past 0.5% of 600 DPS (3): the best set", bis(3), best[3])
 
 _G.GetInventoryItemID, _G.GetInventoryItemLink = itemID, itemLink
 ns.SimRankings = {}

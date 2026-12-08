@@ -117,19 +117,18 @@ local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 
 --   relative  differences read as a share of the best set's figure ("-1.5%"); else as they are ("-4.2 HPS")
 --   legend, legendHelp   the slot panel's legend item and its hover
 --   provenance(run), scope(run)   the header's words after the tier, and the tooltip's scope line; nil: DPS's
---   near      how far behind the best set a near tie can be, in the unit (prepped-sim's near window for the role)
 --   gainWords an upgrade's gain in words after its share ("2% less damage taken"); nil: the share and the unit
 -- A tank's run (milestone 4, "tmi"): lower TMI is better, so prepped-sim's differences are the best set's TMI minus
 -- the item's (negative takes more damage) and read as a share of the best set's TMI: "% less damage taken".
 Sim.METRICS = {
   dps = {
-    unit = "DPS", field = "dps", relative = true, near = 2, legend = "% DPS vs BiS",
+    unit = "DPS", field = "dps", relative = true, legend = "% DPS vs BiS",
     legendHelp = "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, "
       .. "with the rest of the best set equipped. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim "
       .. "didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
   },
   hps = {
-    unit = "HPS", field = "hps", relative = false, near = 2, legend = "HPS vs BiS",
+    unit = "HPS", field = "hps", relative = false, legend = "HPS vs BiS",
     legendHelp = "HPS vs BiS: the worn item's effective healing per second (overhealing excluded) against the slot's "
       .. "BiS, with the rest of the best set equipped, healing the demand measured from UBRS boss kills: a model of "
       .. "healing against measured demand, not a full healing sim. Sets that last the fight on mana and heal the "
@@ -146,9 +145,8 @@ Sim.METRICS = {
         .. "a full healing sim; assumes the rest of that set is worn, not your own picks"
     end,
   },
-  -- near: prepped-sim's NearTMI (its SPEC §6 "Tanks"; provisional, pending the owner).
   tmi = {
-    unit = "TMI", field = "tmi", relative = true, near = 20, gainWords = "less damage taken",
+    unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken",
     legend = "% less damage taken vs BiS",
     legendHelp = "% less damage taken vs BiS: the worn item's difference in TMI (a measure of the damage spikes a tank "
       .. "takes, net of healing; lower is better) from the slot's BiS, as a share of the best set's TMI, with the rest of "
@@ -216,9 +214,16 @@ function Sim.case(run, filters)
   return run.cases and run.cases[1]
 end
 
--- How far a near tie can be behind the best set, in DPS (each metric's near, Sim.METRICS). prepped-sim emits near
--- lists within it; data carrying a wider one is cut here.
-Sim.NEAR_DPS = Sim.METRICS.dps.near
+-- How far a near tie can be behind the best set: this share of the best set's figure, for every role (owner,
+-- 2026-12-07: 0.5% shared; about 4.8 DPS on cat, 7 TMI on bear). prepped-sim's step 5b keeps near lists within the
+-- same share (its search.NearShare); data carrying a wider one is cut here.
+Sim.NEAR_SHARE = 0.005
+
+-- A run's near-tie window in its unit: NEAR_SHARE of its best set's figure; 0 without a run.
+function Sim.nearWindow(run)
+  local best = run and Sim.best(run)
+  return type(best) == "number" and Sim.NEAR_SHARE * math.abs(best) or 0
+end
 
 -- Whether you wear every item in a swap ({ [inv] = id }): worn[inv], or the other slot for a ring or trinket.
 -- An id of 0 leaves its slot empty (the off hand beside a two-hander): it matches only an empty slot.
@@ -232,12 +237,12 @@ local function wearsAll(swap, worn)
   return true
 end
 
--- The near tie in force for a case (its near list: { diff, swap }, within its run's near window of its best set:
--- Sim.METRICS' near, 2 DPS without a run), given what you wear ({ [inv] = id }): like a tie, a near tie goes to the
+-- The near tie in force for a case (its near list: { diff, swap }, within its run's near window of its best set,
+-- Sim.nearWindow), given what you wear ({ [inv] = id }): like a tie, a near tie goes to the
 -- gear you wear. The alternative whose swap you wear in full, the highest diff among several; nil when none applies.
 function Sim.near(case, worn, run)
   local pick
-  local window = run and Sim.metric(run).near or Sim.NEAR_DPS
+  local window = Sim.nearWindow(run)
   for _, alt in ipairs(case and case.near or {}) do
     local d = alt.diff
     if type(d) == "number" and d <= 0 and d >= -window and type(alt.swap) == "table" and wearsAll(alt.swap, worn or {})
@@ -452,13 +457,18 @@ function Sim.score(sim, best, weigh)
 end
 
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
--- player chose a preset or Custom over the sim.
-function Sim.provenance(run, setAsideBy)
+-- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
+-- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
+function Sim.provenance(run, setAsideBy, side)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
   if not run then return "Rankings: estimated from weights" end
   local m = Sim.metric(run)
-  return "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
+  local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))
+  if side and run.faction and run.faction ~= side then
+    s = s .. ". Ranked for " .. run.faction .. ": " .. run.faction .. "-only items fall back to weights"
+  end
+  return s
 end
 
 -- What a sim difference is measured against, for the item tooltip.

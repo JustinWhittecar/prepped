@@ -10,7 +10,7 @@ ns.SimRankings.FERAL_BEAR = {
         role = "tank", metric = "tmi", tmi = 2000, tps = 1823.4, floor = 589, boss = "UBRS pooled",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp" }, best = { [1] = 101, [5] = 201, [11] = 301, [12] = 302, [16] = 501, }, near = {
-            { diff = -12.5, swap = { [1] = 102, [5] = 202 } },
+            { diff = -8.5, swap = { [1] = 102, [5] = 202 } },
             { diff = -60, swap = { [1] = 103, [5] = 203 } },
           } },
         },

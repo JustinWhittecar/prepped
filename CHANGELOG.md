@@ -19,6 +19,15 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   damage taken". Gear whose set can't hold threat reads "Below floor". Protection Warriors and
   Paladins keep SimGear's weights.
 
+### Changed
+
+- Near ties: an alternative set within 0.5% of the sim's best set (was 2 DPS) goes to what you
+  wear, the same share for DPS, healers and tanks (0.5% shared, owner 2026-12-07).
+- Alterac Valley's Frostwolf rewards are no longer recommended to Alliance players, nor Stormpike
+  rewards to Horde (Prepped only knew the side of SimGear's reputations). Sim rankings are ranked
+  for Alliance; a Horde player's Alliance-only items in them fall back to weights, and the
+  rankings header says so.
+
 ## [0.11.0-beta] - 2026-12-07
 
 Simulated rankings for Feral cat, SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal
