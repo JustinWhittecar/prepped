@@ -230,4 +230,21 @@ T.eq("dungeon kept", raid[3], nil)
 T.eq("no sources: not this rule's call", raid[4], nil)
 T.eq("quest kept", raid[5], nil)
 
+-- Raid reagents: items whose every source is a craft taking one of `reagents` ({ [item] = why }), such as Forever's
+-- Malleable Essence of Nature (274030, disenchanted from raid loot), need a raid first. { [id] = the reagent's ID }.
+local R = S.needsReagent({
+  [279250] = { name = "Idol of Swiftness", sources = { { type = "crafted", name = "Enchanting", reagents = { { 274030, 1 }, { 20725, 2 } } } } },
+  [273884] = { name = "Grovekeeper Trousers", sources = { { type = "crafted", name = "Leatherworking", reagents = { { 15407, 4 }, { 274030, 5 } } } } },
+  [2] = { name = "Crafted, no raid reagent", sources = { { type = "crafted", reagents = { { 15407, 4 } } } } },
+  [3] = { name = "Crafted or a drop", sources = { { type = "crafted", reagents = { { 274030, 1 } } }, { type = "drop" } } },
+  [4] = { name = "No sources", sources = {} },
+  [5] = { name = "Two recipes, one without", sources = { { type = "crafted", reagents = { { 274030, 1 } } }, { type = "crafted", reagents = { { 1, 1 } } } } },
+}, { [274030] = "Malleable Essence of Nature" })
+T.eq("crafted from the raid reagent", R[279250], 274030)
+T.eq("any quantity counts", R[273884], 274030)
+T.eq("crafted without it: kept", R[2], nil)
+T.eq("another source: kept", R[3], nil)
+T.eq("no sources: not this rule's call", R[4], nil)
+T.eq("another recipe without it: kept", R[5], nil)
+
 T.done()

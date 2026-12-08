@@ -289,6 +289,27 @@ function SimGear.dropsOnlyFrom(items, npcs)
   return out
 end
 
+-- Items whose every source is a craft taking one of `reagents` ({ [item] = why }: materials only raids give, such as
+-- Forever's Malleable Essence of Nature): not Pre-raid gear. { [id] = the reagent's ID }. Any quantity counts.
+function SimGear.needsReagent(items, reagents)
+  local out = {}
+  for id, item in pairs(items or {}) do
+    local srcs = type(item.sources) == "table" and item.sources or {}
+    local found
+    local only = #srcs > 0
+    for _, src in ipairs(srcs) do
+      local hit
+      for _, r in ipairs(src.type == "crafted" and type(src.reagents) == "table" and src.reagents or {}) do
+        if type(r) == "table" and reagents[r[1]] then hit = r[1]; break end
+      end
+      if not hit then only = false; break end
+      found = hit
+    end
+    if only and found then out[id] = found end
+  end
+  return out
+end
+
 -- Items whose every source is in a raid (SimGear's instance = "raid": Onyxia's loot, mostly): Prepped's
 -- target is Pre-raid, so raid loot is never one. { [id] = true }.
 function SimGear.raidOnly(items)

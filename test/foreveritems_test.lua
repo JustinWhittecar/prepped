@@ -62,6 +62,24 @@ T.eq("added source marked", merged[272396].addedSource, true)
 T.eq("SimGear's own not marked", merged[13340].addedSource, nil)
 T.eq("no new items", merged[99999], nil)
 
+-- Forever's names: where the game (a harvest record) or Prepped's hand-kept list names an item SimGear has
+-- differently, Forever's name wins, as a copy (SimGear's tables are shared). The harvest beats the hand list.
+local named = {
+  [272432] = { name = "Totem of the Storm", slot = "INVTYPE_RELIC", stats = {}, sources = {} },
+  [23199] = { name = "Totem of the Storm", slot = "INVTYPE_RELIC", stats = {} },
+  [18531] = { name = "Unyielding Maul", slot = "INVTYPE_2HWEAPON", stats = {} },
+}
+local renamed = F.foreverNames(named, { [18531] = F.record({ name = "Unyielding Maul" }, {}), [99999] = F.record({ name = "Not here" }, {}) },
+  { [272432] = "Totem of the Maelstrom" })
+T.eq("hand-kept name wins", renamed[272432].name, "Totem of the Maelstrom")
+T.eq("renamed keeps its other fields", renamed[272432].slot, "INVTYPE_RELIC")
+T.eq("SimGear's table untouched by a rename", named[272432].name, "Totem of the Storm")
+T.eq("unlisted item keeps SimGear's name", renamed[23199].name, "Totem of the Storm")
+T.eq("no new items from names", renamed[99999], nil)
+T.eq("nothing differs -> the same table", F.foreverNames(named, { [18531] = F.record({ name = "Unyielding Maul" }, {}) }, {}), named)
+local harvested = F.foreverNames(named, { [272432] = F.record({ name = "Maelstrom (game)" }, {}) }, { [272432] = "Totem of the Maelstrom" })
+T.eq("the game's harvested name beats the hand list", harvested[272432].name, "Maelstrom (game)")
+
 -- A vendor's price as text: currencies and items it costs, then gold.
 T.eq("currency cost", F.costText(0, { { amount = 100, name = "Tarnished Undermine Real" } }), "100 Tarnished Undermine Real")
 T.eq("gold and item", F.costText(250000, { { amount = 2, name = "Arcanite Bar" } }), "2 Arcanite Bar + 25g")

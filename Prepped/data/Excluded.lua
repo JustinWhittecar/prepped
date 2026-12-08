@@ -1,7 +1,8 @@
 -- Hand-kept: items Prepped never picks as a Pre-raid target, whatever the filters.
 -- [item] = why. Four kinds:
 --   raid kill: a quest reward that needs a raid drop or a raid boss's head.
---   raid reagent: a craft that needs a material only raids give.
+--   raid reagent: a craft that needs a material only raids give. Forever's raid reagents are listed in
+--   RaidReagents below instead: every item whose every source is a craft taking one is left out by that rule.
 --   raid recipe: a consumable whose recipe only a raid gives (Consumables.forSpec leaves it out).
 --   not in game yet: on Forever's Wowhead but not obtainable in game yet (seen by a player).
 --   not on Forever: AQ-war Silithus quests that SimGear found only in cMaNGOS, not in Forever's
@@ -30,8 +31,6 @@ ns.Excluded = {
   [22378] = "AQ20: The Perfect Poison", -- Ravenholdt Slicer
   [22379] = "AQ20: The Perfect Poison", -- Shivsprocket's Shiv
   [22380] = "AQ20: The Perfect Poison", -- Simone's Cultivating Hammer
-  [279250] = "raid reagent: Malleable Essence of Nature (Hyjal Summit, Barrow Deeps)", -- Idol of Swiftness
-  [279251] = "raid reagent: Malleable Essence of Nature (Hyjal Summit, Barrow Deeps)", -- Idol of the Ursine Twins
   [22589] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   [22630] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   [22631] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
@@ -79,6 +78,17 @@ ns.Excluded = {
   [210781] = "not on Forever: Season of Discovery Tailoring", -- Phoenix Bindings
   [215365] = "not on Forever: Season of Discovery Tailoring", -- Invoker's Mantle
   [215366] = "not on Forever: Season of Discovery Tailoring", -- Invoker's Cord
+}
+
+-- Raid reagents: materials only raids give. Every item whose every source is a craft taking one (any quantity) is
+-- never a Pre-raid target (SimGear.needsReagent, from SimGear's recipe reagents). [item] = what it is.
+-- Malleable Essence of Nature: an epic crafting reagent whose own tooltip reads "Acquired from disenchanting items
+-- from Hyjal Summit or Barrow Deeps" (Wowhead Forever, 2026-12-07); no Prepped, SimGear or wowsims data gives
+-- another source. 97 items take it (SimGear 0.19.2-rc1): the Forever profession sets (Grovekeeper, Justice,
+-- Glory...), the Enchanting librams, idols and totems, and the Leatherworking, Blacksmithing, Tailoring and
+-- Engineering epics in the 2792xx range. Issue #31.
+ns.RaidReagents = {
+  [274030] = "Malleable Essence of Nature: disenchanted from Hyjal Summit and Barrow Deeps loot",
 }
 
 -- Enchant recipes Prepped never recommends, lists or counts, by enchant spell ID (SimGear EnchantData's

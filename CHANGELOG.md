@@ -28,6 +28,37 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   for Alliance; a Horde player's Alliance-only items in them fall back to weights, and the
   rankings header says so.
 
+### Fixed
+
+- Every Shaman totem scored 0, so the Relic slot's BiS was whichever totem the tie-break picked (Totem of Rage).
+  Each totem's effect is now valued per spec (Prepped's estimates, with shares from a wowsims Forever run; see
+  data/Overrides.lua): Elemental's BiS relic is the classic Totem of the Storm (+33 Lightning Bolt and Chain
+  Lightning damage), then Burning Totem; Enhancement's is Totem of the Maelstrom, then Totem of Rage;
+  Restoration's is Polished Driftwood Icon, then Tidal Totem. Totems no spec gains from (Totem of Sustaining,
+  Totem of Ancestral Protection, Totem of Charged Flames) stay at 0.
+- Item 272432 reads as Totem of the Maelstrom, Forever's name, in BiS, tooltips, the pick menu and to-dos. SimGear
+  calls it Totem of the Storm, so Elemental's BiS (the classic Totem of the Storm) and Enhancement's read the same.
+  Where Forever's own name for an item (from a harvest, or Prepped's hand-kept list) differs from SimGear's,
+  Forever's now wins.
+- Totem of the Maelstrom is valued per Enhancement variant, each from its own wowsims run, instead of all four
+  sharing the two-hander's value: 33 attack power with a two-hander (was 30), 29 dual wielding (a faster main hand
+  gets fewer procs), 12 and 11 in dungeons. In a dungeon Totem of Rage measured higher, so it becomes the BiS relic
+  for Enhancement (dungeon) and dual-wield Enhancement (dungeon); Totem of the Maelstrom stays BiS for the other two.
+- Totem of Urgency takes a raid reagent (Malleable Essence of Nature), as Idol of Swiftness and Idol of the Ursine
+  Twins do, so Prepped no longer suggests it as a Pre-raid target.
+- One rule for Forever's raid reagent Malleable Essence of Nature (disenchanted from Hyjal Summit and Barrow Deeps
+  loot): every item crafted from it, 97 in all (the Grovekeeper, Wildstalker's, Manaflare, Justice, Conviction,
+  Grimstitch, Spiritcaller, Demonheart and Glory sets, the Enchanting librams, idols, totems and Torch of Light, and
+  the other epic crafts that take it), is no longer a Pre-raid target, as Idol of Swiftness, Idol of the Ursine
+  Twins and Totem of Urgency already weren't. BiS changes: Restoration druid legs (Ghoul Skin Leggings over
+  Elderwild Pants), Discipline and Holy priest wand (Bonecreeper Stylus over Torch of Light), Shadow (dungeon) back
+  (Arcanoweave Cloak over Fel Cape), Elemental (dungeon) feet (Slippers of The Five Thunders over Spiritcaller Boots)
+  and Protection warrior hands (Handguards of Heroism over Heavy Thorium Gauntlets).
+- To-dos with exactly the same gain could swap places as other to-dos came and went (Lesser Arcanum of Voracity
+  read "on legs" first for Feral cat and "on head" first for Beast Mastery). Equal to-dos now follow the same rule
+  as every other ranking: an item before an enchant, then the lower item or spell ID, then the lower slot. The
+  arcanum reads head first, and Agility on back comes before Agility on neck.
+
 ## [0.11.0-beta] - 2026-12-07
 
 Simulated rankings for Feral cat, SimGear Forever 0.19.2-rc1, an option to skip Nexus Crystal
