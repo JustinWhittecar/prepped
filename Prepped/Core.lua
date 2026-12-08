@@ -145,6 +145,7 @@ function Core.data()
     local side = UnitFactionGroup and UnitFactionGroup("player")
     local rep = ns.SimGear.repItems(d.reps, d.factions, side)
     for id in pairs(ns.SimGear.otherSide(data.items, side)) do rep.wrongSide[id] = true end
+    for id in pairs(ns.SimGear.listedOtherSide(ns.Lists.reputation, d.reps, side)) do rep.wrongSide[id] = true end
     data.items = ns.ForeverItems.addSources(data.items, rep.sources)
     local tagged = {}
     for id, f in pairs(ns.Lists.reputation or {}) do tagged[id] = f end
@@ -559,7 +560,7 @@ end
 local function nearFor(set)
   if not set.sim then return nil end
   local case = ns.Sim.case(set.sim, ns.cdb.filters)
-  return ns.Sim.near(case, wornIDs()), case
+  return ns.Sim.near(case, wornIDs(), set.sim), case
 end
 
 -- BiS with your picks (auto = true: Prepped's own, without them). With sim rankings, the filter case's
@@ -680,7 +681,7 @@ function Core.pickChoices(spec, inv, n)
     if sim and auto then
       local off = inv == 17
       local v = ns.Sim.versus(sim, inv, { id = c.id, points = weigh(c.id, c.item, off) }, { id = auto.id, points = weigh(auto.id, nil, off) })
-      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, ns.Sim.best(sim.run), v.tie, v.estimated, sim.run) end
+      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, ns.Sim.best(sim.run), v.tie, v.estimated, sim.run, v.belowFloor) end
     end
   end
   return out, auto and auto.id
@@ -1180,7 +1181,8 @@ function Core.compute()
   local inInstance, kind = IsInInstance()
   local inRaid = inInstance and kind == "raid"
   local inDungeon = inInstance and kind == "party"
-  local state = { level = level, collapsed = ns.cdb.collapsed, inRaid = inRaid, blockers = blockers() }
+  local state = { level = level, collapsed = ns.cdb.collapsed, inRaid = inRaid, blockers = blockers(),
+    faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
   local view = { state = state, instance = inInstance and kind or "none" }
   local spec, choices = Core.spec()
   state.specChoices = (level >= LEVEL) and choices or nil

@@ -87,6 +87,12 @@ local function simCompare(r, sim, inv, target, w, wornPts)
   if r.isBis and not (v and v.tie) then r.simDiff, r.pctText = 0, "BiS"; return end
   if not v then return end
   local run = sim.run
+  -- A tank's item under the threat floor: flagged, not ranked.
+  if v.belowFloor then
+    r.simBelowFloor, r.pctText = true, ns.Sim.text(nil, nil, false, false, run, true)
+    r.simHow = "below the " .. math.floor((run.floor or 0) + 0.5) .. " TPS threat floor: not ranked"
+    return
+  end
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
   r.pctText = ns.Sim.text(v.diff, ns.Sim.best(run), v.tie, v.estimated, run)
   local vs = r.pinned and " vs your pick" or " vs BiS"
@@ -145,7 +151,7 @@ function SlotPanel.build(view)
   local sd = view.slotData
   if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
-  out.provenance = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside)
+  out.provenance = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction)
   if sd.sim then
     local m = ns.Sim.metric(sd.sim.run)
     -- simBest: the best set's figure in the run's metric (simDps, its older name, for the row colours).

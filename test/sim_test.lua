@@ -190,17 +190,25 @@ T.eq("scope", S.scope(run), "vs the best Pre-raid set, single target, 5-min boss
 T.eq("scope aoe", S.scope({ tier = "Pre-raid", encounter = "AoE" }), "vs the best Pre-raid set, 4 targets, 1 min, full raid buffs, "
   .. "no world buffs; assumes the rest of that set is worn, not your own picks")
 
--- Near ties (a case's near list: alternatives to its best set within 2 DPS, each { diff = its DPS minus best's,
+-- Near ties (a case's near list: alternatives to its best set within 0.5% of its figure, 2 DPS on 400, each { diff = its DPS minus best's,
 -- swap = { [inv] = id }, only the slots that differ }). Like a tie, a near tie goes to what you wear: the
 -- alternative applies when you wear every item in its swap, a ring or trinket in either of its slots. Several:
--- the highest diff. One past Sim.NEAR_DPS (data with a wider bound) never applies.
+-- the highest diff. One past Sim.NEAR_SHARE of the run's best figure (data with a wider bound) never applies; the
+-- share is the owner's, one for every role (2026-12-07).
 local nearCase = { best = { [3] = 151, [8] = 152, [9] = 153, [11] = 301, [12] = 302, [13] = 401, [14] = 402 }, near = {
   { diff = -0.4, swap = { [11] = 303 } },
   { diff = -1.8, swap = { [3] = 161, [8] = 162, [9] = 163 } },
   { diff = -1.9, swap = { [3] = 161 } },
   { diff = -2.5, swap = { [13] = 403 } },
 } }
-T.eq("near bound", S.NEAR_DPS, 2)
+T.eq("near share", S.NEAR_SHARE, 0.005)
+local run400 = { dps = 400 }
+T.eq("near window: 0.5% of the best set's DPS", S.nearWindow(run400), 2)
+T.eq("near window: of a healer's HPS", S.nearWindow({ metric = "hps", hps = 466 }), 2.33)
+T.eq("near window: of a tank's TMI", S.nearWindow({ metric = "tmi", tmi = 1405 }), 7.025)
+T.eq("near window: no run, none", S.nearWindow(nil), 0)
+local near0 = S.near
+S = setmetatable({ near = function(c, w) return near0(c, w, run400) end }, { __index = S })
 local alt = S.near(nearCase, { [3] = 161, [8] = 162, [9] = 163 })
 T.eq("near: wearing the whole swap", alt and alt.diff, -1.8)
 T.eq("near: its swap", alt and alt.swap[8], 162)
@@ -211,8 +219,10 @@ T.eq("near: no near list", S.near({ best = {} }, { [3] = 161 }), nil)
 T.eq("near: no case", S.near(nil, { [3] = 161 }), nil)
 T.eq("near: a ring in the other slot", S.near(nearCase, { [12] = 303 }).diff, -0.4)
 T.eq("near: several apply, the highest diff", S.near(nearCase, { [3] = 161, [8] = 162, [9] = 163, [11] = 303 }).diff, -0.4)
-T.eq("near: past 2 DPS never applies", S.near(nearCase, { [14] = 403 }), nil)
+T.eq("near: past 2 DPS (0.5% of 400) never applies", S.near(nearCase, { [14] = 403 }), nil)
+T.eq("near: on 600 DPS the window is 3", near0(nearCase, { [14] = 403 }, { dps = 600 }).diff, -2.5)
 T.eq("near: an empty swap never applies", S.near({ near = { { diff = 0, swap = {} } } }, {}), nil)
+S = getmetatable(S).__index
 
 -- The best set with a near tie's swap over it (for Sim.locked); a two-hander swapped into the main hand empties
 -- the off hand (a swap can't list an empty slot). No alternative: best as it is.
@@ -261,9 +271,9 @@ T.eq("near: score the best's item", nearScore(101, HEAD), 600)
 -- A swap value of 0 leaves the slot empty (the off hand beside a two-hander): it applies only when that slot is
 -- empty, and withNear clears it.
 local zeroCase = { best = { [16] = 506, [17] = 701 }, near = { { diff = -1, swap = { [16] = 505, [17] = 0 } } } }
-T.eq("near 0: the slot empty", S.near(zeroCase, { [16] = 505 }).diff, -1)
-T.eq("near 0: something in the slot", S.near(zeroCase, { [16] = 505, [17] = 701 }), nil)
-T.eq("near 0: the rest not worn", S.near(zeroCase, {}), nil)
+T.eq("near 0: the slot empty", S.near(zeroCase, { [16] = 505 }, run400).diff, -1)
+T.eq("near 0: something in the slot", S.near(zeroCase, { [16] = 505, [17] = 701 }, run400), nil)
+T.eq("near 0: the rest not worn", S.near(zeroCase, {}, run400), nil)
 withNear = S.withNear(zeroCase.best, zeroCase.near[1], {})
 T.eq("with near 0: the slot cleared", withNear[17], nil)
 T.eq("with near 0: the rest swapped", withNear[16], 505)

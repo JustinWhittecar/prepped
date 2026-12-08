@@ -960,7 +960,7 @@ local function buildOptions()
     local d = Core.data()
     options.about:SetText("Gear data and scoring: SimGear Forever" .. (d and d.generated and (" (weights " .. d.generated .. ")") or "")
       .. ", simmed on the MythicSim engine. Sources: cMaNGOS classic-db. "
-      .. ((v and v.slotData) and (ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside)
+      .. ((v and v.slotData) and (ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside, v.state and v.state.faction)
         .. (v.slotData.sim and " (wowsims/forever, MIT)" or "") .. ". ") or "")
       .. "Status: " .. ((v and v.state and v.state.badge) or "?")
       .. ". Issues: github.com/JustinWhittecar/prepped")

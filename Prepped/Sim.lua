@@ -117,8 +117,9 @@ local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 
 --   relative  differences read as a share of the best set's figure ("-1.5%"); else as they are ("-4.2 HPS")
 --   legend, legendHelp   the slot panel's legend item and its hover
 --   provenance(run), scope(run)   the header's words after the tier, and the tooltip's scope line; nil: DPS's
--- A tank's run (milestone 4) adds its metric here ("tmi": lower is better, so its differences read as "3% less damage
--- taken"), with its own text in place of relative's.
+--   gainWords an upgrade's gain in words after its share ("2% less damage taken"); nil: the share and the unit
+-- A tank's run (milestone 4, "tmi"): lower TMI is better, so prepped-sim's differences are the best set's TMI minus
+-- the item's (negative takes more damage) and read as a share of the best set's TMI: "% less damage taken".
 Sim.METRICS = {
   dps = {
     unit = "DPS", field = "dps", relative = true, legend = "% DPS vs BiS",
@@ -144,6 +145,29 @@ Sim.METRICS = {
         .. "a full healing sim; assumes the rest of that set is worn, not your own picks"
     end,
   },
+  tmi = {
+    unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken",
+    legend = "% less damage taken vs BiS",
+    legendHelp = "% less damage taken vs BiS: the worn item's difference in TMI (a measure of the damage spikes a tank "
+      .. "takes, net of healing; lower is better) from the slot's BiS, as a share of the best set's TMI, with the rest of "
+      .. "the best set equipped, tanking a boss model built from UBRS boss kills. Sets under the threat floor (the threat "
+      .. "needed to stay ahead of the top DPS in those kills) are never ranked: \"Below floor\". ≈ BiS: within the "
+      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness "
+      .. "gain (green) is in weight points, as Prep % is.",
+    provenance = function(run)
+      local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (UBRS boss kills), ranked by "
+        .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
+      if run.tps and run.floor and run.tps < run.floor then
+        s = s .. "; best set below the threat floor (" .. whole(run.tps) .. " TPS)"
+      end
+      return s
+    end,
+    scope = function(run)
+      return "vs the best " .. tostring(run.tier) .. " set, tanking the " .. tostring(run.boss) .. " boss model (UBRS "
+        .. "boss kills) with its logged healing; sets under the " .. whole(run.floor or 0) .. " TPS threat floor not "
+        .. "ranked; full raid buffs, no world buffs; assumes the rest of that set is worn, not your own picks"
+    end,
+  },
 }
 
 -- A run's metric (Sim.METRICS); DPS for a run that names none, or none at all.
@@ -156,10 +180,12 @@ function Sim.best(run)
   return run and run[Sim.metric(run).field]
 end
 
--- A difference against BiS. In a relative metric (DPS) a share of the best set's figure (best): "-1.5%", "~-3%"
--- (whole percent) estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS"
--- for a tie either way. run: whose metric (none: DPS).
-function Sim.text(diff, best, tie, estimated, run)
+-- A difference against BiS. In a relative metric (DPS, a tank's TMI) a share of the best set's figure (best):
+-- "-1.5%", "~-3%" (whole percent) estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole)
+-- estimated. "≈ BiS" for a tie either way. run: whose metric (none: DPS). belowFloor: a tank's item under the threat
+-- floor (Sim.versus), never ranked: "Below floor".
+function Sim.text(diff, best, tie, estimated, run, belowFloor)
+  if belowFloor then return "Below floor" end
   if tie then return "≈ BiS" end
   local m = Sim.metric(run)
   if not m.relative then return estimated and ("~" .. signed(whole(diff), m.unit)) or signed(diff, m.unit) end
@@ -188,9 +214,16 @@ function Sim.case(run, filters)
   return run.cases and run.cases[1]
 end
 
--- How far a near tie can be behind the best set, in DPS. prepped-sim emits near lists within it; data carrying
--- a wider one is cut here.
-Sim.NEAR_DPS = 2
+-- How far a near tie can be behind the best set: this share of the best set's figure, for every role (owner,
+-- 2026-12-07: 0.5% shared; about 4.8 DPS on cat, 7 TMI on bear). prepped-sim's step 5b keeps near lists within the
+-- same share (its search.NearShare); data carrying a wider one is cut here.
+Sim.NEAR_SHARE = 0.005
+
+-- A run's near-tie window in its unit: NEAR_SHARE of its best set's figure; 0 without a run.
+function Sim.nearWindow(run)
+  local best = run and Sim.best(run)
+  return type(best) == "number" and Sim.NEAR_SHARE * math.abs(best) or 0
+end
 
 -- Whether you wear every item in a swap ({ [inv] = id }): worn[inv], or the other slot for a ring or trinket.
 -- An id of 0 leaves its slot empty (the off hand beside a two-hander): it matches only an empty slot.
@@ -204,14 +237,15 @@ local function wearsAll(swap, worn)
   return true
 end
 
--- The near tie in force for a case (its near list: { diff, swap }, within Sim.NEAR_DPS of its best set), given
--- what you wear ({ [inv] = id }): like a tie, a near tie goes to the gear you wear. The alternative whose swap
--- you wear in full, the highest diff among several; nil when none applies.
-function Sim.near(case, worn)
+-- The near tie in force for a case (its near list: { diff, swap }, within its run's near window of its best set,
+-- Sim.nearWindow), given what you wear ({ [inv] = id }): like a tie, a near tie goes to the
+-- gear you wear. The alternative whose swap you wear in full, the highest diff among several; nil when none applies.
+function Sim.near(case, worn, run)
   local pick
+  local window = Sim.nearWindow(run)
   for _, alt in ipairs(case and case.near or {}) do
     local d = alt.diff
-    if type(d) == "number" and d <= 0 and d >= -Sim.NEAR_DPS and type(alt.swap) == "table" and wearsAll(alt.swap, worn or {})
+    if type(d) == "number" and d <= 0 and d >= -window and type(alt.swap) == "table" and wearsAll(alt.swap, worn or {})
       and (not pick or d > pick.diff) then
       pick = alt
     end
@@ -275,6 +309,8 @@ end
 -- items and the best set's items they replaced are all ≈ BiS: against each other (or themselves) each reads its
 -- own DPS against the best set (the alternative's diff, 0); other items measure against them as such ≈ rows.
 function Sim.versus(sim, inv, item, target)
+  -- A tank's item whose set falls under the threat floor: flagged, never ranked or estimated.
+  if Sim.belowFloor(sim.run, item.id) then return { belowFloor = true } end
   local na, nb = nearRow(sim, inv, item.id), nearRow(sim, inv, target.id)
   -- The near tie's item and the one it replaced: each ≈ BiS at its own DPS against the best set.
   if na and nb then return { diff = na.delta, tie = true } end
@@ -287,15 +323,22 @@ function Sim.versus(sim, inv, item, target)
   return { diff = (item.points - target.points) * sim.perPoint, estimated = true }
 end
 
+-- Whether a tank run left the item out for falling under its threat floor (its belowFloor list).
+function Sim.belowFloor(run, id)
+  return type(run) == "table" and type(run.belowFloor) == "table" and id ~= nil and run.belowFloor[id] == true
+end
+
 -- A difference in DPS: "-12 DPS", "-0.6 DPS", "+6 DPS".
 function Sim.dpsText(diff) return signed(diff, "DPS") end
 
 -- A difference in the run's unit: "-12 DPS", "-4.2 HPS".
 function Sim.diffText(diff, run) return signed(diff, Sim.metric(run).unit) end
 
--- What an upgrade gains over the worn item, for the tooltip: "+3% DPS" (a share of best), "+2.5 HPS".
+-- What an upgrade gains over the worn item, for the tooltip: "+3% DPS" (a share of best), "+2.5 HPS", a tank's
+-- "2% less damage taken".
 function Sim.gainText(gain, best, run)
   local m = Sim.metric(run)
+  if m.gainWords then return (Sim.text(gain, best):gsub("^%+", "")) .. " " .. m.gainWords end
   if m.relative then return Sim.text(gain, best) .. " " .. m.unit end
   return signed(gain, m.unit)
 end
@@ -311,14 +354,16 @@ function Sim.enchants(run, inv)
   return out
 end
 
--- An enchant's gain as the Enchants rows word it: "+6.2 DPS", "≈ 0 DPS" for a tie, "~+6 DPS" (whole) estimated.
-function Sim.enchantText(gain, tie, estimated)
-  if tie then return "≈ 0 DPS" end
+-- An enchant's gain as the Enchants rows word it: "+6.2 DPS", "≈ 0 DPS" for a tie, "~+6 DPS" (whole) estimated; in
+-- the run's unit (a tank's "+31 TMI": TMI taken off). run: whose metric (none: DPS).
+function Sim.enchantText(gain, tie, estimated, run)
+  local unit = Sim.metric(run).unit
+  if tie then return "≈ 0 " .. unit end
   if estimated then
     local whole = math.floor(math.abs(gain) + 0.5) * (gain < 0 and -1 or 1)
-    return "~" .. Sim.dpsText(whole)
+    return "~" .. signed(whole, unit)
   end
-  return Sim.dpsText(gain)
+  return signed(gain, unit)
 end
 
 -- A slot's enchant options. cands: Prepped's enchants for the slot row, in its order, each { id, name, value (weight
@@ -340,7 +385,7 @@ function Sim.enchantOptions(run, inv, cands, perPoint)
       o.estimated = true
       if perPoint and c.value then o.gain = c.value * perPoint end
     end
-    if o.gain then o.text = Sim.enchantText(o.gain, o.tie, o.estimated) end
+    if o.gain then o.text = Sim.enchantText(o.gain, o.tie, o.estimated, run) end
     out[#out + 1] = o
   end
   table.sort(out, function(a, b)
@@ -405,20 +450,25 @@ function Sim.score(sim, best, weigh)
     if tid then target = { id = tid, points = weigh(tid, nil, inv == 17) }
     else target = { points = 0 } end -- an off hand beside a two-hander, or a slot the case leaves empty
     local v = Sim.versus(sim, inv, { id = id, points = weigh(id, item, offHand) }, target)
-    if not v then return 0 end
+    if not v or v.belowFloor then return 0 end
     local base = (not offHand and item.slot == "INVTYPE_2HWEAPON") and 2 * dps or dps
     return base + (v.tie and 0 or v.diff)
   end
 end
 
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
--- player chose a preset or Custom over the sim.
-function Sim.provenance(run, setAsideBy)
+-- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
+-- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
+function Sim.provenance(run, setAsideBy, side)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
   if not run then return "Rankings: estimated from weights" end
   local m = Sim.metric(run)
-  return "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
+  local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))
+  if side and run.faction and run.faction ~= side then
+    s = s .. ". Ranked for " .. run.faction .. ": " .. run.faction .. "-only items fall back to weights"
+  end
+  return s
 end
 
 -- What a sim difference is measured against, for the item tooltip.

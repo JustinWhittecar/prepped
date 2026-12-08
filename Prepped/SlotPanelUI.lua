@@ -36,6 +36,7 @@ local function star(s) return (s:gsub("★", STAR_ICON):gsub("⚑", PICK_ICON)) 
 
 local function tier(r)
   if r.isBis then return GOLD end
+  if r.simBelowFloor then return GREY end -- a tank's item under the threat floor
   -- Sim rankings: by the DPS difference (a tie is as good as BiS).
   if r.simDiff and built and built.simDps then
     if r.simTie then return PURPLE end
