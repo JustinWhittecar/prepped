@@ -238,15 +238,16 @@ T.eq("sim: zero-point BiS still compared", h.pctText, "-2%")
 
 -- The legend says what the numbers are: % of BiS by weights, or the sim's DPS difference, ties and estimates.
 T.eq("legend: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legend,
-  "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain")
+  "★ BiS · ⚑ your pick · % of BiS · gain")
 local simPanel = SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, sim = sim } })
-T.eq("legend: sim", simPanel.legend, "★ wearing BiS · ⚑ your pick · % DPS vs BiS · readiness gain")
+T.eq("legend: sim", simPanel.legend, "★ BiS · ⚑ your pick · % DPS vs BiS · gain")
 -- Its hover explains the sim's marks: the unit, ≈ and the estimated ~.
 T.eq("legend help: sim", simPanel.legendHelp,
   "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, with the rest of the best set equipped. "
   .. "≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. "
   .. "Readiness gain (green) is in weight points, as Prep % is.")
-T.eq("provenance: sim", simPanel.provenance, "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
+T.eq("provenance: sim, short in the header", simPanel.provenance, "wowsims v1.0.25 · 2026-12-06 · Pre-raid")
+T.eq("provenance: sim, full in the legend hover", simPanel.provenanceFull, "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
 T.eq("provenance: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).provenance, "Rankings: estimated from weights")
 T.eq("provenance: sim set aside", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simSetAside = "Custom" } }).provenance,
   "Rankings: estimated from Custom weights (sim set aside)")

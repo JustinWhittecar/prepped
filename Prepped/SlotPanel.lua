@@ -14,9 +14,10 @@ local LEVEL = 60
 local STAR = "★"
 local PICK = "⚑" -- your pick (SlotPanelUI draws it as a lock)
 local NOT_SCORED = "Not scored by Prepped"
-local LEGEND = "★ wearing BiS · ⚑ your pick · % of BiS · readiness gain"
+-- Kept short so it fits the panel's width (owner 2026-12-08); the hover has the words in full.
+local LEGEND = "★ BiS · ⚑ your pick · % of BiS · gain"
 -- With sim rankings, the legend names the run's metric (Sim.METRICS: "% DPS vs BiS", a healer's "HPS vs BiS").
-local function simLegend(m) return "★ wearing BiS · ⚑ your pick · " .. m.legend .. " · readiness gain" end
+local function simLegend(m) return "★ BiS · ⚑ your pick · " .. (m.short or m.legend) .. " · gain" end
 
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
 
@@ -151,7 +152,9 @@ function SlotPanel.build(view)
   local sd = view.slotData
   if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
-  out.provenance = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction)
+  -- The header's short line; the legend's hover has the full one (Sim.provenance, as About shows it).
+  out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside)
+  out.provenanceFull = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction)
   if sd.sim then
     local m = ns.Sim.metric(sd.sim.run)
     -- simBest: the best set's figure in the run's metric (simDps, its older name, for the row colours).

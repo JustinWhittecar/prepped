@@ -65,10 +65,6 @@ T.eq("healer provenance", S.provenance(group),
 T.eq("dps provenance unchanged", S.provenance(S.run(all, "FERAL_CAT")),
   "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
 T.eq("unsimmed healer", S.provenance(S.run(all, "HOLY", "preraid", "group", "PALADIN")), "Rankings: estimated from weights")
-T.eq("healer scope", S.scope(S.run(all, "HOLY", "preraid", "tank", "PRIEST")),
-  "vs the best Pre-raid set, healing the tank's 370 HPS over 53 s, median of 46 UBRS boss kills; full raid buffs, no "
-  .. "world buffs; a model of healing against measured demand, not a full healing sim; assumes the rest of that set is "
-  .. "worn, not your own picks")
 
 -- BiS from the sim scores in HPS: the best set's figure plus the item's difference.
 local score = S.score({ run = group }, group.cases[1].best, function() return 10 end)
@@ -83,10 +79,10 @@ local head
 for _, r in ipairs(panel.rows) do if r.inv == 1 then head = r end end
 T.eq("panel: hps difference", head.pctText, "-4.2 HPS")
 T.eq("panel: detail", head.simHow, "-4.2 HPS vs BiS")
-T.eq("panel: legend", panel.legend, "★ wearing BiS · ⚑ your pick · HPS vs BiS · readiness gain")
+T.eq("panel: legend", panel.legend, "★ BiS · ⚑ your pick · HPS vs BiS · gain")
 T.eq("panel: legend help names the model", panel.legendHelp:find("not a full healing sim", 1, true) ~= nil, true)
 T.eq("panel: best figure", panel.simBest, 465.7)
-T.eq("panel: provenance", panel.provenance, S.provenance(group))
+T.eq("panel: provenance", panel.provenanceFull, S.provenance(group))
 panel = SP.build({ state = {}, slotData = { bis = { [1] = b(101, "Halo", 40) }, worn = { [1] = { id = 103, name = "Hood", points = 39 } },
   total = 200, sim = { run = group, perPoint = 0.2 } } })
 for _, r in ipairs(panel.rows) do if r.inv == 1 then head = r end end

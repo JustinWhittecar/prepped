@@ -116,7 +116,8 @@ local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 
 --   field     where the run keeps its best set's figure
 --   relative  differences read as a share of the best set's figure ("-1.5%"); else as they are ("-4.2 HPS")
 --   legend, legendHelp   the slot panel's legend item and its hover
---   provenance(run), scope(run)   the header's words after the tier, and the tooltip's scope line; nil: DPS's
+--   short     the legend item in the slot panel's header, where legend is too long to fit; nil: legend
+--   provenance(run)   About's and the legend hover's words after the tier; nil: DPS's
 --   gainWords an upgrade's gain in words after its share ("2% less damage taken"); nil: the share and the unit
 -- A tank's run (milestone 4, "tmi"): lower TMI is better, so prepped-sim's differences are the best set's TMI minus
 -- the item's (negative takes more damage) and read as a share of the best set's TMI: "% less damage taken".
@@ -139,15 +140,10 @@ Sim.METRICS = {
       return tostring(run.encounter) .. " vs " .. tostring(run.demand) .. ". Model: healing against measured demand, "
         .. "not a full healing sim"
     end,
-    scope = function(run)
-      return "vs the best " .. tostring(run.tier) .. " set, healing the " .. tostring(run.profile) .. "'s "
-        .. tostring(run.demand) .. "; full raid buffs, no world buffs; a model of healing against measured demand, not "
-        .. "a full healing sim; assumes the rest of that set is worn, not your own picks"
-    end,
   },
   tmi = {
     unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken",
-    legend = "% less damage taken vs BiS",
+    legend = "% less damage taken vs BiS", short = "% less dmg taken",
     legendHelp = "% less damage taken vs BiS: the worn item's difference in TMI (a measure of the damage spikes a tank "
       .. "takes, net of healing; lower is better) from the slot's BiS, as a share of the best set's TMI, with the rest of "
       .. "the best set equipped, tanking a boss model built from UBRS boss kills. Sets under the threat floor (the threat "
@@ -161,11 +157,6 @@ Sim.METRICS = {
         s = s .. "; best set below the threat floor (" .. whole(run.tps) .. " TPS)"
       end
       return s
-    end,
-    scope = function(run)
-      return "vs the best " .. tostring(run.tier) .. " set, tanking the " .. tostring(run.boss) .. " boss model (UBRS "
-        .. "boss kills) with its logged healing; sets under the " .. whole(run.floor or 0) .. " TPS threat floor not "
-        .. "ranked; full raid buffs, no world buffs; assumes the rest of that set is worn, not your own picks"
     end,
   },
 }
@@ -471,11 +462,9 @@ function Sim.provenance(run, setAsideBy, side)
   return s
 end
 
--- What a sim difference is measured against, for the item tooltip.
-function Sim.scope(run)
-  local m = Sim.metric(run)
-  if m.scope then return m.scope(run) end
-  local fight = (run.encounter or ""):find("single", 1, true) and "single target, 5-min boss" or "4 targets, 1 min"
-  return "vs the best " .. tostring(run.tier) .. " set, " .. fight .. ", full raid buffs, no world buffs; "
-    .. "assumes the rest of that set is worn, not your own picks"
+-- The slot panel header's short provenance, one line that fits the panel (owner 2026-12-08): the engine, the run's
+-- date and tier. The legend's hover and About have the full line (Sim.provenance).
+function Sim.provenanceShort(run, setAsideBy)
+  if setAsideBy or not run then return Sim.provenance(run, setAsideBy) end
+  return "wowsims " .. tostring(run.upstream) .. " · " .. tostring(run.run) .. " · " .. tostring(run.tier)
 end
