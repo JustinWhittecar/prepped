@@ -17,16 +17,19 @@
 --   enchants  [inventory slot] = every enchant that fits cases[1]'s best item there, best gain first:
 --          { enchant effect ID (SpellItemEnchantment), DPS gained against no enchant in that slot with the rest of the
 --          best set and its enchants equipped, true if "≈" (within 3 paired SE or 0.05 DPS of no gain) or nil }.
---          Rings are under 11. Nexus Crystal, profession and reputation enchants are listed too; an enchant not
+--          Rings are under 11; a dual-wielder's off-hand weapon is under 17, raced on its own. Nexus Crystal, profession and reputation enchants are listed too; an enchant not
 --          listed (upstream lacks it or can't model it, or it doesn't fit) falls back to weights.
 --   consumables  [item ID] = the DPS the best set with full consumables loses without it
---   estimated    [item ID] = true: a candidate the sim couldn't rank (not in upstream's item data); weights stand in
+--   estimated    [item ID] = true: a candidate the sim couldn't rank (not in upstream's item data, or a trinket whose
+--                on-use or proc upstream has no code for: raced, only its stats would count); weights stand in
 -- DPS figures are rounded to 0.1.
 -- A healer run (milestone 5) also has role = "healer", profile = "tank" or "group" (the healing-demand profile, also
 -- its encounter key), metric = "hps" and demand (the measured demand it was ranked against), and hps in place of
 -- dps: every figure in it is effective HPS (overhealing excluded) against that demand. A run without role is DPS.
 -- A run with class (a healer run: "PRIEST") is that class's only; HOLY and RESTORATION are two classes' spec keys.
 -- faction: the side the run's candidates were exported for (Alliance); the other side's items are not in it.
+-- pipeline: the prepped-sim commit that made the run ("-dirty" if built from a changed tree), so a file from an
+-- older pipeline can be found and run again.
 -- A tank run (milestone 4) has role "tank", metric "tmi", tmi (the best set's), tps, floor and boss in place of
 -- dps, and the items whose sets fall under the floor; see its own comment.
 local _, ns = ...
@@ -34,9 +37,10 @@ ns.SimRankings = ns.SimRankings or {}
 ns.SimRankings.FIRE = {
     preraid = {
       single = {
-        upstream = "v1.0.30", run = "2026-12-08", seed = 20261204, tier = "Pre-raid", encounter = "single target",
+        upstream = "v1.0.30", run = "2026-12-09", seed = 20261204, tier = "Pre-raid", encounter = "single target",
         dps = 925.2,
         faction = "Alliance",
+        pipeline = "cf9da3a8eec42c2ddd78da401e08e323aecff6d9",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp", }, best = { [1] = 226935, [2] = 22403, [3] = 226936, [5] = 226932, [6] = 18405, [7] = 226933, [8] = 226931, [9] = 18497, [10] = 226930, [11] = 272406, [12] = 275982, [13] = 22268, [14] = 272438, [15] = 272411, [16] = 22383, [17] = 19311, [18] = 13938, }, near = { { diff = -2.1, swap = { [9] = 254123, [18] = 18761 } }, }, },
           { filters = { "darkmoon+profession+pvp+reputation", "profession+pvp+reputation", }, best = { [1] = 226935, [2] = 22403, [3] = 226936, [5] = 226932, [6] = 18405, [7] = 226933, [8] = 226931, [9] = 18497, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 22268, [14] = 272438, [15] = 272411, [16] = 22383, [17] = 22329, [18] = 13938, } },
@@ -54,8 +58,8 @@ ns.SimRankings.FIRE = {
           [8] = { { 226931, 0, true }, { 22231, -16.5 }, { 13369, -17.5 }, { 11822, -18.7 }, { 18102, -19.3 }, { 275606, -19.6 }, { 13101, -23 }, { 14631, -23.4 }, { 16682, -24.1 }, { 14108, -24.3 }, { 13282, -24.6 }, { 15802, -25 }, { 13391, -25.3 }, { 18507, -25.4 }, { 22247, -25.7 }, },
           [9] = { { 226929, 2.4 }, { 18497, 0, true }, { 254123, -1.1, true }, { 11962, -2.9 }, { 12626, -3.6 }, { 18709, -4 }, { 16683, -4.2 }, { 14629, -4.3 }, { 13958, -4.8 }, { 16697, -4.8 }, { 16703, -4.9 }, { 254131, -4.9 }, { 12546, -5 }, { 11469, -6 }, { 13107, -7.3 }, },
           [10] = { { 226930, 0, true }, { 14146, -18.1 }, { 18408, -18.2 }, { 13253, -21.4 }, { 16705, -24.7 }, { 22256, -25.6 }, { 21318, -25.6 }, { 271945, -27 }, { 10019, -27 }, { 12554, -28.6 }, { 13863, -28.7 }, { 275715, -28.8 }, { 18409, -28.9 }, { 271946, -29.2 }, { 16684, -30.7 }, },
-          [11] = { { 22339, 2.6 }, { 272406, 0, true }, { 275982, 0, true }, { 19325, 0.7, true }, { 275977, -1.4 }, { 12543, -1.7 }, { 22433, -4.2 }, { 12926, -4.3 }, { 13001, -4.3 }, { 275738, -4.7 }, { 275973, -4.9 }, { 13392, -7.7 }, { 17045, -7.9 }, { 6440, -8.1 }, { 13345, -8.3 }, },
-          [13] = { { 13968, 3.6 }, { 13213, 2.9 }, { 22268, 0, true }, { 272438, 0, true }, { 12930, 1.3, true }, { 270276, 0, true }, { 20036, -0.6, true }, { 270275, -0.9, true }, { 276744, -1.4, true }, { 13382, -3.4 }, { 272439, -3.5 }, { 11302, -4.9 }, { 11819, -5.3 }, { 11832, -7.6 }, { 18371, -14.8 }, },
+          [11] = { { 22339, 2.7 }, { 272406, 0, true }, { 275982, 0, true }, { 19325, 0.6, true }, { 275977, -1.4 }, { 12543, -1.5 }, { 22433, -4.2 }, { 13001, -4.2 }, { 12926, -4.3 }, { 275738, -4.6 }, { 275973, -4.9 }, { 13392, -7.7 }, { 17045, -7.7 }, { 6440, -8 }, { 13345, -8.2 }, },
+          [13] = { { 13968, 3.6 }, { 22268, 0, true }, { 272438, 0, true }, { 12930, 1.3, true }, { 270276, 0, true }, { 270275, -0.9, true }, { 11302, -4.9 }, { 11819, -5.3 }, { 272439, -7.2 }, { 1713, -7.9 }, { 280060, -8.3 }, { 18951, -8.6 }, { 274759, -9.1 }, { 13171, -9.1 }, { 18371, -14.8 }, },
           [15] = { { 272411, 0, true }, { 13007, -12.6 }, { 18510, -13 }, { 18350, -13.4 }, { 11623, -13.4 }, { 15421, -13.7 }, { 19121, -14.4 }, { 18496, -15.1 }, { 14044, -15.1 }, { 19086, -15.6 }, { 12113, -15.8 }, { 18389, -16.2 }, { 13860, -16.7 }, { 14134, -16.8 }, { 13376, -17.3 }, },
           [16] = { { 22383, 0, true, 19311 }, { 20070, -10.6, nil, 19311 }, { 13964, -20, nil, 19311 }, { 944, -22.5 }, { 20069, -24.4 }, { 22266, -27.5, nil, 19311 }, { 13937, -33 }, { 22335, -36 }, { 873, -37.4 }, { 18534, -39.8 }, { 18353, -40.9 }, { 19102, -44.4 }, { 13161, -46.1 }, { 11750, -47.5 }, { 15854, -49.1 }, },
           [17] = { { 19311, 0, true }, { 19315, -2.3 }, { 22329, -5.7 }, { 11904, -7.9 }, { 22253, -8.2 }, { 13353, -9.6 }, { 17737, -10.5 }, { 7515, -10.8 }, { 270112, -12.4 }, { 7685, -12.8 }, { 15805, -12.8 }, { 279912, -13.9 }, { 18672, -14 }, { 11928, -14.5 }, { 11625, -15.4 }, },
@@ -74,7 +78,7 @@ ns.SimRankings.FIRE = {
           [17] = { { 7660, 3.3 }, { 7661, 2.4 }, { 7659, 2 }, },
         },
         consumables = { [3826] = 0, [5634] = 0, [6373] = 6.1, [12662] = 1.9, [13444] = 23.4, [13454] = 24.3, [13512] = 104.1, [13933] = 19.4, [20749] = 31.6, [250348] = 13.9, },
-        estimated = { [11976] = true, [13315] = true, [22062] = true, [22063] = true, [22064] = true, [22066] = true, [22067] = true, [22068] = true, [226937] = true, [226938] = true, [226939] = true, [226940] = true, [226941] = true, [226942] = true, [226943] = true, [226944] = true, },
+        estimated = { [1404] = true, [1490] = true, [2820] = true, [3456] = true, [4130] = true, [4381] = true, [4396] = true, [4397] = true, [7148] = true, [7506] = true, [7734] = true, [10576] = true, [10577] = true, [10587] = true, [10645] = true, [10716] = true, [10720] = true, [10727] = true, [11832] = true, [11976] = true, [12846] = true, [13213] = true, [13315] = true, [13382] = true, [13515] = true, [13544] = true, [14023] = true, [17744] = true, [18537] = true, [18587] = true, [18634] = true, [18638] = true, [18639] = true, [18850] = true, [18859] = true, [19141] = true, [20036] = true, [21119] = true, [21326] = true, [22062] = true, [22063] = true, [22064] = true, [22066] = true, [22067] = true, [22068] = true, [226937] = true, [226938] = true, [226939] = true, [226940] = true, [226941] = true, [226942] = true, [226943] = true, [226944] = true, [260802] = true, [260806] = true, [260819] = true, [260820] = true, [260821] = true, [260824] = true, [273643] = true, [274152] = true, [274641] = true, [274761] = true, [275009] = true, [275347] = true, [276337] = true, [276744] = true, [276895] = true, [277844] = true, [280074] = true, [280766] = true, },
       },
     },
 }
