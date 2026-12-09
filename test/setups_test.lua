@@ -44,6 +44,13 @@ T.eq("others count", #others, 2)
 T.eq("others order", others[1].name .. "," .. others[2].name, "MEOW,RAWRTHREAT")
 T.eq("others without active", #S.others(list(), nil), 3)
 
+-- The class's specs no tooltip line covers yet: not the active spec, not one a listed setup scores. Class order.
+local druid = { "BALANCE", "FERAL_CAT", "FERAL_BEAR", "RESTORATION" }
+T.eq("uncovered: no setups", table.concat(S.uncoveredSpecs(druid, "FERAL_CAT", {}), ","), "BALANCE,FERAL_BEAR,RESTORATION")
+T.eq("uncovered: setups cover bear", table.concat(S.uncoveredSpecs(druid, "FERAL_CAT", others), ","), "BALANCE,RESTORATION")
+T.eq("uncovered: all covered", #S.uncoveredSpecs({ "FERAL_CAT" }, "FERAL_CAT", {}), 0)
+T.eq("uncovered: no active", table.concat(S.uncoveredSpecs(druid, nil, { { spec = "BALANCE" } }), ","), "FERAL_CAT,FERAL_BEAR,RESTORATION")
+
 -- Parsing /prep setup <equipment set> <spec> [weights]: the set name keeps its case and may have
 -- spaces; spec and weights come off the end. parseSpec and weightIds are the class's own.
 local function parseSpec(word)

@@ -1,6 +1,7 @@
 -- ItemTooltip: hooks the game's item tooltips and adds Prepped's one line (Tooltip.lua works it out).
--- The active spec always; while Shift is held, your other setups (Setups.lua), or with none the other
--- talent group's spec. A line is scored for a profile (Core.profile): a spec, a weight choice and the key
+-- The active spec always; beside it your other setups (Setups.lua), or with none the other talent
+-- group's spec, then a line for each of the class's other specs. Those show always, or only while Shift
+-- is held with the "Shift only" option (ns.db.tooltipShift). A line is scored for a profile (Core.profile): a spec, a weight choice and the key
 -- its picks are stored under (nil choice and key: the spec's profile now).
 local _, ns = ...
 local Core, TT = ns.Core, ns.Tooltip
@@ -10,22 +11,23 @@ ns.ItemTooltip = IT
 local UNSCORED, SKIP = "unscored", "skip"
 
 -- Per spec and weight choice: its context, and each item's result. Every recompute (gear, bags,
--- talents, settings, Core.changed(true)) starts both again, since worn gear moves the gain.
+-- talents, settings, Core.changed(true)) starts both again, since worn gear moves the gain. setName: a
+-- setup's equipment set, scored as its worn gear (Core.specContext); nil for what you wear now.
 local contexts, results = {}, {}
 function IT.reset() contexts, results = {}, {} end
 table.insert(Core.listeners, IT.reset)
 
-local function keyOf(spec, choice, pkey)
+local function keyOf(spec, choice, pkey, setName)
   if not (choice and pkey) then
     local p = Core.profileFor(spec)
     choice, pkey = choice or p.choice, pkey or p.key
   end
-  return spec .. ":" .. choice .. ":" .. pkey
+  return spec .. ":" .. choice .. ":" .. pkey .. ":" .. (setName or "")
 end
 
-local function context(spec, choice, pkey)
-  local k = keyOf(spec, choice, pkey)
-  if contexts[k] == nil then contexts[k] = Core.specContext(spec, choice, pkey) or false end
+local function context(spec, choice, pkey, setName)
+  local k = keyOf(spec, choice, pkey, setName)
+  if contexts[k] == nil then contexts[k] = Core.specContext(spec, choice, pkey, setName) or false end
   return contexts[k] or nil
 end
 
@@ -71,8 +73,8 @@ end
 
 -- An item's result for a spec: Tooltip.evaluate's table, UNSCORED, or SKIP (not gear for this spec).
 -- lines: the tooltip's left texts, for its class restriction.
-function IT.evaluate(spec, id, link, lines, choice, pkey)
-  local ctx = context(spec, choice, pkey)
+function IT.evaluate(spec, id, link, lines, choice, pkey, setName)
+  local ctx = context(spec, choice, pkey, setName)
   if not ctx then return UNSCORED end
   local _, _, _, loc, _, classID, subclassID = C_Item.GetItemInfoInstant(link or id)
   local places = TT.placesFor(loc, ctx.dualWield)
@@ -100,14 +102,14 @@ end
 
 -- An item's result for a spec, kept until the next recompute. Bag icons ask without the tooltip's
 -- lines (no class restriction to read), so their results are kept apart.
-local function result(spec, id, link, lines, choice, pkey)
-  local k = keyOf(spec, choice, pkey)
+local function result(spec, id, link, lines, choice, pkey, setName)
+  local k = keyOf(spec, choice, pkey, setName)
   local bySpec = results[k] or {}
   results[k] = bySpec
   local key = (link and ns.Stats.linkSuffix(link)) and link or id
   if not lines then key = "bag:" .. key end
   if bySpec[key] == nil then
-    local ok, r = pcall(IT.evaluate, spec, id, link, lines, choice, pkey)
+    local ok, r = pcall(IT.evaluate, spec, id, link, lines, choice, pkey, setName)
     if not ok then Core.lastError = r; r = SKIP end
     bySpec[key] = r
   end
@@ -125,11 +127,19 @@ function IT.arrow(size)
 end
 
 -- The line for a spec, or nil for none (an upgrade's line starts with the arrow). label: nil for the active spec.
--- Also whether it's unscored.
-function IT.lineFor(spec, id, link, label, lines, choice, pkey)
-  local r = result(spec, id, link, lines or {}, choice, pkey)
+-- Also whether it's unscored. opts: setName (a setup's equipment set, its gear counted as worn), noGain (a spec
+-- with no set of its own: against BiS only, since what you wear is another spec's gear).
+function IT.lineFor(spec, id, link, label, lines, choice, pkey, opts)
+  opts = opts or {}
+  local r = result(spec, id, link, lines or {}, choice, pkey, opts.setName)
   if r == SKIP then return nil end
-  return TT.line(label, r ~= UNSCORED and r or nil, IT.arrow() .. " "), r == UNSCORED
+  if r ~= UNSCORED and opts.noGain then
+    local copy = {}
+    for k, v in pairs(r) do copy[k] = v end
+    copy.gain = nil
+    r = copy
+  end
+  return TT.line(label, r ~= UNSCORED and r or nil, IT.arrow() .. " ", opts.setName and "in set" or nil), r == UNSCORED
 end
 
 -- Whether an item (by link) is an upgrade on what you wear for the spec Prepped is scoring.
@@ -211,13 +221,22 @@ local function addLines(tooltip, data)
     if type(l.leftText) == "string" and not secret(l.leftText) then lines[#lines + 1] = l.leftText end
   end
   local others, activeName = IT.others(spec)
-  local shift = IsShiftKeyDown and IsShiftKeyDown()
-  -- With Shift held every line carries its setup's (or spec's) name, so they can't be mixed up.
-  local labelled = shift and #others > 0
+  -- The class's specs no line covers yet: plain spec lines, left out where unscored.
+  local extra = ns.Setups.uncoveredSpecs(ns.Spec.specsOf(select(2, UnitClass("player"))), spec, others)
+  local shown = not ns.db.tooltipShift or (IsShiftKeyDown and IsShiftKeyDown())
+  -- With the others shown every line carries its setup's (or spec's) name, so they can't be mixed up.
+  local labelled = shown and (#others > 0 or #extra > 0)
   local text, unscored = IT.lineFor(spec, id, link, labelled and (activeName or ns.Spec.SHORT[spec] or spec) or nil, lines)
   add(text, unscored)
   if labelled then
-    for _, o in ipairs(others) do add(IT.lineFor(o.spec, id, link, o.label, lines, o.choice, o.key)) end
+    -- A setup's line: against its own equipment set. Without setups, the other talent group's spec: no set.
+    for _, o in ipairs(others) do
+      add(IT.lineFor(o.spec, id, link, o.label, lines, o.choice, o.key, o.setup and { setName = o.setup.name } or { noGain = true }))
+    end
+    for _, s in ipairs(extra) do
+      local t, u = IT.lineFor(s, id, link, ns.Spec.SHORT[s] or s, lines, nil, nil, { noGain = true })
+      if not u then add(t) end
+    end
   end
   add(IT.handInLine(id))
   local src = IT.sourceLine(id)
@@ -232,11 +251,11 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType then
   end)
 end
 
--- Shift pressed or let go over an item: redraw the tooltip so the other spec's line comes and goes.
+-- Shift pressed or let go over an item (Shift only option): redraw the tooltip so the other lines come and go.
 local ev = CreateFrame("Frame")
 pcall(ev.RegisterEvent, ev, "MODIFIER_STATE_CHANGED")
 ev:SetScript("OnEvent", function(_, _, key)
-  if not (key == "LSHIFT" or key == "RSHIFT") or not (ns.db and ns.db.tooltip) then return end
+  if not (key == "LSHIFT" or key == "RSHIFT") or not (ns.db and ns.db.tooltip and ns.db.tooltipShift) then return end
   local tip = GameTooltip
   if tip and tip:IsShown() and tip.GetItem and tip:GetItem() and tip.RefreshData then pcall(tip.RefreshData, tip) end
 end)

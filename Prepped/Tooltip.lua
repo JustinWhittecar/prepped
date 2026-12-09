@@ -152,7 +152,8 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 -- The tooltip text. label: a spec's short name, for the other spec's line; nil for the active one.
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
 -- r.run: the run whose metric the figures are in (DPS when absent; a healer's HPS read as they are, not as a share).
-local function simLine(who, r, arrow)
+-- wornText: said of the item worn ("worn" when nil; "in set" on a setup's line, scored against its equipment set).
+local function simLine(who, r, arrow, wornText)
   local s = "Prepped" .. who .. ": "
   local S, run = ns.Sim, r.run
   if r.belowFloor then
@@ -166,7 +167,7 @@ local function simLine(who, r, arrow)
   elseif S.metric(run).relative then s = s .. S.text(r.diff, r.dps, false, false, run) .. " vs BiS (" .. S.diffText(r.diff, run) .. ")"
   else s = s .. S.text(r.diff, r.dps, false, false, run) .. " vs BiS" end
   if r.worn then
-    s = s .. " · worn"
+    s = s .. " · " .. (wornText or "worn")
   elseif Tooltip.isUpgrade(r) then
     s = s .. " · " .. (r.clearsFloor and "clears the threat floor" or S.gainText(r.gainDPS, r.dps, run))
     if arrow then s = arrow .. s end
@@ -174,13 +175,13 @@ local function simLine(who, r, arrow)
   return s
 end
 
-function Tooltip.line(label, r, arrow)
+function Tooltip.line(label, r, arrow, wornText)
   local who = label and (" (" .. label .. ")") or ""
-  if r and r.sim then return simLine(who, r, arrow) end
+  if r and r.sim then return simLine(who, r, arrow, wornText) end
   if not r or not r.pct then return "Not scored by Prepped" .. who end
   local s = "Prepped" .. who .. ": " .. string.format("%d%%", math.floor(math.max(r.pct, 0) * 100 + 0.5)) .. " of BiS"
   if r.worn then
-    s = s .. " · worn"
+    s = s .. " · " .. (wornText or "worn")
   elseif Tooltip.isUpgrade(r) then
     s = s .. " · +" .. pctText(r.gain) .. " readiness"
     if arrow then s = arrow .. s end
