@@ -113,7 +113,7 @@ jobs:
           set -uo pipefail
           if tools/simgear_update.sh "$VERSION" "$SG_DIR" "$REPORT"; then ok=true; else ok=false; fi
           # Only these may change; anything else is a failure, not part of the pull request.
-          stray=$(git status --porcelain -- . ':!Prepped/vendor/SimGear' ':!PreppedBackup_*' ':!tools/simgear-pin.txt' ':!tools/build_backup.lua')
+          stray=$(git status --porcelain -- . ':!Prepped/vendor/SimGear' ':!PreppedBackup_*' ':!tools/simgear-pin.txt' ':!tools/build_backup.lua' ':!Prepped/SimGearPin.lua')
           if [ -n "$stray" ]; then
             ok=false
             { echo; echo "### Unexpected changes"; echo; echo '```'; echo "$stray"; echo '```'; } >>"$REPORT"
@@ -142,7 +142,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add -A -- Prepped/vendor/SimGear PreppedBackup_* tools/simgear-pin.txt tools/build_backup.lua
+          git add -A -- Prepped/vendor/SimGear PreppedBackup_* tools/simgear-pin.txt tools/build_backup.lua Prepped/SimGearPin.lua
           git commit -q -m "Prepped: SimGear Forever $VERSION" -m "Re-vendored, backup data rebuilt and pin bumped by .github/workflows/simgear-watch.yml (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
           git push origin "$branch"
           body=$(cat <<'EOF'

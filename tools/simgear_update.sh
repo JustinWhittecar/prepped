@@ -7,7 +7,7 @@
 # SimGearForever_<Class>/), e.g. from `tools/simgear_cf.sh fetch <version> <dir>` or the installed game.
 #
 # 1. re-vendors Prepped/vendor/SimGear/ from SimGearForever/ (the files below, copied unmodified)
-# 2. sets PIN in tools/build_backup.lua, bumps tools/simgear-pin.txt
+# 2. sets PIN in tools/build_backup.lua and Prepped/SimGearPin.lua, bumps tools/simgear-pin.txt
 # 3. rebuilds the backup data addons (luajit tools/build_backup.lua <dir>)
 # 4. runs the tests against <dir> and against the backup, test/backup_test.lua, and the smoke run
 #    for every class
@@ -89,6 +89,8 @@ pin() {
   old=$(tools/simgear_cf.sh pinned) || return 1
   sed -i -E "s/^local PIN = \"[^\"]*\"/local PIN = \"$VERSION\"/" tools/build_backup.lua
   grep -q "^local PIN = \"$VERSION\"$" tools/build_backup.lua || { echo "tools/build_backup.lua: PIN not set"; return 1; }
+  sed -i -E "s/^ns\.SIMGEAR_PIN = \"[^\"]*\"/ns.SIMGEAR_PIN = \"$VERSION\"/" Prepped/SimGearPin.lua
+  grep -q "^ns.SIMGEAR_PIN = \"$VERSION\"$" Prepped/SimGearPin.lua || { echo "Prepped/SimGearPin.lua: pin not set"; return 1; }
   if [[ $old != "$VERSION" ]]; then
     sed -i -E "s/^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?[[:space:]]*$/$VERSION/" tools/simgear-pin.txt
     sed -i -E "s/^# [^ ]+ is SimGearForever\\.toc's \"## Version:\".*/# $VERSION is SimGearForever.toc's \"## Version:\" in CurseForge's file, re-vendored $(date -u +%Y-%m-%d)./" tools/simgear-pin.txt

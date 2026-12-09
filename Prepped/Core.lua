@@ -1350,6 +1350,34 @@ function Core.handIn(id, specs, bisIDsFor)
   end
 end
 
+-- Errors: the first one since login is kept with its stack for /prep debug (Report.lua); later ones
+-- count, and the last one's message is kept too (Core.lastError, which the badge and tests read).
+Core.errors = { count = 0 }
+function Core.noteError(msg, stack)
+  msg = tostring(msg)
+  local e = Core.errors
+  e.count = e.count + 1
+  if not e.first then e.first = { msg = msg, stack = stack } end
+  e.last = msg
+  Core.lastError = msg
+end
+
+-- The stack where an error was raised, read from an xpcall handler: the game's debugstack, else Lua's.
+local function stackHere()
+  if debugstack then return debugstack(3) end
+  return debug and debug.traceback and debug.traceback("", 3) or nil
+end
+
+-- pcall with the error noted (Core.noteError), stack and all. Returns ok and fn's first result, or false
+-- and the message.
+function Core.try(fn, ...)
+  local args, n = { ... }, select("#", ...)
+  local stack
+  local ok, r = xpcall(function() return fn(unpack(args, 1, n)) end, function(err) stack = stackHere(); return err end)
+  if not ok then Core.noteError(r, stack) end
+  return ok, r
+end
+
 -- Refresh plumbing: changes are batched, then every listener redraws from one compute.
 Core.listeners = {}
 local pending = false
@@ -1359,16 +1387,10 @@ function Core.changed(full)
   pending = true
   C_Timer.After(0.3, function()
     pending = false
-    local ok, view = pcall(Core.compute)
-    if not ok then
-      Core.lastError = view
-      view = { state = { level = UnitLevel("player"), badge = "Error: /prep debug" } }
-    end
+    local ok, view = Core.try(Core.compute)
+    if not ok then view = { state = { level = UnitLevel("player"), badge = "Error: /prep debug" } } end
     Core.view = view
-    for _, fn in ipairs(Core.listeners) do
-      local okL, err = pcall(fn, view)
-      if not okL then Core.lastError = err end
-    end
+    for _, fn in ipairs(Core.listeners) do Core.try(fn, view) end
   end)
 end
 

@@ -193,6 +193,7 @@ end
 local function runTimers()
   while #timers > 0 do table.remove(timers, 1)() end
 end
+_G.PREPPED_RUN_TIMERS = runTimers -- for tests that build on this run
 fire("ADDON_LOADED", "Prepped")
 runTimers()
 ns.cdb.collapsed = false

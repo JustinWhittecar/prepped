@@ -1,0 +1,73 @@
+-- /prep debug in the addon (issue #93), through tools/smoke.lua's stubs and real SimGear Druid data: the
+-- versions, client and character lead, and a compute error is kept with its stack, not overwritten by
+-- a later listener error.
+local T = dofile("test/lib.lua")
+local testName = arg and arg[0]
+local realPrint = print
+print = function() end
+arg = { [0] = "tools/smoke.lua", "Druid", "-" }
+local ok, err = pcall(dofile, "tools/smoke.lua")
+print = realPrint
+assert(ok, err)
+local ns = _G.PREPPED_NS
+local Core = ns.Core
+
+-- The game's answers.
+local META = { Prepped = { Version = "0.14.0-beta" }, SimGearForever = { Version = "0.19.3" } }
+C_AddOns.GetAddOnMetadata = function(addon, field)
+  if not META[addon] then error("Invalid AddOn name") end -- what the client does for one not installed
+  return META[addon][field]
+end
+_G.GetBuildInfo = function() return "1.60.1", "71037", "Dec 1 2026", 16001 end
+_G.GetLocale = function() return "enUS" end
+
+local function debugLines()
+  local out = {}
+  print = function(s) out[#out + 1] = (s:gsub("^|cff33ccffPrepped:|r ", "")) end
+  SlashCmdList.PREPPED("debug")
+  print = realPrint
+  return out
+end
+
+local l = debugLines()
+T.eq("versions", l[1], "Prepped 0.14.0-beta · " .. (Core.data().snapshot
+  and ("SimGear backup " .. Core.data().snapshot.simgearVersion .. " (installed 0.19.3)") or "SimGear 0.19.3")
+  .. " · tested with " .. ns.SIMGEAR_PIN)
+T.eq("client", l[2], "client 1.60.1 build 71037 · Interface 16001 · enUS")
+T.eq("character", l[3], "Druid (DRUID) · Alliance · level 60")
+T.eq("data source", l[4]:match("^data: ") ~= nil, true)
+T.eq("spec line", l[5]:match("^spec %u[%u_]+ %(") ~= nil, true)
+local errLine
+for _, s in ipairs(l) do if s:match("^errors: ") then errLine = s end end
+T.eq("no errors yet", errLine, "errors: none")
+
+-- SimGear not installed: says so, no Lua error.
+META.SimGearForever = nil
+l = debugLines()
+T.eq("SimGear not installed", l[1]:find("not installed", 1, true) ~= nil or l[1]:find("none installed", 1, true) ~= nil, true)
+META.SimGearForever = { Version = "0.19.3" }
+
+-- A compute error, then a listener error: the first is kept with a stack naming where it was raised.
+local compute = Core.compute
+local function brokenMeasure() local picks = 5; return picks.FERAL_CAT end
+Core.compute = function() return brokenMeasure() end
+local listener = function() error("listener boom") end
+table.insert(Core.listeners, listener)
+Core.changed(true)
+PREPPED_RUN_TIMERS()
+Core.compute = compute
+table.remove(Core.listeners)
+T.eq("badge says /prep debug", Core.view.state.badge, "Error: /prep debug")
+T.eq("first error kept", Core.errors.first and Core.errors.first.msg:match("attempt to index local 'picks'") ~= nil, true)
+T.eq("last error is the listener's", Core.lastError and Core.lastError:match("listener boom") ~= nil, true)
+l = debugLines()
+local at
+for i, s in ipairs(l) do if s:match("^errors: ") then at = i end end
+T.eq("errors line", l[at] and l[at]:match("^errors: %d+ since login; first: .*attempt to index local 'picks'") ~= nil, true)
+T.eq("stack follows", l[at + 1] and l[at + 1]:match("^    ") ~= nil, true)
+local stack = table.concat(l, "\n", at + 1)
+T.eq("stack names the failing function's file", stack:find("report_core_test.lua", 1, true) ~= nil, true)
+T.eq("last error line", l[#l]:match("^last error: .*listener boom") ~= nil, true)
+
+arg = { [0] = testName }
+T.done()
