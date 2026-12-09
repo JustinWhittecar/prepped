@@ -1,0 +1,27 @@
+name: Wrong BiS or score
+description: Prepped picks the wrong item, or scores an item or slot wrongly
+labels: [accuracy]
+body:
+  - type: input
+    id: prepped
+    attributes: { label: Prepped version, description: "Shown next to the title in /prep options, and first in /prep debug" }
+    validations: { required: true }
+  - type: input
+    id: simgear
+    attributes: { label: SimGear Forever version, description: "First line of /prep debug, or the game's AddOns list, or \"not installed\"" }
+    validations: { required: true }
+  - type: input
+    id: who
+    attributes: { label: "Class, spec and faction", placeholder: "Druid, Feral cat, Alliance" }
+    validations: { required: true }
+  - type: input
+    id: slot
+    attributes: { label: Slot and item, placeholder: "Trinket: Blackhand's Breadth" }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: "What should it be, and why?" }
+    validations: { required: true }
+  - type: textarea
+    id: debug
+    attributes: { label: "/prep debug", description: "/prep debug opens a window with the report already selected: press Ctrl+C there and paste it here", render: text }
