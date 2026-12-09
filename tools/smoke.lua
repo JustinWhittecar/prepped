@@ -89,7 +89,8 @@ _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 _G.StaticPopupDialogs = {}
 _G.UnitClass = function() return class, token end
 _G.UnitLevel = function() return 60 end
-_G.UnitFactionGroup = function() return "Alliance" end
+-- PREPPED_FACTION=Horde: play the Horde side (default Alliance).
+_G.UnitFactionGroup = function() return os.getenv("PREPPED_FACTION") or "Alliance" end
 _G.IsInInstance = function() if raidMode then return true, "raid" end return false, "none" end
 _G.GetInventoryItemID = function(_, inv) return worn[inv] end
 _G.GetInventoryItemLink = function(_, inv) return worn[inv] and ("item:" .. worn[inv] .. "::::::::60") end

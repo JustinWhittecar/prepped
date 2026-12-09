@@ -461,4 +461,52 @@ local ohMenu = B.candidates({ items = { [18838] = item("INVTYPE_WEAPON", { MainH
   weightSet = ASSA, dualWield = true, filters = { pvp = true }, showFiltered = true }, 17)
 T.eq("off-hand menu: filter mark kept", ohMenu[1] and ohMenu[1].filtered, "pvp")
 
+-- Tier 0.5 packs: a hand-in quest rewards one pack of your choice ("You will be able to choose one of
+-- these rewards", Wowhead Forever quest 84170), and SimGear's source note says which pack a piece is in.
+-- BiS takes every piece of one quest from the same pack: the pack worth most with the rest refilled.
+local function packItem(slot, stats, pack, quest)
+  return item(slot, stats, { sources = {
+    { type = "quest", id = 84170, name = quest or "Just Compensation", faction = "Alliance", note = "in the " .. pack .. " Set" },
+    { type = "quest", id = 84178, name = quest or "Just Compensation", faction = "Horde", note = "in the " .. pack .. " Set" } } })
+end
+local packItems = {
+  [951] = packItem("INVTYPE_HAND", { Agility = 20 }, "Unstoppable Gloves and Belt"),  -- 40
+  [952] = packItem("INVTYPE_WAIST", { Agility = 5 }, "Unstoppable Gloves and Belt"),  -- 10
+  [953] = packItem("INVTYPE_HAND", { Agility = 10 }, "Immoveable Gloves and Belt"),  -- 20
+  [954] = packItem("INVTYPE_WAIST", { Agility = 25 }, "Immoveable Gloves and Belt"), -- 50
+  [955] = item("INVTYPE_WAIST", { Agility = 12 }),                                      -- 24, a drop
+}
+bis = B.pick({ items = packItems, weightSet = CAT })
+-- Unstoppable: 40 + best non-pack belt 24 = 64; Immoveable: 20 + 50 = 70.
+T.eq("packs: gloves from the better pack", bis[10] and bis[10].id, 953)
+T.eq("packs: belt from the same pack", bis[6] and bis[6].id, 954)
+packItems[954].stats = { Agility = 15 } -- 30: Immoveable 50 < Unstoppable 40 + drop 24
+bis = B.pick({ items = packItems, weightSet = CAT })
+T.eq("packs: the other pack's gloves", bis[10] and bis[10].id, 951)
+T.eq("packs: a drop beats the pack's own belt", bis[6] and bis[6].id, 955)
+-- Different quests' packs mix freely.
+local mixed = { [961] = packItem("INVTYPE_HAND", { Agility = 20 }, "Unstoppable Gloves and Belt"),
+  [962] = packItem("INVTYPE_FEET", { Agility = 20 }, "Immoveable Boots, Legs, and Shoulders", "Anthion's Parting Words") }
+bis = B.pick({ items = mixed, weightSet = CAT })
+T.eq("packs: other quest keeps its piece", bis[8] and bis[8].id, 962)
+T.eq("packs: this quest keeps its piece", bis[10] and bis[10].id, 961)
+-- Your pick decides the pack; a sim's choice (simLocked) is only a starting point and gets repaired.
+packItems[954].stats = { Agility = 25 }
+bis = B.pick({ items = packItems, weightSet = CAT, locked = { [10] = 951 } })
+T.eq("packs: your pick's pack", bis[6] and bis[6].id, 955)
+bis = B.pick({ items = packItems, weightSet = CAT, locked = { [10] = 951, [6] = 954 } })
+T.eq("packs: two picks of yours stay as picked", bis[6] and bis[6].id, 954)
+bis = B.pick({ items = packItems, weightSet = CAT, locked = { [10] = 951, [6] = 954 }, simLocked = { [10] = true, [6] = true } })
+T.eq("packs: a sim's mixed packs repaired (gloves)", bis[10] and bis[10].id, 953)
+T.eq("packs: a sim's mixed packs repaired (belt)", bis[6] and bis[6].id, 954)
+-- Items you own: you have them, so they wear together.
+bis = B.pick({ items = packItems, weightSet = CAT, owned = true })
+T.eq("packs: owned items mix", bis[10] and bis[10].id, 951)
+-- Set bonuses still count: the set's pieces from one pack.
+local packSets = { [1778] = { items = { [951] = true, [952] = true, [953] = true, [954] = true }, bonuses = { { count = 2, points = 15 } } } }
+bis = B.pick({ items = packItems, weightSet = CAT, sets = packSets })
+T.eq("packs with a set: gloves", bis[10] and bis[10].id, 953)
+T.eq("packs with a set: belt", bis[6] and bis[6].id, 954)
+T.eq("packs with a set: bonus counted", bis.sets[1778] and bis.sets[1778].count, 2)
+
 T.done()

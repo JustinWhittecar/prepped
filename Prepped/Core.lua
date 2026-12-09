@@ -677,6 +677,7 @@ local function bisFor(spec, set, auto)
   if set.sim then
     local function hidden(id) local item = opts.items[id]; return item and ns.Bis.hiddenBy(id, item, f, opts.tagged) ~= nil end
     opts.locked, fromSim = ns.Sim.locked(ns.Sim.withNear(case.best, near, opts.items), picks, opts.items, hidden)
+    opts.simLocked = fromSim -- the sim knows nothing of tier 0.5 packs: Bis.pick may repair a mix
   end
   local bis = ns.Bis.pick(opts)
   for inv in pairs(fromSim or {}) do
