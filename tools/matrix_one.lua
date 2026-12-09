@@ -102,7 +102,12 @@ local function check(stage)
   if not v then issue("no-view", stage) return nil end
   local okT, t = pcall(ns.Tracker.lines, v.state)
   if not okT then issue("lua-error", stage .. " Tracker.lines: " .. tostring(t)) return v, nil end
-  local seenIDs = {}
+  -- A gear to-do per BiS listing: the same non-unique item in both hands is two copies to get (#102), so it may
+  -- have two to-dos; more to-dos than listings is a duplicate.
+  local seenIDs, listings = {}, {}
+  for inv, b in pairs(v.slotData and v.slotData.bis or {}) do
+    if type(inv) == "number" and b then listings[b.id] = (listings[b.id] or 0) + 1 end
+  end
   if os.getenv("M_VERBOSE") then realPrint("TRACKER " .. stage .. ": " .. t.header) for _, l in ipairs(t.lines) do realPrint("  [" .. tostring(l.kind) .. "] " .. tostring(l.text)) end end
   for _, l in ipairs(t.lines) do
     local txt = l.text
@@ -113,8 +118,8 @@ local function check(stage)
       if txt:find("%f[%a]nan%f[%A]") or txt:find("%f[%a]inf%f[%A]") or txt:find("%f[%a]NaN") or txt:find("%-%d+%%") then issue("bad-number", stage .. " " .. txt) end
     end
     if l.itemID and l.kind == "gear" then
-      if seenIDs[l.itemID] then issue("duplicate-todo", stage .. " " .. txt) end
-      seenIDs[l.itemID] = true
+      seenIDs[l.itemID] = (seenIDs[l.itemID] or 0) + 1
+      if seenIDs[l.itemID] > math.max(listings[l.itemID] or 0, 1) then issue("duplicate-todo", stage .. " " .. txt) end
     end
   end
   if t.header:find("%f[%a]nan%f[%A]") or t.header:find("%f[%a]inf%f[%A]") then issue("bad-number", stage .. " header " .. t.header) end
@@ -156,7 +161,14 @@ local function wrongSide(id, item)
   local s = sideOf(name)
   if s and s ~= faction then return "name:" .. s end
   local f = ns.Lists.reputation and ns.Lists.reputation[id]
-  if f and REPSIDE[f] and REPSIDE[f] ~= faction then return "replist:" .. f end
+  -- The list tags each item with one faction; Alterac Valley rewards both quartermasters sell are the player's
+  -- side's too (#80): Stormpike 13216/13217, Frostwolf 13218/13219.
+  local OWN_QM = faction == "Horde" and { [13218] = true, [13219] = true } or { [13216] = true, [13217] = true }
+  local ownVendor = false
+  for _, src in ipairs(type(item and item.sources) == "table" and item.sources or {}) do
+    if src.type == "vendor" and OWN_QM[src.id] then ownVendor = true end
+  end
+  if f and REPSIDE[f] and REPSIDE[f] ~= faction and not ownVendor then return "replist:" .. f end
   local rep = d and d.reps and d.reps[id]
   local fac = rep and d.factions and d.factions[rep[1]]
   if fac and fac.side and fac.side ~= faction then return "simgear-rep:" .. tostring(fac.name) end
@@ -181,7 +193,7 @@ local function scanBis(stage, bmap)
       if seen[b.id] and (ns.UniqueEquipped and ns.UniqueEquipped[b.id] or item.unique) then
         issue("duplicate-unique", stage .. " " .. tostring(name) .. " in inv " .. seen[b.id] .. " and " .. inv)
       end
-      if seen[b.id] then issue("same-item-twice", stage .. " " .. tostring(name) .. " (" .. b.id .. ") in inv " .. seen[b.id] .. " and " .. inv) end
+      -- The same item in two slots is fine unless it's unique (above): two copies of a PvP dagger can be bought (#102).
       local rec = ns.ForeverItemData and ns.ForeverItemData[b.id]
       if rec and rec.classes and not rec.classes[token] then issue("wrong-class", stage .. " " .. tostring(name) .. " classes exclude " .. token) end
       if type(item.sources) ~= "table" or #item.sources == 0 then issue("no-source", stage .. " BiS " .. tostring(name) .. " (" .. b.id .. ")")
@@ -280,7 +292,8 @@ if gearMode ~= "naked" and v.slotData then
     end
     for _, c in ipairs(v.consumableRows or {}) do
       local id = c.item and c.item.id
-      if id then bags[id] = math.max(bags[id] or 0, c.need or 0) end
+      -- Rows add up: one stone for each hand is two rows of the same item (#85).
+      if id then bags[id] = (bags[id] or 0) + (c.need or 0) end
     end
   end
   fire("PLAYER_EQUIPMENT_CHANGED")
