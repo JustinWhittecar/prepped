@@ -8,10 +8,13 @@
 --           10 health = 1 Stamina; mana as Intellect, 15 mana = 1 Intellect)
 --   roles   only these roles get it (none = everyone), so a tiny spell weight never puts a caster
 --           buff on a melee spec
+--   specs   hybrid specs that get it beyond their role ({ ["CLASS_SPEC"] = true }): what the spec's own
+--           SimGear weights rank highest, where the role would hide it (issue #91)
 --   source  an Obtainable filter that leaves it out of the defaults while it's ticked ("juju":
 --           Winterspring Jujus, Winterfall furbolg drops, ticked by default; seen on Forever 2026-11-29)
 --   always  planned for every spec even when the weights give it nothing (no sim weighs health
---           regen): it scores what the weights say (0 for every preset), so it never moves readiness
+--           regen): it scores what the weights say (0 for every preset), so it never moves readiness.
+--           A role table ({ healer = true }) makes it so for those roles only (Consumables.forSpec).
 --   persists  the buff stays through death (Forever client SpellMisc, death-persistent attribute, build
 --           1.60.1.71139, read 2026-12-02): flasks and Forever's own foods. Elixirs, scrolls, Jujus,
 --           Firewater, chili, Rumsey Rum and the Classic foods are lost, so on a prog night each wipe
@@ -40,6 +43,12 @@ local SPELL = { caster = true, healer = true }
 local PHYSICAL = { melee = true, tank = true, ranged = true }
 local MELEE = { melee = true, tank = true }  -- melee attack power only (Firewater's tooltip says so)
 local TANK = { tank = true }                 -- armor and health: what only a tank (bear too) is simmed for
+-- Hybrid specs by class and spec (Consumables.forSpec's `specs`). SimGear's own weights, AP = 1: Prot Paladin
+-- SpellPower 4.86, HolyPower 4.63; Ret 2.52, 2.31; Enhancement SpellPower 1.03, dual wield 1.14 (issue #91).
+local PROT_PALADIN = { PALADIN_PROTECTION = true }
+local PALADIN_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true }
+local HYBRID_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true,
+  SHAMAN_ENHANCEMENT_DW = true }
 
 ns.ConsumableCatalog = {
   -- Flasks: 2 hours, stay on through death
@@ -81,11 +90,13 @@ ns.ConsumableCatalog = {
   -- RankedBoost says Elixir of Wicked Regeneration shares the stat (not listed yet).
   { id = 20004, name = "Major Troll's Blood Elixir", family = "buff", stats = { Hp5 = 20 }, duration = H, always = true },
   { id = 3826, name = "Troll's Blood Elixir", family = "buff", stats = { Hp5 = 12 }, duration = H, always = true },
-  -- Spell power, healing, mana
-  { id = 13454, name = "Greater Arcane Elixir", family = "buff", stats = { SpellPower = 35 }, duration = H, roles = SPELL },
+  -- Spell power, healing, mana. Greater Arcane Elixir raises spell damage only ("Increases spell damage by up to
+  -- 35", Forever tooltip 13454, read 2026-12-09), and SimGear's SpellPower is damage and healing, so it's for
+  -- casters, not healers (issue #90). Prot and Ret Paladins and Enhancement Shamans weigh spell power (#91).
+  { id = 13454, name = "Greater Arcane Elixir", family = "buff", stats = { SpellPower = 35 }, duration = H, roles = CASTER, specs = HYBRID_SPELL },
   { id = 9264, name = "Elixir of Shadow Power", family = "buff", stats = { ShadowPower = 40 }, duration = 30 * M, roles = CASTER },
   { id = 250343, name = "Elixir of Nature Power", family = "buff", stats = { NaturePower = 40 }, duration = 30 * M, roles = CASTER },
-  { id = 21546, name = "Elixir of Holy Power", family = "buff", stats = { HolyPower = 40 }, duration = 30 * M, roles = CASTER },
+  { id = 21546, name = "Elixir of Holy Power", family = "buff", stats = { HolyPower = 40 }, duration = 30 * M, roles = CASTER, specs = PALADIN_SPELL },
   { id = 17708, name = "Elixir of Frost Power", family = "buff", stats = { FrostPower = 15 }, duration = 30 * M, roles = CASTER },
   { id = 6373, name = "Elixir of Fire Power", family = "buff", stats = { FirePower = 10 }, duration = 30 * M, roles = CASTER },
   { id = 250333, name = "Greater Cleric's Elixir", family = "buff", stats = { HealingPower = 40 }, duration = 30 * M, roles = HEALER },
@@ -94,8 +105,12 @@ ns.ConsumableCatalog = {
   { id = 13447, name = "Elixir of the Sages", family = "buff", stats = { Intellect = 18, Spirit = 18 }, duration = H, roles = SPELL },
   { id = 10308, name = "Scroll of Intellect IV", family = "buff", stats = { Intellect = 16 }, duration = 30 * M, roles = SPELL },
   { id = 250348, name = "Elixir of the Whale", family = "buff", stats = { Spirit = 25, SpellCrit = 2 }, duration = 30 * M, roles = SPELL },
-  { id = 250341, name = "Greater Mageblood Elixir", family = "buff", stats = { Mp5 = 20 }, duration = 30 * M, roles = SPELL },
-  { id = 20007, name = "Mageblood Elixir", family = "buff", stats = { Mp5 = 12 }, duration = H, roles = SPELL },
+  -- Mana regen: SimGear's healer weights are placeholders with no Mp5 (no healing sim yet, #29), so Mageblood
+  -- would score 0 and never be planned. Healers take it like Troll's Blood: always, at 0 points (issue #90).
+  -- Forever tooltips (read 2026-12-09): Greater "regenerate 20 mana every 5 sec ... 30 min" (250341), plain
+  -- "12 mana per 5 sec for 1 hour" (20007).
+  { id = 250341, name = "Greater Mageblood Elixir", family = "buff", stats = { Mp5 = 20 }, duration = 30 * M, roles = SPELL, always = HEALER },
+  { id = 20007, name = "Mageblood Elixir", family = "buff", stats = { Mp5 = 12 }, duration = H, roles = SPELL, always = HEALER },
 
   -- Food: one Well Fed buff, 15 minutes. Forever's foods keep Well Fed through death; Dirge's Chops (Classic) don't.
   { id = 20452, name = "Smoked Desert Dumplings", family = "food", stats = { Strength = 20 }, duration = 15 * M, persists = true },
@@ -104,7 +119,8 @@ ns.ConsumableCatalog = {
   -- Same Well Fed spell as Savory Turtle Stew (1248398, ItemEffect build 1.60.1.71139).
   { id = 250081, name = "Clam Linguine", family = "food", stats = { Stamina = 20 }, duration = 15 * M, persists = true },
   { id = 21023, name = "Dirge's Kickin' Chimaerok Chops", family = "food", stats = { Stamina = 25 }, duration = 15 * M },
-  { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, persists = true, roles = SPELL },
+  -- Spell damage only ("gain 28 Spell Damage", Forever tooltip 13933, read 2026-12-09): casters', not healers'.
+  { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, persists = true, roles = CASTER },
   { id = 249870, name = "Sage's Tea", family = "food", stats = { HealingPower = 44 }, duration = 15 * M, persists = true, roles = HEALER },
 
   -- Extra food: no Well Fed, so it stacks with the food above (seen in game 2026-11-29: chili procced in
@@ -119,7 +135,9 @@ ns.ConsumableCatalog = {
   { id = 12404, name = "Dense Sharpening Stone", family = "weapon", stats = {}, damage = 8, edge = "sharp", duration = 30 * M, roles = PHYSICAL },
   { id = 12643, name = "Dense Weightstone", family = "weapon", stats = {}, damage = 8, edge = "blunt", duration = 30 * M, roles = PHYSICAL },
   { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 30 * M, roles = PHYSICAL },
-  { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = SPELL },
+  -- Damage and healing, so both stats: SimGear's Score.weightOf counts the SpellPower only for a set that doesn't
+  -- weigh HealingPower, so a healer scores it 36, not 72. Prot Paladins take it for threat (#91).
+  { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = SPELL, specs = PROT_PALADIN },
   { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER },
   -- Rogue poisons: a poison is the weapon's temporary enchant, as a stone is, so a Rogue's hands take poisons
   -- and no stone. Forever tooltips (nether.wowhead.com/forever/tooltip/item/<id>, read 2026-12-09): Instant
@@ -138,7 +156,8 @@ ns.ConsumableCatalog = {
   -- category 4) and Major Frenzy (spell category 4, 2 min) share the cooldown: Forever client tables,
   -- build 1.60.1.71139, read 2026-12-02. Major Frenzy is Forever's own: +80 attack power for 30 sec.
   { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = 0.3, roles = { melee = true, tank = true, ranged = true, feral = true } },
-  { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = 0.8, roles = SPELL },
+  -- Prot Paladins (`specs`) pay for every threat spell in mana: the cooldown's share their tank potions leave.
+  { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = { default = 0.8, tank = 0.3 }, roles = SPELL, specs = PROT_PALADIN },
   { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perPull = 0.15 },
   { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perPull = 0.3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
   { id = 13455, name = "Greater Stoneshield Potion", family = "potion", stats = {}, perPull = 0.25, roles = TANK },

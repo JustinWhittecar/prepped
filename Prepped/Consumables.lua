@@ -265,7 +265,8 @@ end
 -- class (class token: an entry with `classes` is only for those classes), statAs ({[stat] = stat}: a school
 -- SimGear has no stat for, scored as another for this spec; the entry still blocks its own school), offHand
 -- ({ edge, speed? }: a weapon in the off hand, nil for none; never in a form), noWeapon (the spec's own imbue fills
--- the slot: no weapon buff at all).
+-- the slot: no weapon buff at all), spec (the spec token: with class, an entry's `specs` opens it beyond its
+-- roles, as "CLASS_SPEC").
 -- A weapon entry's flat `damage` becomes stats here: attack power in a form, else DPS on the weapon's hand.
 -- A class imbue (`imbue`: Rogue poisons) open to the class takes the slot from every other weapon buff. Each weapon
 -- entry open for the off hand gets an `offweapon` copy, its damage as off-hand DPS.
@@ -274,6 +275,7 @@ function Consumables.forSpec(catalog, opts)
   local role, also, extra = opts.role, opts.also, opts.extra or {}
   local weapon = opts.weapon or {}
   local offHand = not opts.formAP and opts.offHand or nil
+  local specKey = opts.class and opts.spec and (opts.class .. "_" .. opts.spec)
   local out, offs = {}, {}
   local imbued = false
   for _, e in ipairs(catalog) do
@@ -281,7 +283,7 @@ function Consumables.forSpec(catalog, opts)
       and not (opts.unavailable and opts.unavailable[e.id]) then imbued = true end
   end
   for _, e in ipairs(catalog) do
-    local open = not e.roles or e.roles[role] or (also and e.roles[also])
+    local open = not e.roles or e.roles[role] or (also and e.roles[also]) or (specKey and e.specs and e.specs[specKey])
     local classOK = not (e.classes and opts.class and not e.classes[opts.class])
     if not classOK then open = false end
     if e.family == "weapon" and (opts.noWeapon or (imbued and not e.imbue)) then open = false end
@@ -339,6 +341,13 @@ function Consumables.forSpec(catalog, opts)
       local c = last == e and copyOf(e) or last
       local t = e.perPull
       c.perPull = t[role] or (also and t[also]) or t.default
+      out[#out] = c
+    end
+    -- Always planned by role ({ healer = true }): true for this spec's role, else not at all.
+    last = out[#out]
+    if open and last and last.id == e.id and type(last.always) == "table" then
+      local c = last == e and copyOf(e) or last
+      c.always = (e.always[role] or (also and e.always[also])) and true or nil
       out[#out] = c
     end
   end
