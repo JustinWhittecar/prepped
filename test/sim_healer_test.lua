@@ -70,16 +70,17 @@ T.eq("unsimmed healer", S.provenance(S.run(all, "HOLY", "preraid", "group", "PAL
 local score = S.score({ run = group }, group.cases[1].best, function() return 10 end)
 T.near("score in hps", score(104, { slot = "INVTYPE_HEAD" }), 465.7 - 4.2)
 
--- Slot panel: the worn item's HPS difference from the slot's BiS, the legend in HPS, the provenance with the demand.
+-- Slot panel: the worn item's share of the slot's BiS (its 40 points at 0.2 HPS: 8 HPS), the HPS in the detail, the
+-- provenance with the demand.
 local SP = ns.SlotPanel
 local function b(id, name, points) return { id = id, item = { name = name, slot = "INVTYPE_HEAD" }, points = points } end
 local panel = SP.build({ state = {}, slotData = { bis = { [1] = b(101, "Halo", 40) }, worn = { [1] = { id = 104, name = "Old Hood", points = 30 } },
   total = 200, sim = { run = group, perPoint = 0.2 } } })
 local head
 for _, r in ipairs(panel.rows) do if r.inv == 1 then head = r end end
-T.eq("panel: hps difference", head.pctText, "-4.2 HPS")
-T.eq("panel: detail", head.simHow, "-4.2 HPS vs BiS")
-T.eq("panel: legend", panel.legend, "★ BiS · ⚑ your pick · HPS vs BiS · gain")
+T.eq("panel: hps share", head.pctText, "48%")
+T.eq("panel: detail", head.simHow, "48% of BiS, -4.2 HPS vs BiS")
+T.eq("panel: legend", panel.legend, "★ BiS · ⚑ your pick · % of BiS · gain")
 T.eq("panel: legend help names the model", panel.legendHelp:find("not a full healing sim", 1, true) ~= nil, true)
 T.eq("panel: best figure", panel.simBest, 465.7)
 T.eq("panel: provenance", panel.provenanceFull, S.provenance(group))

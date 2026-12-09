@@ -45,6 +45,10 @@ T.eq("share estimated", S.shareText(-18, 600, true), "~97%")
 T.eq("share estimated near BiS", S.shareText(-3, 600, true), "~99.5%")
 T.eq("share never below 0%", S.shareText(-700, 600), "0%")
 T.eq("share without a worth", S.shareText(-12, nil), nil)
+-- A slot panel cell (and the pick menu's note) on that scale, every metric: Sim.cellText.
+T.eq("cell dps", S.cellText(-12, false, false, nil, false, 60), "80%")
+T.eq("cell estimated", S.cellText(-15, false, true, nil, false, 60), "~75%")
+T.eq("cell tie", S.cellText(-0.6, true, false, nil, false, 60), "≈ BiS")
 -- The slot BiS's worth: its weight points at the run's DPS per point; nil without either.
 T.eq("slot ref", S.slotRef({ perPoint = 1.5 }, 40), 60)
 T.eq("slot ref: no per point", S.slotRef({}, 40), nil)
