@@ -57,4 +57,10 @@ T.eq("sim: tie entry", entries["Item20 (≈ BiS)"] ~= nil, true)
 T.eq("sim: filtered entry", entries["Item40 (-2%, filtered: reputation)"] ~= nil, true)
 T.eq("sim: estimated entry", entries["Item50 (~-3%)"] ~= nil, true)
 
+-- The game hasn't loaded Prepped's BiS yet: its entry reads Prepped's own name for it, not "item 10".
+_G.C_Item = { GetItemNameByID = function(id) if id ~= 10 then return "Item" .. id end end, RequestLoadItemDataByID = function() end }
+C.pickChoices = function() return { { id = 20, share = 0.93 } }, 10, "Ring Ten" end
+ns.SlotPanelUI.pickMenu(nil, 5)
+T.eq("uncached BiS: Prepped's name", entries["Prepped's BiS (Ring Ten)"] ~= nil, true)
+
 T.done()

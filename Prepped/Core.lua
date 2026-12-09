@@ -661,7 +661,8 @@ end
 
 -- The pick menu for a slot: up to n of the best items, each { id, name, points, share = points /
 -- Prepped's BiS points, filtered = the filter that keeps it out of BiS, if any }: a filtered item can
--- still be your pick. Also says whether an item can be scored (/prep pick).
+-- still be your pick. Also returns Prepped's BiS ID and its name in Prepped's data (for when the game hasn't loaded it).
+-- Also says whether an item can be scored (/prep pick).
 function Core.pickChoices(spec, inv, n)
   local d = Core.data()
   local set = d and spec and weightSet(spec)
@@ -684,7 +685,7 @@ function Core.pickChoices(spec, inv, n)
       if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, ns.Sim.best(sim.run), v.tie, v.estimated, sim.run, v.belowFloor) end
     end
   end
-  return out, auto and auto.id
+  return out, auto and auto.id, auto and auto.item and auto.item.name
 end
 
 -- Whether an item is in the spec's scored data and fits the slot (for picks typed with /prep pick).
