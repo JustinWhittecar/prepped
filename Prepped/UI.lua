@@ -1222,9 +1222,11 @@ function UI.toggleOptions()
   options:SetShown(not options:IsShown())
 end
 
-function UI.showOptions()
+-- Opens the window; on that tab (saved as the last one) when given, else on the last tab.
+function UI.showOptions(tab)
   if not options then buildOptions() end
-  options:Show()
+  if tab then ns.db.optionsTab = ns.Options.tabOf(tab) end
+  if options:IsShown() then options.select(ns.db.optionsTab) else options:Show() end
 end
 
 -- Esc > Options > AddOns > Prepped: a page with one button that opens Prepped's own window (the WeakAuras /

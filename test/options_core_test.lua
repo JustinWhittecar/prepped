@@ -155,6 +155,12 @@ Core.changed(true)
 O.refresh()
 T.eq("panel follows the last row set", panel.title.text, "Custom weights · Feral (Cat)")
 
+-- The slot panel badge opens straight to Gear (UI.showOptions with a tab), shown or not.
+UI.selectTab("display")
+UI.showOptions("gear")
+T.eq("showOptions(tab): that tab", O.tab, "gear")
+T.eq("showOptions(tab): saved", ns.db.optionsTab, "gear")
+
 -- Settings stub (Esc > Options > AddOns): built, but not registered on load.
 T.eq("stub off: nothing registered on load", #registered, 0)
 local hidden
