@@ -113,6 +113,63 @@ ns.EffectOverrides[249398] = { specStats = { RESTORATION = { Intellect = 11 } } 
 -- Tidal Totem: Healing Wave costs 5% less: 5% x 40% x 6,000 = 120 mana a fight = 8 Intellect.
 ns.EffectOverrides[272431] = { specStats = { RESTORATION = { Intellect = 8 } } }
 
+-- Paladin librams (issue #94), the way the totems are done. SimGear lists no stats or sims for librams, so for Holy
+-- and Protection (no sim rankings) every one scored 0 and the Relic slot's BiS was the tie-break's pick, Libram of
+-- Truth. These are Prepped's estimates, not sims. Retribution is sim-ranked: prepped-sim picks its libram.
+-- Effects: the Forever tooltip texts wowsims/forever v1.0.30 quotes in sim/paladin/item_librams.go; for the three
+-- it has no code for, the Forever spell texts in its generated sim/common/forever/stat_bonus_procs_auto_gen.go
+-- (spells 27850, 27848 and 1302540, the item effects db.json lists for 22400, 22401 and 23201). Forever changed
+-- those three: Libram of Truth no longer adds Devotion Aura armor, and Libram of Divinity no longer adds Flash
+-- of Light healing.
+--   Libram of Truth (22400): Purify and Cleanse cost 10% less mana.
+--   Libram of Hope (22401): Seal spells last 4 sec longer.
+--   Libram of Divinity (23201): Judgement heals all nearby party members for 25.
+--   Libram of Fervor (23203): +48 attack power on Seal of the Crusader, +33 to Judgement of the Crusader.
+--   Libram of Holy Alacrity (228175): Holy Shock makes the next Holy Light within 10 sec 0.2 sec faster to cast.
+--   Tenets of the Silver Hand (249397): 1% more damage against Undead.
+--   Libram of Invocation (249442): Seals cost 5% less mana.
+--   Sentinel's Libram (272434): Swift Judgement's cooldown is 10 sec shorter.
+--   Libram of Law (272435): Judgement does 4% more damage.
+--   Libram of Economy (272436): Holy Light costs 5% less mana.
+--   Steadfast Libram (279247): 30% more shield block value while Holy Shield is active.
+--   Libram of Infusion (279248): Holy Shock has 6% more crit chance.
+-- Holy: SimGear's Holy weights are placeholders (healing power 1, Intellect 0.5), so the model is Restoration's
+-- above: about 400 healing per second while healing, 0.4 per point of healing power, casting 60% of the fight, a
+-- 4-minute fight spending 6,000 mana, 1 Intellect = 15 mana, a heal crit worth half a heal. Holy Shock (10 sec
+-- cooldown in Forever's spell data) is assumed cast every 15 sec, healing ~600; Holy Light takes 70% of the mana;
+-- Holy judges about once a minute.
+-- Protection: SimGear's level-60 weights are threat per second (828 TPS reference) plus damage taken, 0.134 per
+-- attack power. Judgement and Swift Judgement are assumed 12% of Protection's threat. The prepped-sim Retribution
+-- run (wowsims v1.0.30, 2026-12-08) measured Libram of Law at +3.3 DPS over an empty relic slot, so its judgements
+-- are ~10% of its damage. Protection's holy damage carries Righteous Fury, so its share of threat is a little
+-- higher. The APL judges every 10 sec (Judgement's cooldown) and Swift Judgement every 60 sec.
+-- No Holy or Protection value: Truth (Cleanse costs too little to matter), Hope and Invocation (seal upkeep: a few
+-- recasts' mana; Protection's weights don't count mana at all), Fervor (Protection opens with Seal of the Crusader
+-- but then keeps Seal of Fury up, so Judgement of the Crusader only lasts the first seconds), Tenets (the Pre-raid
+-- targets aren't undead).
+local HOLY, PROT = "HOLY", "PROTECTION"
+-- Libram of Holy Alacrity: 0.2 sec more casting per Holy Shock, at 400 healing per second = 80 healing each 15 sec,
+-- 60% of it wanted = 3.2 healing per second = 8 healing power.
+ns.EffectOverrides[228175] = { specStats = { [HOLY] = { HealingPower = 8 } } }
+-- Libram of Economy: 5% x 70% x 6,000 = 210 mana a fight = 14 Intellect.
+ns.EffectOverrides[272436] = { specStats = { [HOLY] = { Intellect = 14 } } }
+-- Libram of Infusion: 6% x Holy Shock's ~40 healing per second x half a heal = 1.2 per second = 3 healing power.
+-- Never a Pre-raid target (data/Excluded.lua: a raid reagent), but valued for a player's own pick.
+ns.EffectOverrides[279248] = { specStats = { [HOLY] = { HealingPower = 3 } } }
+-- Libram of Divinity: 25 healing x 5 party members a Judgement, half of it overhealing.
+--   Holy, a Judgement a minute: ~1 healing per second = 2 healing power.
+--   Protection, 7 Judgements a minute (Swift Judgement counted): 14.6 healing per second, 75% of it overhealing (the
+--   party is mostly full) = 3.6, at half threat per point of healing = 1.8 TPS = 13 attack power.
+ns.EffectOverrides[23201] = { specStats = { [HOLY] = { HealingPower = 2 } }, ap = { [PROT] = 13 } }
+-- Libram of Law: 4% x 12% x 828 TPS = 4.0 TPS = 29 attack power.
+ns.EffectOverrides[272435] = { ap = { [PROT] = 29 } }
+-- Sentinel's Libram: Swift Judgement every 50 sec instead of 60, 20% more of them. It is 1 of 7 Judgements a minute,
+-- 12% / 7 = 1.7% of threat; 20% of that x 828 TPS = 2.8 TPS = 21 attack power.
+ns.EffectOverrides[272434] = { ap = { [PROT] = 21 } }
+-- Steadfast Libram: Holy Shield is kept up (the APL casts it on cooldown), so about +25 block value on a ~85-point
+-- shield and Strength block. Never a Pre-raid target (a raid reagent), but valued for a player's own pick.
+ns.EffectOverrides[279247] = { specStats = { [PROT] = { BlockValue = 25 } } }
+
 -- Forever's tier 0.5 sets are the classic sets under new IDs, keeping the classic 2-piece (+8 all
 -- resistances) and 4-piece (a proc) word for word, so they borrow SimGear's sims of the classic
 -- set's same bonuses: { [Forever set] = { [pieces] = { set = SimGear set, n = pieces } } }. Texts
