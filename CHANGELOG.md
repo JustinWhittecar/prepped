@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.14.1-beta] - 2026-12-09
+
+A Flask row in the consumable picks for every spec, a Report a bug link in /prep debug, and two fixes from
+0.14.0 that were missing from its notes.
+
 ### Added
 
 - /prep debug: **Report a bug** gives a link to copy into your browser; it opens a GitHub bug report with your
