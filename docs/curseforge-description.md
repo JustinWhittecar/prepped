@@ -44,7 +44,7 @@ Feral cat gear is now ranked by **simulating it**, not by stat weights. A separa
 - Tie an **equipment set** to a spec and stat weights, and Prepped scores that spec whenever the set is on: readiness, slot panel, Equip best and tooltips. One talent group can carry a cat set, a bear set and a bear threat set.
 - Setups follow the equipment manager: the set you last equipped is the one scored, even with a piece swapped by hand.
 - Each setup keeps its own slot picks, consumable picks and Custom weights, and has an **AoE switch** that counts area damage on a pack of enemies instead of one target.
-- Hold Shift on an item tooltip to see a line for each of your other setups.
+- Item tooltips show a line for each of your other setups, compared against that setup's own equipment set.
 
 ### Tier 0.5, every class
 
@@ -69,7 +69,7 @@ Feral cat gear is now ranked by **simulating it**, not by stat weights. A separa
 
 ### And also
 
-- **Tooltips**: % of BiS and the readiness an item would add, for your spec (hold Shift for your other one); for Feral cat, the item's DPS difference from BiS instead. Your BiS targets say where to get them (a crafted item names the skill it takes), or "In your bags" / "In your bank" when you already have one.
+- **Tooltips**: % of BiS and the readiness an item would add, for your spec, with a line for each of your class's other specs (or only while Shift is held, if you prefer); for Feral cat, the item's DPS difference from BiS instead. Your BiS targets say where to get them (a crafted item names the skill it takes), or "In your bags" / "In your bank" when you already have one.
 - **Loot alert** in chat when a BiS item or tier 0.5 hand-in drops or comes up for roll.
 - **Onyxia attunement**: a blocker line with your progress through the chain.
 - **Stat weights**: SimGear Forever's simmed weights, the **MythicSim** or **Sixtysim** presets for Feral cat and bear, or your own. For Feral cat, choosing one sets the sim rankings aside.

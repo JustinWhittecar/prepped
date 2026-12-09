@@ -438,10 +438,9 @@ local function itemCount(id, bank) return (C_Item and C_Item.GetItemCount and C_
 
 -- A worn item as SimGear scores it: SimGear's own record by ID, or the game's stat reader for a
 -- random-suffix roll or an item SimGear doesn't have. nil when there's nothing in the slot.
-local function wornItem(inv, items)
-  local link = GetInventoryItemLink("player", inv)
-  if not link then return nil end
-  local id = GetInventoryItemID("player", inv)
+-- An item by its link, as the score reads it: SimGear's record, or the game's stats for a random-suffix
+-- roll or an item SimGear lacks (unread when the game has none to give yet).
+local function linkedItem(id, link, items)
   local item = items[id]
   if item and not ns.Stats.linkSuffix(link) then return { id = id, item = item, link = link } end
   local raw = GetItemStatsFn and GetItemStatsFn(link)
@@ -449,6 +448,53 @@ local function wornItem(inv, items)
   if not raw then return { id = id, link = link, unread = true } end
   local stats = ns.Stats.addWeaponDps((ns.Stats.normalize(raw)), loc)
   return { id = id, link = link, item = { name = C_Item.GetItemNameByID(id), slot = loc, stats = stats } }
+end
+
+local function wornItem(inv, items)
+  local link = GetInventoryItemLink("player", inv)
+  if not link then return nil end
+  return linkedItem(GetInventoryItemID("player", inv), link, items)
+end
+
+-- The link of the item an equipment set keeps in `inv`, wherever it is (worn, bags, bank), or nil.
+local function setItemLink(setID, inv)
+  local locs = C_EquipmentSet.GetItemLocations and C_EquipmentSet.GetItemLocations(setID)
+  local loc = locs and locs[inv]
+  if not (loc and EquipmentManager_UnpackLocation) then return nil end
+  local player, bank, bags, _, slot, bag = EquipmentManager_UnpackLocation(loc)
+  if (bags or bank) and bag and slot and C_Container and C_Container.GetContainerItemLink then
+    return C_Container.GetContainerItemLink(bag, slot)
+  end
+  if player and slot then return GetInventoryItemLink("player", slot) end
+end
+
+-- What the equipment set of that name (any case) wears, slot by slot, read as worn items are: the
+-- slots it ignores keep what you wear now, `live`. nil when the game has no such set. Enchants aren't
+-- counted: an upgrade would take the same enchant.
+local function setWorn(name, live, items)
+  if not (C_EquipmentSet and C_EquipmentSet.GetEquipmentSetIDs and C_EquipmentSet.GetItemIDs) then return nil end
+  for _, setID in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+    local setName = C_EquipmentSet.GetEquipmentSetInfo(setID)
+    if setName and setName:lower() == name:lower() then
+      local ids = C_EquipmentSet.GetItemIDs(setID) or {}
+      local ignored = C_EquipmentSet.GetIgnoredSlots and C_EquipmentSet.GetIgnoredSlots(setID) or {}
+      local out = {}
+      for inv = 1, 18 do
+        local id = ids[inv]
+        if ignored[inv] then out[inv] = live[inv]
+        elseif type(id) == "number" and id > 1 then
+          if live[inv] and live[inv].id == id then out[inv] = live[inv]
+          elseif items[id] then out[inv] = { id = id, item = items[id] }
+          else
+            local ok, link = pcall(setItemLink, setID, inv)
+            out[inv] = ok and link and linkedItem(id, link, items) or { id = id, unread = true }
+          end
+        end
+      end
+      return out
+    end
+  end
+  return nil
 end
 
 -- An item's points as BiS counts them (Bis.points): stats, weapon speed from SimGear's extras, simmed effect.
@@ -1107,8 +1153,9 @@ end
 
 -- Item tooltips (ItemTooltip.lua) ----------------------------------------------------------------------
 -- A spec's BiS and worn points per slot, its readiness total and a scorer for any item, built the way
--- Core.compute builds the score. nil when the spec has no weights.
-function Core.specContext(spec, choice, pkey)
+-- Core.compute builds the score. nil when the spec has no weights. setName: an equipment set (a setup's)
+-- whose gear counts as worn, in place of what you wear now.
+function Core.specContext(spec, choice, pkey, setName)
   local d = Core.data()
   local set = d and spec and weightSet(spec, choice, pkey)
   if not set then return nil end
@@ -1117,6 +1164,7 @@ function Core.specContext(spec, choice, pkey)
   local ench = enchantPart(spec, set, worn)
   local plan = consumablePlan(spec, set, false)
   local bis = bisFor(spec, set)
+  if setName then worn = setWorn(setName, worn, d.items) or worn end
   local ctx = { spec = spec, token = token, total = gear.bis + ench.bis + plan.bis, bis = {}, bisIDs = {}, worn = {}, wornIDs = {},
     sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token), sim = simFor(spec, set),
     dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL), mainDagger = mainDagger(spec) }

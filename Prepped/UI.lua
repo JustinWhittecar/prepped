@@ -627,11 +627,11 @@ function UI.setupTable(parent, top)
     if #free > 0 then
       note:SetPoint("TOPLEFT", cols.name, noteY)
       note:SetText("A setup scores its own spec and weights while its set is worn, with its own picks. "
-        .. "> marks what's scored now. Shift on a tooltip shows the others.")
+        .. "> marks what's scored now. Item tooltips show the others too.")
     else
       note:SetPoint("TOPLEFT", cols.name, noteY)
       note:SetText(#setups == 0 and "Save equipment sets in the character pane to score each as its own setup (cat, bear, threat...)."
-        or "> marks what's scored now. Shift on a tooltip shows the other setups.")
+        or "> marks what's scored now. Item tooltips show the other setups too.")
     end
     local h = top - noteY + math.ceil(note:GetStringHeight() or 12) + 8
     parent.setupHeight = h
@@ -934,8 +934,10 @@ local function buildOptions()
     function(on) ns.db.lootAlert = on end, y)); y = y - 24
   add(check(rest, "Lock tracker and buff bar", function() return ns.db.locked end,
     function(on) ns.db.locked = on or nil end, y)); y = y - 24
-  add(check(rest, "Item tooltip line (Shift: other setups or spec)", function() return ns.db.tooltip end,
-    function(on) ns.db.tooltip = on end, y)); y = y - 26
+  add(check(rest, "Item tooltip lines for each spec and setup", function() return ns.db.tooltip end,
+    function(on) ns.db.tooltip = on end, y)); y = y - 24
+  add(check(rest, "Other specs and setups only while Shift is held", function() return ns.db.tooltipShift end,
+    function(on) ns.db.tooltipShift = on or nil end, y)); y = y - 26
   local scale = add(button(rest, "", function()
     ns.db.scale = cycle({ 0.8, 0.9, 1, 1.1, 1.25, 1.5 }, ns.db.scale)
     UI.refreshTracker(Core.view)

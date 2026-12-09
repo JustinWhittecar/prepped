@@ -2,6 +2,16 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
+## [Unreleased]
+
+### Changed
+
+- Item tooltips show a line for every spec of your class, beside your setups, without holding Shift. A new
+  option, **Other specs and setups only while Shift is held**, brings back the old one-line tooltip.
+- A setup's line compares the item against that setup's own equipment set, even while you wear another set:
+  its upgrade arrow means an upgrade for that set, and **in set** marks the set's own piece. A spec without a
+  setup shows only how the item compares with BiS, since what you wear is another spec's gear.
+
 ## [0.12.1-beta] - 2026-12-08
 
 Names Prepped's BiS in the pick menu before the game has loaded the item.

@@ -123,6 +123,8 @@ T.eq("small gains keep a decimal", TT.line(nil, { pct = 0.5, gain = 0.004 }), "P
 T.eq("a gain under 0.05% shows none", TT.line(nil, { pct = 0.5, gain = 0.0004 }), "Prepped: 50% of BiS")
 T.eq("no gain", TT.line(nil, { pct = 0.4 }), "Prepped: 40% of BiS")
 T.eq("worn", TT.line(nil, { pct = 1, worn = true }), "Prepped: 100% of BiS · worn")
+-- A setup's line, scored against its equipment set: "in set" in place of "worn".
+T.eq("in set", TT.line("RAWRBEAR", { pct = 1, worn = true }, nil, "in set"), "Prepped (RAWRBEAR): 100% of BiS · in set")
 T.eq("labelled spec", TT.line("Bear", { pct = 0.92, gain = 0.01 }), "Prepped (Bear): 92% of BiS · +1% readiness")
 T.eq("never below 0%", TT.line(nil, { pct = -0.2 }), "Prepped: 0% of BiS")
 T.eq("unscored", TT.line(nil, nil), "Not scored by Prepped")

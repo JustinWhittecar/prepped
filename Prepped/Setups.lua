@@ -1,6 +1,6 @@
 -- Setups: an equipment set tied to a spec and a weight choice, so one talent group can carry several
 -- (a feral druid's cat set, bear survival set and bear threat set). The worn set picks the setup
--- Prepped scores; tooltips show the others with Shift. Pure: the game is read in Core.
+-- Prepped scores; tooltips show the others too. Pure: the game is read in Core.
 -- A setup: { id (stable: its picks are stored under Setups.key), name = equipment set name,
 -- spec = SimGear spec, weights = weight choice id }.
 local _, ns = ...
@@ -33,6 +33,16 @@ function Setups.others(list, active)
   for _, s in ipairs(list or {}) do
     if not (active and s.name == active.name) then out[#out + 1] = s end
   end
+  return out
+end
+
+-- The class's specs (in class order) that no tooltip line covers yet: not `active`, not one a profile in
+-- `others` scores ({ spec }). The tooltip adds a plain line for each.
+function Setups.uncoveredSpecs(specs, active, others)
+  local covered = { [active or ""] = true }
+  for _, o in ipairs(others or {}) do covered[o.spec] = true end
+  local out = {}
+  for _, s in ipairs(specs or {}) do if not covered[s] then out[#out + 1] = s end end
   return out
 end
 
