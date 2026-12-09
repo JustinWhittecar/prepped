@@ -585,6 +585,9 @@ function UI.setupTable(parent, top)
         GameTooltip:SetText("AoE pulls")
         GameTooltip:AddLine("Count area damage (Seeping Willow, Chained Essence of Eranikus) on a pack of "
           .. ns.AREA_TARGETS .. " enemies instead of your target alone.", 1, 1, 1, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L["There's no AoE sim yet, so a setup with this ticked ranks its gear by stat weights instead of the sim."],
+          1, 0.5, 0.25, true)
       end
       GameTooltip:Show()
     end)

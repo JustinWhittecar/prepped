@@ -122,6 +122,17 @@ local panel = PreppedWeights
 T.eq("panel hidden: nothing on Custom", panel.shown, false)
 local bear = O.setups.rows[1]
 T.eq("row 1 is the Bear setup", bear.name.text, "Bear |cff999999(no set)|r")
+-- The AoE box's hover says ticking it leaves the sim (P9, #88), in orange.
+do
+  local lines = {}
+  local add = GameTooltip.AddLine
+  GameTooltip.AddLine = function(_, line, r, g, b) lines[#lines + 1] = { line, r, g, b } end
+  bear.aoe.scripts.OnEnter(bear.aoe)
+  GameTooltip.AddLine = add
+  local last = lines[#lines] or {}
+  T.eq("AoE hover: no sim yet", last[1], "There's no AoE sim yet, so a setup with this ticked ranks its gear by stat weights instead of the sim.")
+  T.eq("AoE hover: orange", last[2] == 1 and last[3] == 0.5 and last[4] == 0.25, true)
+end
 bear.weights.onPick("custom")
 Core.changed(true)
 O.refresh()
