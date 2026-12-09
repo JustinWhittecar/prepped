@@ -2,7 +2,11 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
-## [Unreleased]
+## [0.14.0-beta] - 2026-12-09
+
+The v1.0 review release: a tabbed options window, "% of BiS" on every tooltip line and slot panel cell,
+pre-raid planning from level 50, Horde and cross-faction fixes, dual-wield, poison, healer and hybrid
+consumable fixes, one-click weapon buffs, non-English client fixes, and a copyable /prep debug report.
 
 ### Added
 
