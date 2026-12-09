@@ -20,3 +20,15 @@ function Buffs.missing(opts)
   end
   return out
 end
+
+-- What a buff bar button does on click (#98), for a reminder from Buffs.missing: { type, item, macrotext, hint }.
+-- A weapon buff (stone, oil or poison) would leave a targeting cursor, so it runs a macro that uses the item and
+-- then the weapon's slot (16 main hand, 17 off hand); anything else uses the item. Nothing in the bags: nothing.
+local HAND = { weapon = { 16, "main-hand" }, offweapon = { 17, "off-hand" } }
+function Buffs.action(m)
+  if (m.bags or 0) == 0 then return { type = "item" } end
+  local hand = HAND[m.slot]
+  if not hand then return { type = "item", item = "item:" .. m.item.id } end
+  return { type = "macro", macrotext = "/use item:" .. m.item.id .. "\n/use " .. hand[1],
+    hint = "Click: apply to your " .. hand[2] .. " weapon." }
+end

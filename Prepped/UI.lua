@@ -219,6 +219,7 @@ local function buffButton(i)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetItemByID(self.id)
     if self.empty then GameTooltip:AddLine("(none in your bags)", 1, 0.4, 0.4) end
+    if self.hint then GameTooltip:AddLine(self.hint, 1, 1, 1) end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", GameTooltip_Hide)
@@ -240,7 +241,12 @@ function UI.refreshBuffs(view)
   for i, m in ipairs(list) do
     local b = buffButton(i)
     b.id, b.empty = m.item.id, m.bags == 0
-    b:SetAttribute("item", (not b.empty) and ("item:" .. m.item.id) or nil)
+    -- A stone, oil or poison goes straight onto its weapon (Buffs.action's macro), so no targeting cursor.
+    local act = ns.Buffs.action(m)
+    b.hint = act.hint
+    b:SetAttribute("type", act.type)
+    b:SetAttribute("item", act.item)
+    b:SetAttribute("macrotext", act.macrotext)
     b.icon:SetTexture(C_Item.GetItemIconByID(m.item.id))
     b.icon:SetDesaturated(b.empty)
     b.count:SetText(b.empty and "(none)" or m.bags)

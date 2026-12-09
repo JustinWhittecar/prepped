@@ -47,4 +47,24 @@ T.eq("always: shown in the open world", #B.missing({ mode = "always", instance =
 T.eq("always: in a dungeon, still no flask", #B.missing({ mode = "always", instance = "party", slots = noFlask, stock = {} }), 1)
 T.eq("always: never in combat", #B.missing({ mode = "always", instance = "none", inCombat = true, slots = noFlask, stock = {} }), 0)
 
+-- A button's click (#98): an elixir or food uses the item; a stone, oil or poison runs a macro that uses it on the
+-- weapon's hand (16 main, 17 off), so there's no targeting cursor. Nothing to use when none are in the bags.
+local STONE = { id = 12404, name = "Dense Sharpening Stone" }
+local function show(a)
+  local keys, out = {}, {}
+  for k in pairs(a) do keys[#keys + 1] = k end
+  table.sort(keys)
+  for _, k in ipairs(keys) do out[#out + 1] = k .. "=" .. tostring(a[k]) end
+  return table.concat(out, " | ")
+end
+T.eq("elixir: use the item", show(B.action({ slot = "agility", item = MONGOOSE, bags = 3 })), show({ type = "item", item = "item:13452" }))
+T.eq("main hand: macro on 16", show(B.action({ slot = "weapon", item = STONE, bags = 5 })),
+  show({ type = "macro", macrotext = "/use item:12404\n/use 16", hint = "Click: apply to your main-hand weapon." }))
+T.eq("off hand: macro on 17", show(B.action({ slot = "offweapon", item = STONE, bags = 5 })),
+  show({ type = "macro", macrotext = "/use item:12404\n/use 17", hint = "Click: apply to your off-hand weapon." }))
+T.eq("poison: same macro", B.action({ slot = "offweapon", item = { id = 8985, name = "Deadly Poison IV" }, bags = 2 }).macrotext,
+  "/use item:8985\n/use 17")
+T.eq("none in bags: nothing to click", show(B.action({ slot = "weapon", item = STONE, bags = 0 })), show({ type = "item" }))
+T.eq("elixir none in bags", show(B.action({ slot = "agility", item = MONGOOSE, bags = 0 })), show({ type = "item" }))
+
 T.done()
