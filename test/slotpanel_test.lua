@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Sim.lua", "SlotPanel.lua")
+local ns = T.load({}, "Sim.lua", "Leveling.lua", "SlotPanel.lua")
 local SP = ns.SlotPanel
 
 local function item(name, sources, slot) return { name = name, sources = sources or {}, slot = slot } end
@@ -160,10 +160,49 @@ texts = {}
 for i, l in ipairs(SP.detail(head)) do texts[i] = l.text end
 T.eq("detail unread", texts[2], "Worn: item 9 (Not scored by Prepped)")
 
--- Below 60, like the tracker: a note, no rows. No data: the badge's own explanation.
-panel = SP.build({ state = { level = 52, badge = "SimGear live" }, slotData = { bis = {}, worn = {}, total = 1 } })
-T.eq("below 60 rows", #panel.rows, 0)
-T.eq("below 60 note", panel.note, "Prepped activates at 60")
+-- Below 60 (#73): the same rows, a status cell (where you have it, else when you can use it) in place of % of BiS
+-- and gain, and no gain or % anywhere in the detail.
+do
+  local quest = { { type = "quest", level = 60, zone = "Ironforge", name = "Saving the Best for Last" } }
+  local lbis = {
+    [1] = { id = 201, item = { name = "Feralheart Cap", req = 0, sources = quest }, points = 50 },
+    [2] = { id = 202, item = { name = "Amulet", req = 60, sources = {} }, points = 30 },
+    [8] = { id = 208, item = { name = "Swiftwalker Boots", req = 54, sources = {} }, points = 30 },
+    [15] = { id = 215, item = { name = "Cape of the Black Baron", req = 58, sources = {} }, points = 30 },
+    [18] = { id = 218, item = { name = "Idol of Ferocity", req = 0, sources = {} }, points = 10 },
+    [5] = { id = 205, item = { name = "Tunic", req = 56, sources = {} }, points = 40 },
+    [7] = { id = 207, item = { name = "Woolies", req = 52, sources = {} }, points = 40 },
+  }
+  local lworn = { [5] = { id = 205, points = 40 }, [8] = { id = 9, points = 5 } }
+  for _, level in ipairs({ 30, 55, 59 }) do
+    local lp = SP.build({ state = { level = level, badge = "SimGear live" },
+      slotData = { bis = lbis, worn = lworn, total = 300, places = { [205] = "worn", [208] = "bags", [207] = "bank" }, level = level } })
+    local rows = byInv(lp.rows)
+    T.eq("lv" .. level .. " rows", #lp.rows, 17)
+    T.eq("lv" .. level .. " legend", lp.legend, "★ BiS · ⚑ your pick · status")
+    T.eq("lv" .. level .. " provenance", lp.provenance, "Rankings: estimated from weights · Pre-raid targets (Lv " .. level .. ")")
+    T.eq("lv" .. level .. " worn", rows[5].pctText, "✓ worn")
+    T.eq("lv" .. level .. " bags", rows[8].pctText, "✓ bags")
+    T.eq("lv" .. level .. " bank", rows[7].pctText, "✓ bank")
+    T.eq("lv" .. level .. " quest", rows[1].pctText, "quest Lv60")
+    T.eq("lv" .. level .. " neck", rows[2].pctText, "Lv60")
+    T.eq("lv" .. level .. " idol", rows[18].pctText, "now")
+    T.eq("lv" .. level .. " back", rows[15].pctText, level >= 58 and "now" or "Lv58")
+    T.eq("lv" .. level .. " no gain", rows[8].gainText, "")
+    T.eq("lv" .. level .. " no pct", rows[8].pct, nil)
+    T.eq("lv" .. level .. " source kept", rows[1].source, "Quest: Saving the Best for Last (Ironforge, Lv60)")
+    T.eq("lv" .. level .. " no target", rows[3].pctText, "No target")
+    T.eq("lv" .. level .. " is BiS", rows[5].isBis, true)
+    local detail = {}
+    for i, l in ipairs(SP.detail(rows[8])) do detail[i] = l.text end
+    T.eq("lv" .. level .. " detail no %", table.concat(detail, " | "), "Feet | Worn: item 9 | BiS: Swiftwalker Boots | Source: Source unknown")
+    T.eq("lv" .. level .. " preraid flag", lp.preraid, true)
+  end
+  -- At 60 the panel is the readiness one again.
+  local at60 = SP.build({ state = { level = 60, badge = "SimGear live" }, slotData = { bis = lbis, worn = lworn, total = 300, level = 60 } })
+  T.eq("lv60 pct back", byInv(at60.rows)[8].pctText, "17%")
+  T.eq("lv60 not preraid", at60.preraid, nil)
+end
 panel = SP.build({ state = { level = 60, badge = "No gear data", dataNote = { backupTitle = "Prepped Backup - Druid" } } })
 T.eq("no data note", panel.note, 'No gear data. Install SimGear Forever from CurseForge, or turn on "Prepped Backup - Druid" in the AddOns list.')
 

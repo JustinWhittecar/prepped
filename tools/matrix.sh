@@ -50,8 +50,11 @@ for line in "${SPECS[@]}"; do
     # Spec detection: no talents, then 31 points in each tree.
     add "$p M_SPEC=auto M_GEAR=naked"
     for t in 1 2 3; do add "$p M_SPEC=talents PREPPED_TALENTS=$t M_GEAR=naked"; done
-    # Levelling: 58, and dinging 59 -> 60.
+    # Levelling (#73): quiet below 50 (10, 40), the pre-raid list at 50-59 (naked, and wearing every target at 55),
+    # and dinging 59 -> 60.
     add "$p M_SPEC=talents PREPPED_TALENTS=1 PREPPED_LEVEL=58 M_GEAR=naked"
+    for lv in 10 40 50 55; do add "$p M_SPEC=talents PREPPED_TALENTS=$(( lv % 3 + 1 )) PREPPED_LEVEL=$lv M_GEAR=naked"; done
+    add "$p M_SPEC=talents PREPPED_TALENTS=1 PREPPED_LEVEL=55 M_GEAR=bis"
     add "$p M_SPEC=talents PREPPED_TALENTS=2 PREPPED_LEVEL=59 M_GEAR=naked M_SCRIPT=levelup"
   done
   # Prepped's backup data modes (smoke.lua's PREPPED_BACKUP), each spec at full BiS, both factions.

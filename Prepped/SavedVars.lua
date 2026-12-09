@@ -122,6 +122,7 @@ local CHAR_RULES = {
   picks = mapOf("string", mapOf("number", is("number"))),         -- [profile][inventory slot] = item ID
   setups = setupList,                            -- { id, name = equipment set, spec, weights, aoe }
   lastSetup = is("string"), lootGains = is("table"), sync = is("table"),
+  ding60 = is("boolean"),                        -- the level-60 chat line has been said (#73)
 }
 
 local function sanitise(t, rules, notes)

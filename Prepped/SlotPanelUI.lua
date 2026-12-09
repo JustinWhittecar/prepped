@@ -79,10 +79,15 @@ local function showDetail()
     fs:Show()
     y = y - math.max(ROW_H, (fs:GetStringHeight() or 0) + 4)
   end
-  panel.equip:ClearAllPoints()
-  panel.equip:SetPoint("TOPLEFT", PAD, y - 4)
-  panel.equip:Show()
-  y = y - 4 - panel.equip:GetHeight()
+  -- Below 60 no Equip best (#73): it scores with level-60 weights; /prep equip says why.
+  if built.preraid then
+    panel.equip:Hide()
+  else
+    panel.equip:ClearAllPoints()
+    panel.equip:SetPoint("TOPLEFT", PAD, y - 4)
+    panel.equip:Show()
+    y = y - 4 - panel.equip:GetHeight()
+  end
   panel:SetHeight(-y + PAD)
 end
 

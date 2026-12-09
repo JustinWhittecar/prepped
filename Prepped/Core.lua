@@ -1454,8 +1454,29 @@ local function blockers()
 end
 
 -- Everything the tracker, buff bar and /prep commands show. Rebuilt on every change.
+-- Your level: the game's, or the one PLAYER_LEVEL_UP just announced if the game hasn't caught up yet.
+function Core.level()
+  return math.max(UnitLevel("player") or 0, Core.dingLevel or 0)
+end
+
+-- Below 60 (#73): the pre-raid plan for the tracker (50-59) and where you have each target, for the slot panel.
+local function preraidPart(view, state, gearTodos, faction)
+  local sd = view.slotData
+  local places = {}
+  for inv, b in pairs(sd.bis) do
+    if type(inv) == "number" and b then places[b.id] = Core.itemPlace(b.id) end
+  end
+  sd.places, sd.level, sd.faction = places, state.level, faction
+  if ns.Leveling.band(state.level) ~= "preraid" then return end
+  local gains = {}
+  for _, t in ipairs(gearTodos) do if t.id then gains[t.id] = math.max(gains[t.id] or 0, t.gain or 0) end end
+  state.preraid = ns.Leveling.plan({ bis = sd.bis, level = state.level, faction = faction, gains = gains,
+    place = function(id) return places[id] end,
+    tradable = function(id) return sd.bop ~= nil and not sd.bop[id] end })
+end
+
 function Core.compute()
-  local level = UnitLevel("player")
+  local level = Core.level()
   local inInstance, kind = IsInInstance()
   local inRaid = inInstance and kind == "raid"
   local inDungeon = inInstance and kind == "party"
@@ -1463,7 +1484,7 @@ function Core.compute()
     faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
   local view = { state = state, instance = inInstance and kind or "none" }
   local spec, choices = Core.spec()
-  state.specChoices = (level >= LEVEL) and choices or nil
+  state.specChoices = (level >= ns.Leveling.BAND) and choices or nil
   view.spec = spec
   view.profile = Core.profile()
   local d, problem = Core.data()
@@ -1487,6 +1508,14 @@ function Core.compute()
     state.badge = estimated or "SimGear live"
   end
   local gear, gearTodos, rows, worn, scored = gearPart(spec, set)
+  -- Below 60: the level-60 targets to collect, with no readiness, gains or buff bar (#73).
+  if level < LEVEL then
+    view.rows, view.set = rows, set
+    view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, bop = d.profTagged,
+      simSetAside = set.simSetAside, simMissing = set.simMissing }
+    preraidPart(view, state, gearTodos, state.faction)
+    return view
+  end
   local ench, enchTodos = enchantPart(spec, set, worn)
   local plan, shown = consumablePlan(spec, set, false)
   local steps = {}
@@ -1625,6 +1654,14 @@ function Core.changed(full)
     local ok, view = Core.try(Core.compute)
     if not ok then view = { state = { level = UnitLevel("player"), badge = "Error: /prep debug" } } end
     Core.view = view
+    -- Dinged 60 (#73): one chat line, once per character, with the readiness that just switched on.
+    if Core.dinged and view.state and (view.state.level or 0) >= LEVEL then
+      Core.dinged = nil
+      if not ns.cdb.ding60 then
+        ns.cdb.ding60 = true
+        Core.print(ns.Leveling.dingText(view.state.prep))
+      end
+    end
     for _, fn in ipairs(Core.listeners) do Core.try(fn, view) end
   end)
 end
@@ -1650,6 +1687,11 @@ ev:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(self.RegisterUnitEvent, self, "UNIT_INVENTORY_CHANGED", "player")
     if ns.UI and ns.UI.onLoad then ns.UI.onLoad() end
     return
+  end
+  -- UnitLevel may lag the event: its own level counts until the game catches up.
+  if event == "PLAYER_LEVEL_UP" then
+    Core.dingLevel = tonumber(arg1)
+    if (Core.dingLevel or 0) >= LEVEL then Core.dinged = true end
   end
   -- New talents or spells can change the weight set (dual wield, cat form).
   Core.changed(event == "TRAIT_CONFIG_UPDATED" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "SPELLS_CHANGED"

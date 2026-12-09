@@ -34,19 +34,41 @@ table.insert(Core.listeners, function() Core.try(onRefresh) end)
 
 -- Loot alert: off unless chosen (options window), chat only.
 local seen = {}
+
+-- Below 60 (#73): a BiS target for any of your specs, not owned yet: "keep it", with when you can use it, no %.
+local function preraidMessage(id, link, how)
+  if Core.owns(id) then return nil end
+  local labels = {}
+  for _, spec in ipairs(knownSpecs()) do
+    local rep = Core.bisReport(spec)
+    for _, b in pairs(rep and rep.slots or {}) do
+      if b.id == id then labels[#labels + 1] = ns.Spec.SHORT[spec] or spec; break end
+    end
+  end
+  local d = Core.data()
+  local item = d and d.items[id]
+  if not item then return nil end
+  return ns.Leveling.lootMessage(link, labels, item, Core.level(), how, UnitFactionGroup("player"))
+end
+
 local function alert(link, how)
   local id = Loot.itemID(link)
   if not id or not Loot.fresh(seen, id, GetTime()) then return end
-  local list = {}
-  for _, spec in ipairs(knownSpecs()) do
-    local rep = Core.bisReport(spec)
-    if rep then
-      local bis = {}
-      for _, b in pairs(rep.slots) do bis[b.id] = true end
-      list[#list + 1] = { label = ns.Spec.SHORT[spec] or spec, bis = bis, gains = ns.cdb.lootGains and ns.cdb.lootGains[spec] }
+  local msg
+  if Core.level() < ns.Leveling.MAX then
+    msg = preraidMessage(id, link, how)
+  else
+    local list = {}
+    for _, spec in ipairs(knownSpecs()) do
+      local rep = Core.bisReport(spec)
+      if rep then
+        local bis = {}
+        for _, b in pairs(rep.slots) do bis[b.id] = true end
+        list[#list + 1] = { label = ns.Spec.SHORT[spec] or spec, bis = bis, gains = ns.cdb.lootGains and ns.cdb.lootGains[spec] }
+      end
     end
+    msg = Loot.message(id, link, list, Core.owns(id), how)
   end
-  local msg = Loot.message(id, link, list, Core.owns(id), how)
   -- Not BiS itself, but a tier 0.5 hand-in for a BiS piece (a Wildheart Kilt in Stratholme).
   if not msg then
     local specs = knownSpecs()
@@ -66,6 +88,8 @@ local function alert(link, how)
   end
   if msg then Core.print(msg) else seen[id] = nil end
 end
+
+ns.Watch = { alert = alert } -- for tests
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")

@@ -44,8 +44,16 @@ local function headerTooltip(self)
   local v = Core.view
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("Prepped")
+  local band = ns.Leveling.band(v and v.state and v.state.level)
   local r = v and v.readiness
-  if r and r.pct then
+  -- Below 60 (#73): what the header counts, in place of readiness.
+  if band == "quiet" then
+    GameTooltip:AddLine("Prepped scores raid readiness at 60. From level 50 it lists the pre-raid BiS you can already collect.",
+      1, 1, 1, true)
+  elseif band == "preraid" then
+    GameTooltip:AddLine("Pre-raid BiS you own (worn, in your bags or in the bank) out of your targets for "
+      .. (ns.Spec.NAME[v.spec] or v.spec or "your spec") .. ". Your readiness % starts at level 60.", 1, 1, 1, true)
+  elseif r and r.pct then
     GameTooltip:AddLine("Readiness " .. pct(r.pct) .. " for " .. (ns.Spec.NAME[v.spec] or v.spec or "?"), 1, 1, 1)
     for _, part in ipairs({ { "gear", "Gear" }, { "enchants", "Enchants" }, { "consumables", "Consumables" } }) do
       local share = r[part[1]]
@@ -156,10 +164,10 @@ function UI.refreshTracker(view)
   view.state.collapsed = ns.cdb.collapsed
   local t = ns.Tracker.lines(view.state)
   tracker.title:SetText(t.header)
-  -- Below 60 there's no list to open, so no [+].
+  -- Below 50 there's no list to open, so no [+]; from 50 the pre-raid targets are one (#73).
   local art = ns.cdb.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up"
   tracker.toggle:SetNormalTexture(art)
-  tracker.toggle:SetShown((view.state.level or 0) >= 60)
+  tracker.toggle:SetShown(ns.Leveling.band(view.state.level) ~= "quiet")
   tracker.title:SetPoint("LEFT", tracker.toggle:IsShown() and 18 or 0, 0)
   for _, l in ipairs(tracker.lines) do l:Hide(); l.hit:Hide() end
   for _, b in ipairs(tracker.buttons) do b:Hide() end
@@ -1034,7 +1042,7 @@ local function buildDisplayPage(page, add)
   local bar = choiceMenu(page, 180)
   bar:SetPoint("TOPLEFT", 84, -85)
   hover(bar, L["Buff bar"], L["Buttons for buffs you're missing, to use from your bags. Applies to all characters."]
-    .. "\n" .. L["Everywhere"] .. ": " .. L["Out of combat anywhere. Handy to preview it."])
+    .. "\n" .. L["Everywhere"] .. ": " .. L["Out of combat anywhere. Handy to preview it."] .. "\n" .. L["From level 60."])
   local modes = {}
   for i, m in ipairs(ns.Options.BUFF_BAR) do modes[i] = { value = m[1], label = m[2] } end
   c["Buff bar"] = add({ refresh = function() bar:set(modes, ns.db.buffBar, UI.setBuffBar) end, menu = bar })
