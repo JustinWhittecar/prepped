@@ -17,6 +17,8 @@ local NOT_SCORED = "Not scored by Prepped"
 -- Kept short so it fits the panel's width (owner 2026-12-08); the hover has the words in full.
 local LEGEND = "★ BiS · ⚑ your pick · % of BiS · gain"
 -- With sim rankings, the legend names the run's metric (Sim.METRICS: "% DPS vs BiS", a healer's "HPS vs BiS").
+-- Below 60 (#73): a status cell in place of % of BiS and gain.
+local PRERAID_LEGEND = "★ BiS · ⚑ your pick · status"
 local function simLegend(m) return "★ BiS · ⚑ your pick · " .. (m.short or m.legend) .. " · gain" end
 
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
@@ -166,15 +168,20 @@ end
 function SlotPanel.build(view)
   local state = view.state or {}
   local out = { badge = state.badge, dataNote = state.dataNote, spec = view.spec, rows = {} }
-  -- Like the tracker: nothing to score against below 60.
-  if state.level and state.level < LEVEL then out.note = "Prepped activates at 60"; return out end
   local sd = view.slotData
   if not sd then out.note = SlotPanel.badgeHelp(state.badge, state.dataNote); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
+  -- Below 60 (#73): the level-60 targets, each with where you have it or when you can use it, and no % or gain.
+  local level = state.level or sd.level
+  local preraid = level and level < LEVEL
   -- The header's short line; the legend's hover has the full one (Sim.provenance, as About shows it).
   out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside, sd.simMissing)
   out.provenanceFull = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction, sd.simMissing)
-  if sd.sim then
+  if preraid then
+    out.preraid = true
+    out.provenance = out.provenance .. " · Pre-raid targets (Lv " .. level .. ")"
+    out.legend = PRERAID_LEGEND
+  elseif sd.sim then
     local m = ns.Sim.metric(sd.sim.run)
     -- simBest: the best set's figure in the run's metric (simDps, its older name, for the row colours).
     out.legend, out.legendHelp = simLegend(m), m.legendHelp
@@ -183,6 +190,9 @@ function SlotPanel.build(view)
   else
     out.legend = LEGEND
   end
+  -- Below 60 no sim and no total: no ranking and no gain, a status cell instead.
+  local sim, rowTotal = not preraid and sd.sim or nil, not preraid and total or nil
+  local places, faction = sd.places or {}, sd.faction or state.faction
   local function pts(inv) return worn[inv] and worn[inv].points or 0 end
   local targets = {}
   for _, inv in ipairs({ 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18 }) do targets[inv] = bis[inv] end
@@ -194,15 +204,26 @@ function SlotPanel.build(view)
     local r
     if inv == 16 and twoHand then
       -- Against a two-hander, both worn hands count (as the gear score counts them).
-      r = row(inv, targets[16], pts(16) + pts(17), worn[16], total, auto[16], sd.bop, sd.sim)
+      r = row(inv, targets[16], pts(16) + pts(17), worn[16], rowTotal, auto[16], sd.bop, sim)
       if worn[17] and worn[17].unread then r.unread, r.pct, r.pctText, r.gain, r.gainText = true, nil, NOT_SCORED, nil, "" end
     elseif inv == 17 and twoHand then
-      r = row(inv, nil, 0, worn[17], total)
+      r = row(inv, nil, 0, worn[17], rowTotal)
       r.pctText, r.bisText = "", "Two-hander: see main hand"
     else
-      r = row(inv, targets[inv], pts(inv), worn[inv], total, SlotPanel.pairedFor(auto, worn, inv), sd.bop, sd.sim)
+      r = row(inv, targets[inv], pts(inv), worn[inv], rowTotal, SlotPanel.pairedFor(auto, worn, inv), sd.bop, sim)
     end
     out.rows[#out.rows + 1] = r
+  end
+  if preraid then
+    local items = {}
+    for inv, b in pairs(bis) do if type(inv) == "number" and b then items[b.id] = b.item end end
+    for _, r in ipairs(out.rows) do
+      local item = r.bisID and items[r.bisID]
+      if item then
+        r.pct, r.gain, r.gainText, r.unread = nil, nil, "", nil
+        r.pctText = ns.Leveling.status(places[r.bisID], item, level, faction)
+      end
+    end
   end
   return out
 end

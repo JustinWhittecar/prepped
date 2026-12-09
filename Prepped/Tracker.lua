@@ -4,8 +4,6 @@ local _, ns = ...
 local Tracker = {}
 ns.Tracker = Tracker
 
-local LEVEL = 60
-
 -- A share (0..1) as a whole percent, half up.
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
 
@@ -60,18 +58,50 @@ end
 -- state: level, prep (readiness 0..1 or nil), badge (data status), blockers (Attune.blockers),
 -- consumables (Consumables.plan slots), todos (Readiness steps, biggest first),
 -- inRaid + raidNow (readiness from active buffs), collapsed,
--- specChoices ({ { label, spec } } when the spec can't be detected).
+-- specChoices ({ { label, spec } } when the spec can't be detected), preraid (Leveling.plan, 50-59).
 -- Returns { header = string, lines = { { kind, text } } }.
-function Tracker.lines(state)
-  if (state.level or 0) < LEVEL then
-    return { header = "Prepped: activates at 60", lines = {} }
+-- 50-59 (#73): the pre-raid BiS you own out of your targets (Leveling.plan), your level and the data badge.
+local function preraidHeader(state)
+  local p = state.preraid
+  local parts = { p and ("Pre-raid BiS " .. p.owned .. "/" .. p.total) or "Pre-raid BiS", "Lv " .. state.level }
+  if state.badge and not state.inRaid then parts[#parts + 1] = state.badge end
+  return table.concat(parts, " · ")
+end
+
+-- Missing targets usable now (as many as the gear list holds), then one line for the rest.
+local function addTargets(lines, p)
+  if not p then return end
+  local later = { count = p.later and p.later.count or 0, min = p.later and p.later.min, max = p.later and p.later.max }
+  for i, t in ipairs(p.now or {}) do
+    if i > MAX_GEAR then
+      later.count = later.count + (#p.now - MAX_GEAR)
+      later.mixed = true -- some of them are usable now: no level range to give
+      break
+    end
+    lines[#lines + 1] = { kind = "gear", text = t.name .. (t.where and (" · " .. t.where) or ""), itemID = t.id, inv = t.inv }
   end
+  local more = later.mixed and ("+" .. later.count .. " more") or ns.Leveling.moreText(later)
+  if more then lines[#lines + 1] = { kind = "more", text = more } end
+end
+
+local QUIET = "Prepped · pre-raid planning from level 50"
+
+function Tracker.lines(state)
+  local band = ns.Leveling.band(state.level)
+  if band == "quiet" then return { header = QUIET, lines = {} } end
   local lines = {}
   -- Spec unclear: ask in the tracker, never a popup. Shown even collapsed, which is how it starts.
   if state.specChoices and not state.inRaid then
     lines[1] = { kind = "choose", text = "Choose spec:", buttons = state.specChoices }
   end
   -- In a raid the buff bar carries the message; collapsed (first run, or by the player) = header only.
+  if band == "preraid" then
+    if not (state.inRaid or state.collapsed) then
+      addBlockers(lines, state.blockers)
+      addTargets(lines, state.preraid)
+    end
+    return { header = preraidHeader(state), lines = lines }
+  end
   if state.inRaid or state.collapsed then return { header = header(state), lines = lines } end
   addBlockers(lines, state.blockers)
   addConsumables(lines, state.consumables)

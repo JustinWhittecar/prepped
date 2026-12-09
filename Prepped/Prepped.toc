@@ -78,6 +78,7 @@ Consumables.lua
 Bis.lua
 Outfit.lua
 Attune.lua
+Leveling.lua
 Tracker.lua
 SlotPanel.lua
 Buffs.lua
