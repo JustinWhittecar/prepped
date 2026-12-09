@@ -9,8 +9,9 @@
 # 1. re-vendors Prepped/vendor/SimGear/ from SimGearForever/ (the files below, copied unmodified)
 # 2. sets PIN in tools/build_backup.lua, bumps tools/simgear-pin.txt
 # 3. rebuilds the backup data addons (luajit tools/build_backup.lua <dir>)
-# 4. runs the tests against <dir> and against the backup, test/backup_test.lua, and the smoke run
-#    for every class
+# 4. runs the tests against <dir> and against the backup, test/backup_test.lua, the smoke run
+#    for every class, and tools/sim_export.lua for every spec against <dir> (what prepped-sim runs:
+#    a stat simexport_lib.lua has no upstream rule for stops it, #78)
 #
 # Writes a Markdown report (version, vendored diff, results) to [report.md] (default: stdout) and
 # each step's output to <report dir>/logs/. Exits non-zero if any step failed; the working tree then
@@ -106,6 +107,32 @@ smoke_all() {
   return $s
 }
 
+# tools/sim_export.lua for every spec of every class against the new data, as prepped-sim runs it on the backup
+# rebuilt from it. Counts the exports, so a run that exported nothing can't pass.
+sim_export_all() {
+  local cls spec s=0 n=0 out
+  out=$(mktemp)
+  for cls in "${CLASSES[@]}"; do
+    for spec in $(CLASS=${cls^^} luajit -e '
+      local ns = {}
+      for _, f in ipairs({ "SimGearShim.lua", "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua" }) do
+        assert(loadfile("Prepped/" .. f))("Prepped", ns)
+      end
+      print(table.concat(ns.Spec.specsOf(os.getenv("CLASS")), " "))'); do
+      if PREPPED_SIMGEAR_DIR=$SG_DIR luajit tools/sim_export.lua "$cls" "$spec" >"$out"; then
+        n=$((n + 1))
+      else
+        echo "sim_export $cls $spec failed"
+        s=1
+      fi
+    done
+  done
+  rm -f "$out"
+  echo "$n exports ok"
+  [[ $n -ge 30 ]] || { echo "expected at least 30 specs, exported $n"; s=1; }
+  return $s
+}
+
 step "release files present ($VERSION)" check_release
 if [[ $failed == 0 ]]; then
   step "re-vendor Prepped/vendor/SimGear" vendor
@@ -115,6 +142,7 @@ if [[ $failed == 0 ]]; then
   step "./run_tests.sh with PREPPED_TEST_DATA=backup" env PREPPED_TEST_DATA=backup ./run_tests.sh
   step "test/backup_test.lua (backup BiS = live BiS)" env PREPPED_SIMGEAR_DIR="$SG_DIR" luajit test/backup_test.lua
   step "smoke run, every class" smoke_all
+  step "tools/sim_export.lua, every spec (prepped-sim's export)" sim_export_all
 fi
 
 {
