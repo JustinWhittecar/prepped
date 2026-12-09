@@ -254,5 +254,7 @@ maintainers and aren't in the in-game help:
 Other tools: `tools/build_lists.py` regenerates `data/Lists.lua` from cMaNGOS,
 `tools/build_unique.py` regenerates `data/UniqueEquipped.lua` (unique-equipped groups) from wowsims/forever's item
 database,
-`tools/smoke.lua` loads the whole addon against stubbed WoW API calls, and `tools/simgear_crafted.lua`
-lists SimGear's crafted items.
+`tools/smoke.lua` loads the whole addon against stubbed WoW API calls, `tools/matrix.sh` plays every
+class and spec through those stubs (Alliance and Horde, dual-wielders, talent group 2, the backup data
+modes; CI runs it, and `tools/matrix-expected.tsv` lists the known bugs it still finds), and
+`tools/simgear_crafted.lua` lists SimGear's crafted items.

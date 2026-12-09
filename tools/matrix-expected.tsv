@@ -1,0 +1,3 @@
+# Known bugs the player matrix finds (tools/matrix.sh), expected until their fixes land. One per line:
+# issue TAB kind TAB combo regex TAB detail regex (awk ERE: write a literal paren as [(]).
+# tools/matrix.sh warns when an entry matches nothing: remove it then.

@@ -7,6 +7,22 @@ local class = arg[1] or "Druid"
 local token = class:upper()
 local svPath = arg[2] ~= "-" and arg[2] or nil -- "-": none, to reach the later arguments
 local raidMode = arg[3] == "raid"
+-- Who plays (the player matrix, tools/matrix.sh, #101). Unset, smoke plays what it always has: an Alliance level 60
+-- on talent group 1 who knows Cat Form and nothing else.
+--   PREPPED_FACTION=Horde       UnitFactionGroup
+--   PREPPED_LEVEL=58            UnitLevel
+--   PREPPED_KNOWN=674,...       spells known besides Cat Form (674: Dual Wield)
+--   PREPPED_GROUP=2             the active talent group (C_SpecializationInfo): arg 4's spec is chosen for it, and the
+--                               other group gets another of the class's specs, so a mix-up between the two shows
+--   PREPPED_TALENTS=1|2|3       31 points in that tree and 20 in the next (C_Traits), for spec detection
+--   PREPPED_INSTANCE=party      in a 5-player dungeon (arg 3 "raid" is a raid)
+--   PREPPED_SMOKE_SETUP=1       stop once loaded and in the world, with the harness in _G.PREPPED_SMOKE (tools/matrix_one.lua)
+local faction = os.getenv("PREPPED_FACTION") or "Alliance"
+assert(faction == "Alliance" or faction == "Horde", "PREPPED_FACTION must be Alliance or Horde, got " .. faction)
+local level = tonumber(os.getenv("PREPPED_LEVEL") or "60")
+local group = tonumber(os.getenv("PREPPED_GROUP") or "1")
+local talentTree = tonumber(os.getenv("PREPPED_TALENTS") or "")
+local partyMode = os.getenv("PREPPED_INSTANCE") == "party"
 
 _G.SimGearForeverData = T.simgearGlobal(class)
 -- PREPPED_SV=<Prepped.lua saved variables>: use that character's settings (filters, picks).
@@ -88,12 +104,31 @@ end
 _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 _G.StaticPopupDialogs = {}
 _G.UnitClass = function() return class, token end
-_G.UnitLevel = function() return 60 end
--- PREPPED_FACTION=Horde: play the Horde side (default Alliance).
-_G.UnitFactionGroup = function() return os.getenv("PREPPED_FACTION") or "Alliance" end
-_G.IsInInstance = function() if raidMode then return true, "raid" end return false, "none" end
+_G.UnitLevel = function() return level end
+_G.UnitFactionGroup = function() return faction, faction end
+_G.IsInInstance = function()
+  if raidMode then return true, "raid" end
+  if partyMode then return true, "party" end
+  return false, "none"
+end
+_G.C_SpecializationInfo = { GetActiveSpecGroup = function() return group end }
+if talentTree then
+  -- Forever's one talent canvas: each tree's nodes sit right of its left edge (Spec.lua's tree columns).
+  local LEFT = { 1020, 5020, 9080 }
+  _G.C_ClassTalents = { GetActiveConfigID = function() return 1 end }
+  _G.C_Traits = { GetConfigInfo = function() return { treeIDs = { 1 } } end,
+    GetTreeNodes = function() return { 1, 2 } end,
+    GetNodeInfo = function(_, node)
+      if node == 1 then return { posX = LEFT[talentTree] + 50, ranksPurchased = 31 } end
+      return { posX = LEFT[talentTree % 3 + 1] + 50, ranksPurchased = 20 }
+    end }
+end
+-- Weapon and armor enchants on worn items, by inventory slot (enchant IDs), in the item link as the game has them.
+local enchants = {}
 _G.GetInventoryItemID = function(_, inv) return worn[inv] end
-_G.GetInventoryItemLink = function(_, inv) return worn[inv] and ("item:" .. worn[inv] .. "::::::::60") end
+_G.GetInventoryItemLink = function(_, inv)
+  return worn[inv] and ("item:" .. worn[inv] .. ":" .. (enchants[inv] or "") .. ":::::::" .. level)
+end
 local bags = { [13452] = 2, [12820] = 10, [13446] = 5, [20452] = 3 }
 -- Raid Ready's synced counts (bags + bank) replace the made-up ones when given.
 if svCons then bags = {} for _, c in pairs(svCons) do for id, n in pairs(c) do bags[id] = n end end end
@@ -141,7 +176,9 @@ end
 _G.IsEquippedItem = function(id) for _, w in pairs(worn) do if w == id then return true end end return false end
 local done = { [4182] = true, [4183] = true }
 _G.C_QuestLog = { IsQuestFlaggedCompleted = function(q) return done[q] == true end }
-_G.IsPlayerSpell = function(s) return s == 768 end -- Cat Form known
+local known = { [768] = true } -- Cat Form
+for id in (os.getenv("PREPPED_KNOWN") or ""):gmatch("%d+") do known[tonumber(id)] = true end
+_G.IsPlayerSpell = function(s) return known[s] == true end
 _G.C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return id == 17538 and {} or nil end,
   GetAuraDataBySpellName = function() return nil end }
 _G.GetWeaponEnchantInfo = function() return false end
@@ -197,11 +234,24 @@ end
 fire("ADDON_LOADED", "Prepped")
 runTimers()
 ns.cdb.collapsed = false
-if arg[4] then ns.cdb.groupSpec[1] = arg[4] end
+if arg[4] then
+  ns.cdb.groupSpec[group] = arg[4]
+  if group ~= 1 then
+    for _, s in ipairs(ns.Spec.specsOf(token)) do if s ~= arg[4] then ns.cdb.groupSpec[1] = s break end end
+  end
+end
 -- PREPPED_WEIGHTS=<choice> (mythicsim, sixtysim, custom...): score the spec in arg 4 with those weights.
 if os.getenv("PREPPED_WEIGHTS") and arg[4] then ns.cdb.weights[arg[4]] = os.getenv("PREPPED_WEIGHTS") end
 fire("PLAYER_ENTERING_WORLD")
 runTimers()
+
+if os.getenv("PREPPED_SMOKE_SETUP") then
+  -- The player's state, for a caller that plays on (tools/matrix_one.lua): change it, then fire the event.
+  _G.PREPPED_SMOKE = { ns = ns, frames = frames, timers = timers, worn = worn, enchants = enchants, bags = bags,
+    known = known, faction = faction, group = function(n) group = n end, level = function(n) level = n end,
+    tooltipHook = tooltipHook }
+  do return end
+end
 
 -- PREPPED_HARVEST=1: run /prep harvest over the Feralheart IDs against a stubbed game that answers
 -- with Raid Ready's stats for them (plus a guessed 150 base armor), then recompute.
