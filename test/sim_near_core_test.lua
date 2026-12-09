@@ -78,7 +78,8 @@ local texts = {}
 for _, c in ipairs(ns.Core.pickChoices(SPEC, 3, 15)) do texts[c.id] = c.simText end
 T.eq("pick menu: the swapped-in BiS", texts[swap[3]], "BiS")
 T.eq("pick menu: the best set's item", texts[best[3]], "≈ BiS")
-T.eq("pick menu: others against the swapped-in item at its -1.8", texts[third[3]], "-3%")
+-- Others read their share of the swapped-in BiS (Sim.cellText), measured from its -1.8.
+T.eq("pick menu: others against the swapped-in item at its -1.8", texts[third[3]], "66%")
 wear({})
 sim = ns.Core.simFor(SPEC, ns.Core.weightSetFor(SPEC))
 T.eq("swap not worn: no near tie in the sim info", sim.near, nil)

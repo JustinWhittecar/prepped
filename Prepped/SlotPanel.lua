@@ -16,7 +16,7 @@ local PICK = "⚑" -- your pick (SlotPanelUI draws it as a lock)
 local NOT_SCORED = "Not scored by Prepped"
 -- Kept short so it fits the panel's width (owner 2026-12-08); the hover has the words in full.
 local LEGEND = "★ BiS · ⚑ your pick · % of BiS · gain"
--- With sim rankings, the legend names the run's metric (Sim.METRICS: "% DPS vs BiS", a healer's "HPS vs BiS").
+-- With sim rankings, the legend item is the run's metric's (Sim.METRICS: "% of BiS" for every metric now).
 -- Below 60 (#73): a status cell in place of % of BiS and gain.
 local PRERAID_LEGEND = "★ BiS · ⚑ your pick · status"
 local function simLegend(m) return "★ BiS · ⚑ your pick · " .. (m.short or m.legend) .. " · gain" end
@@ -100,32 +100,46 @@ function SlotPanel.pairedFor(list, worn, inv)
   return pairTargets(p[1], p[2], list, worn or {})[inv]
 end
 
--- With sim rankings (sim = { run, perPoint }): the worn item's difference from the target in the run's metric: DPS
--- as % of the best set's DPS, a healer's HPS as it is (Sim.text). Sets r.simDiff, r.simTie, r.simEstimated,
--- r.pctText and r.simHow (the detail's words).
+-- With sim rankings (sim = { run, perPoint }): the worn item's share of the target, as the tooltip words it (owner
+-- 2026-12-09): Sim.cellText on the slot BiS's worth (Sim.slotRef), for every metric. The detail adds the difference in
+-- the run's unit ("-12 DPS vs BiS"), a tank's in words ("more damage taken": TMI is for the legend hover, #79). Sets
+-- r.simDiff, r.simTie, r.simEstimated, r.simShare (the share as a fraction, nil without a worth), r.pctText and r.simHow
+-- (the detail's words).
 local function simCompare(r, sim, inv, target, w, wornPts)
   local v = ns.Sim.versus(sim, inv, { id = w and w.id, points = wornPts }, { id = target.id, points = target.points })
   -- Wearing the BiS: "BiS", or ≈ BiS when it is a near tie's item (Sim.versus says how far behind the best set).
   if r.isBis and not (v and v.tie) then r.simDiff, r.pctText = 0, "BiS"; return end
   if not v then return end
-  local run = sim.run
+  local S, run = ns.Sim, sim.run
   -- A tank's item under the threat floor: flagged, not ranked.
   if v.belowFloor then
-    r.simBelowFloor, r.pctText = true, ns.Sim.text(nil, nil, false, false, run, true)
-    r.simHow = "below the " .. math.floor((run.floor or 0) + 0.5) .. " TPS threat floor: not ranked"
+    r.simBelowFloor, r.pctText = true, S.cellText(nil, false, false, run, true)
+    r.simHow = "too little threat to rank: needs " .. math.floor((run.floor or 0) + 0.5) .. " threat per second"
     return
   end
+  local ref = S.slotRef(sim, target.points)
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
-  r.pctText = ns.Sim.text(v.diff, ns.Sim.best(run), v.tie, v.estimated, run)
-  local vs = r.pinned and " vs your pick" or " vs BiS"
-  local diff = ns.Sim.diffText(v.diff, run)
-  -- A metric read as it is (HPS) already says the figure: no second one after it.
-  local relative = ns.Sim.metric(run).relative
-  if v.tie and ns.Sim.diffText(0, run) == diff then r.simHow = r.pctText
-  elseif v.tie then r.simHow = r.pctText .. ", " .. diff
-  elseif v.estimated then r.simHow = r.pctText .. vs .. ", estimated from weights"
-  elseif relative then r.simHow = r.pctText .. vs .. ", " .. diff
-  else r.simHow = r.pctText .. vs end
+  if ref then r.simShare = math.max((ref + v.diff) / ref, 0) end
+  r.pctText = S.cellText(v.diff, v.tie, v.estimated, run, false, ref)
+  local m, diff = S.metric(run), S.diffText(v.diff, run)
+  if v.tie then
+    -- ≈ BiS, with the difference when it is one (a tank's stays in the legend hover).
+    r.simHow = (m.share or diff == S.diffText(0, run)) and r.pctText or (r.pctText .. ", " .. diff)
+    return
+  end
+  local target = r.pinned and "your pick" or "BiS"
+  local how = { r.pctText .. (r.pctText:find("BiS", 1, true) and "" or (" of " .. target)) }
+  if v.estimated then
+    local words = m.share and ((v.diff < 0 and m.worse) or (v.diff > 0 and m.better)) or nil
+    if words then how[#how + 1] = words end
+    how[#how + 1] = "estimated from weights"
+  elseif m.share then
+    local words = (v.diff < 0 and m.worse) or (v.diff > 0 and m.better) or nil
+    if words then how[#how + 1] = words end
+  else
+    how[#how + 1] = diff .. " vs " .. target
+  end
+  r.simHow = table.concat(how, ", ")
 end
 
 -- bop: { [id] = true } for crafts bound on pickup, or nil when unknown.
@@ -226,6 +240,25 @@ function SlotPanel.build(view)
     end
   end
   return out
+end
+
+-- A row's colour band on the one "% of BiS" scale: "gold" (BiS), "purple" (85% of BiS or more, or ≈ BiS), "blue" (50%
+-- or more), "grey" (less, under the threat floor, or nothing to tell). A sim row reads its share (r.simShare); one
+-- without a worth to measure against, its difference as a share of the best set's figure (simBest) as before.
+function SlotPanel.tier(r, simBest)
+  if r.isBis then return "gold" end
+  if r.simBelowFloor then return "grey" end
+  if r.simTie then return "purple" end
+  local share = r.simShare
+  if share == nil and r.simDiff and simBest and simBest ~= 0 then
+    local d = r.simDiff / simBest
+    return d >= -0.01 and "purple" or d >= -0.03 and "blue" or "grey"
+  end
+  if share == nil then share = r.pct end
+  if not share then return "grey" end
+  if share >= 0.85 then return "purple" end
+  if share >= 0.5 then return "blue" end
+  return "grey"
 end
 
 -- The slot to show before any hover: the biggest gain, else the first row.

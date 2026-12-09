@@ -33,6 +33,27 @@ T.eq("text tie", S.text(-0.6, 600, true), "≈ BiS")
 T.eq("text estimated", S.text(-17, 600, false, true), "~-3%")
 T.eq("text estimated zero", S.text(-1, 600, false, true), "~0%")
 
+-- The tooltip's scale (#81, owner 2026-12-09): the item as a share of its slot BiS's worth (ref), (ref + diff) / ref,
+-- in whole percent; one decimal where whole would read 100% for an item that isn't BiS, never 100% itself.
+T.eq("share", S.shareText(-12, 600), "98%")
+T.eq("share decimal near BiS", S.shareText(-1.2, 600), "99.8%")
+T.eq("share never 100% below BiS", S.shareText(-0.1, 600), "99.9%")
+T.eq("share BiS", S.shareText(0, 600), "100%")
+T.eq("share above BiS (against a pick)", S.shareText(6, 600), "101%")
+T.eq("share just above BiS", S.shareText(0.1, 600), "100.1%")
+T.eq("share estimated", S.shareText(-18, 600, true), "~97%")
+T.eq("share estimated near BiS", S.shareText(-3, 600, true), "~99.5%")
+T.eq("share never below 0%", S.shareText(-700, 600), "0%")
+T.eq("share without a worth", S.shareText(-12, nil), nil)
+-- A slot panel cell (and the pick menu's note) on that scale, every metric: Sim.cellText.
+T.eq("cell dps", S.cellText(-12, false, false, nil, false, 60), "80%")
+T.eq("cell estimated", S.cellText(-15, false, true, nil, false, 60), "~75%")
+T.eq("cell tie", S.cellText(-0.6, true, false, nil, false, 60), "≈ BiS")
+-- The slot BiS's worth: its weight points at the run's DPS per point; nil without either.
+T.eq("slot ref", S.slotRef({ perPoint = 1.5 }, 40), 60)
+T.eq("slot ref: no per point", S.slotRef({}, 40), nil)
+T.eq("slot ref: no points", S.slotRef({ perPoint = 1.5 }, 0), nil)
+
 -- Filter cases: the case whose filter combinations hold the ticked filters (sorted, joined by "+"), else the
 -- reference case (cases[1]).
 T.eq("key", S.filterKey({ pvp = true, profession = true, reputation = false }), "profession+pvp")

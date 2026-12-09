@@ -34,21 +34,10 @@ end
 local PICK_ICON = "|TInterface\\Buttons\\LockButton-Locked-Up:14:14|t"
 local function star(s) return (s:gsub("★", STAR_ICON):gsub("⚑", PICK_ICON)) end
 
+-- The row's colour: SlotPanel.tier's band on the "% of BiS" scale.
+local TIERS = { gold = GOLD, purple = PURPLE, blue = BLUE, grey = GREY }
 local function tier(r)
-  if r.isBis then return GOLD end
-  if r.simBelowFloor then return GREY end -- a tank's item under the threat floor
-  -- Sim rankings: by the DPS difference (a tie is as good as BiS).
-  if r.simDiff and built and built.simDps then
-    if r.simTie then return PURPLE end
-    local share = r.simDiff / built.simDps
-    if share >= -0.01 then return PURPLE end
-    if share >= -0.03 then return BLUE end
-    return GREY
-  end
-  if not r.pct then return GREY end
-  if r.pct >= 0.85 then return PURPLE end
-  if r.pct >= 0.5 then return BLUE end
-  return GREY
+  return TIERS[ns.SlotPanel.tier(r, built and built.simDps)] or GREY
 end
 
 local function itemName(id, fallback)
