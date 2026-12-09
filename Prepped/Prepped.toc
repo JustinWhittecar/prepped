@@ -86,6 +86,7 @@ Loot.lua
 Sync.lua
 Report.lua
 Setups.lua
+Options.lua
 SavedVars.lua
 Core.lua
 ItemTooltip.lua
