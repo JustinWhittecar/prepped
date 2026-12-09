@@ -6,14 +6,48 @@ local _, ns = ...
 local ForeverItems = {}
 ns.ForeverItems = ForeverItems
 
+-- The Lua pattern for a client format string (ITEM_CLASSES_ALLOWED "Classes: %s", ITEM_SET_BONUS_GRAY
+-- "(%d) Set: %s"), anchored at both ends: each %d (or %1$d) a number capture, each %s (or %2$s) a text
+-- capture, in the order they appear. nil without an amount or a string.
+local function escape(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
+function ForeverItems.templatePattern(template)
+  if type(template) ~= "string" then return nil end
+  local out, pos, n = { "^" }, 1, 0
+  while true do
+    local s, e, kind = template:find("%%%d*%$?([ds])", pos)
+    if not s then break end
+    out[#out + 1] = escape(template:sub(pos, s - 1))
+    out[#out + 1] = kind == "d" and "(%d+)" or "(.+)"
+    n, pos = n + 1, e + 1
+  end
+  if n == 0 then return nil end
+  out[#out + 1] = escape(template:sub(pos)) .. "$"
+  return table.concat(out)
+end
+
+-- The patterns to try: the client's template's first, then English's (records and tests are English).
+local function patterns(template, english)
+  local own = ForeverItems.templatePattern(template)
+  if own and own ~= english then return { own, english } end
+  return { english }
+end
+
+local function stripColours(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
 -- The classes on a tooltip's "Classes: A, B" line, as tokens ({DRUID = true}); nil without one.
--- tokens: localized class name -> class token.
-function ForeverItems.classesFrom(lines, tokens)
+-- tokens: localized class name -> class token. template: the client's ITEM_CLASSES_ALLOWED, so a
+-- German "Klassen: Paladin" reads too; the English line is always tried.
+local CLASSES_EN = "^Classes: (.+)$"
+function ForeverItems.classesFrom(lines, tokens, template)
+  local pats = patterns(template, CLASSES_EN)
   for _, line in ipairs(lines or {}) do
-    local list = type(line) == "string" and line:match("^Classes: (.+)$")
+    local list
+    if type(line) == "string" then
+      for _, pat in ipairs(pats) do list = list or line:match(pat) end
+    end
     if list then
       local out = {}
-      for name in list:gmatch("[^,]+") do
+      for name in stripColours(list):gmatch("[^,]+") do
         local token = tokens[(name:gsub("^%s+", ""):gsub("%s+$", ""))]
         if token then out[token] = true end
       end
@@ -111,12 +145,20 @@ function ForeverItems.costText(copper, costs)
 end
 
 -- A set's bonuses from an item's tooltip lines ("(2) Set: +200 Armor."): { {count, text} } in
--- tooltip order, nil when there are none. Kept as text: scoring them is a separate step.
-function ForeverItems.setBonusesFrom(lines)
+-- tooltip order, nil when there are none. Kept as text: scoring them is a separate step (bonusStats
+-- reads English only, so a harvest on another client keeps its bonuses but scores none of them).
+-- template: the client's ITEM_SET_BONUS_GRAY ("(%d) Set: %s"); the English line is always tried.
+local SET_BONUS_EN = "^%((%d+)%) Set: (.+)$"
+function ForeverItems.setBonusesFrom(lines, template)
+  local pats = patterns(template, SET_BONUS_EN)
   local out
   for _, line in ipairs(lines or {}) do
     local n, text
-    if type(line) == "string" then n, text = line:match("^%((%d+)%) Set: (.+)$") end
+    if type(line) == "string" then
+      for _, pat in ipairs(pats) do
+        if not n then n, text = line:match(pat) end
+      end
+    end
     if n then
       out = out or {}
       out[#out + 1] = { count = tonumber(n), text = text }

@@ -60,6 +60,53 @@ end
 local function classToken() return select(2, UnitClass("player")) end
 local function classAddon(token) return "SimGearForever_" .. token:sub(1, 1) .. token:sub(2):lower() end
 
+-- Class restrictions ------------------------------------------------------------------------------------
+local function secretText(v) return issecretvalue and issecretvalue(v) end
+
+-- Localized class name -> token, for the tooltip's "Classes:" line.
+local classTokens
+function Core.classTokens()
+  if classTokens then return classTokens end
+  classTokens = {}
+  for token, name in pairs(LOCALIZED_CLASS_NAMES_MALE or {}) do classTokens[name] = token end
+  for token, name in pairs(LOCALIZED_CLASS_NAMES_FEMALE or {}) do classTokens[name] = token end
+  return classTokens
+end
+function Core.resetClassTokens() classTokens = nil end -- tests: another client's names
+
+-- An item's tooltip left texts, as the game gives them for its ID (no secret text).
+function Core.tooltipLines(id)
+  local lines = {}
+  if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return lines end
+  local ok, t = pcall(C_TooltipInfo.GetItemByID, id)
+  if ok and type(t) == "table" and type(t.lines) == "table" then
+    for _, l in ipairs(t.lines) do
+      if type(l.leftText) == "string" and not secretText(l.leftText) then lines[#lines + 1] = l.leftText end
+    end
+  end
+  return lines
+end
+
+-- Whether another class's item: Forever's records say so, or the tooltip's "Classes:" line does (read
+-- with the client's own ITEM_CLASSES_ALLOWED, so any language). lines: the tooltip's left texts; nil
+-- (a bag item, Equip best) asks the game for them. Such an item can have stats the game reads, but it
+-- is never this character's gear.
+-- An item's "Classes:" never changes, so a bag item's tooltip is read once (classesSeen, until a full Core.changed), not on
+-- every refresh; a tooltip the game hasn't loaded yet (no lines) is read again next time.
+local classesSeen = {}
+function Core.otherClass(id, token, lines)
+  local h = ns.db and ns.db.harvest and ns.db.harvest.records
+  local r = (h and h[id]) or (ns.ForeverItemData and ns.ForeverItemData[id])
+  local classes = r and r.classes
+  if not classes and not lines and classesSeen[id] then classes = classesSeen[id] end
+  if not classes then
+    local read = lines or Core.tooltipLines(id)
+    classes = ns.ForeverItems.classesFrom(read, Core.classTokens(), ITEM_CLASSES_ALLOWED)
+    if not lines and #read > 0 then classesSeen[id] = classes or {} end
+  end
+  return classes ~= nil and next(classes) ~= nil and not classes[token]
+end
+
 local data, dataProblem
 -- SimGear's class data, loading its LoadOnDemand addon if nothing has yet. Returns data or nil, reason.
 -- SimGear's items plus the Forever items it can't see (ForeverItems.lua): those Prepped keeps in
@@ -776,11 +823,13 @@ local function outfitKey(id, link)
 end
 
 -- A bag item as the outfit scores it: SimGear's record, or the game's stat reader for a random-suffix
--- roll of an item SimGear has. Only items in the spec's data count: that keeps out gear the class
--- can't wear and gear Prepped can't score.
-local function bagItem(link, id, items)
+-- roll of an item SimGear has. Only items in the spec's data count: that keeps out gear Prepped can't
+-- score and most gear the class can't wear. Another class's set piece can be in the data (SimGear's
+-- Warrior data has the Paladin's Lightforge Breastplate), so its "Classes:" line is read too.
+local function bagItem(link, id, items, token)
   local item = items[id]
   if not item then return nil end
+  if Core.otherClass(id, token) then return nil end
   if not ns.Stats.linkSuffix(link) then return item end
   local raw = GetItemStatsFn and GetItemStatsFn(link)
   if not raw then return nil end
@@ -805,6 +854,7 @@ function Core.bestOwned(spec)
   local set = d and spec and weightSet(spec)
   if not set then return nil end
   local items, pool, wornKeys, prefer, locked, info = itemsFor(spec), {}, {}, {}, {}, {}
+  local token = classToken()
   for inv = 1, 18 do
     local w = wornItem(inv, d.items)
     if w then
@@ -824,7 +874,7 @@ function Core.bestOwned(spec)
     for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
       local link = C_Container.GetContainerItemLink(bag, slot)
       local id = link and C_Container.GetContainerItemID(bag, slot)
-      local item = id and bagItem(link, id, items)
+      local item = id and bagItem(link, id, items, token)
       if item then
         local key = outfitKey(id, link)
         if not pool[key] then
@@ -1083,14 +1133,48 @@ local function auraUp(spellID)
   return a ~= nil
 end
 
+-- Well Fed's spell IDs: every spell named "Well Fed" in Forever's client spell data (wowsims/forever
+-- sim/core/spelldata/spells_auto_gen.go, generated from the client's DBC; read 2026-12-09). It holds
+-- only the spells the sim touches, so Forever's own foods (1248422 is Smoked Desert Dumplings') but
+-- not every Classic food: the localized name (wellFedName) covers the rest.
+local WELL_FED_IDS = { 19705, 19710, 24799, 24870, 25941, 1225778, 1225779, 1225780, 1248406, 1248420, 1248421,
+  1248422, 1248688, 1249519, 1249520, 1249521, 1249523, 1249907, 1249926, 1249927, 1294007, 1319310 }
+
+-- Well Fed's name in the client's language, from its spell ID (19705): "Satt" on a German client. English
+-- only where the client has no spell name API.
+local function wellFedName()
+  local name
+  if C_Spell and C_Spell.GetSpellName then
+    local ok, n = pcall(C_Spell.GetSpellName, 19705)
+    if ok and type(n) == "string" and not secret(n) then name = n end
+  end
+  if not name and GetSpellInfo then
+    local ok, n = pcall(GetSpellInfo, 19705)
+    if ok and type(n) == "string" and not secret(n) then name = n end
+  end
+  return name or "Well Fed"
+end
+
+-- Food: any Well Fed by spell ID, else by its localized name.
+local function wellFed()
+  local unknown = false
+  for _, id in ipairs(WELL_FED_IDS) do
+    local up = auraUp(id)
+    if up == true then return true end
+    if up == "unknown" then unknown = true end
+  end
+  if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
+    local ok, a = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", wellFedName(), "HELPFUL")
+    if ok and not secret(a) then return a ~= nil end
+  end
+  return unknown and "unknown" or false
+end
+
 -- Whether a consumable's buff is up: food by the Well Fed buff, an oil or stone by the weapon's
 -- temporary enchant, anything else by the buff the item's own spell gives.
 local function buffStatus(entry)
   if entry.family == "food" then
-    if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return "unknown" end
-    local ok, a = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", "Well Fed", "HELPFUL")
-    if not ok or secret(a) then return "unknown" end
-    return a ~= nil
+    return wellFed()
   elseif entry.family == "weapon" then
     local ok, has = pcall(GetWeaponEnchantInfo)
     if not ok or secret(has) then return "unknown" end
@@ -1100,6 +1184,7 @@ local function buffStatus(entry)
   if not sid then return "unknown" end -- item not loaded yet: never nag on a guess
   return auraUp(sid)
 end
+Core.buffStatus = buffStatus -- tests
 
 -- The worn main-hand weapon as Consumables.forSpec reads it: its edge (which stone fits) and whether it's
 -- a two-hand. Empty when nothing readable is worn.
@@ -1135,7 +1220,15 @@ local function consumablePlan(spec, set, inRaid)
   if not Core.consumablesOn() then return { have = 0, bis = 0, rows = {} }, {}, stock end
   if inRaid then
     auras = {}
-    for _, e in ipairs(catalog) do if e.family ~= "potion" then auras[e.id] = buffStatus(e) end end
+    local fed -- one Well Fed answers for every food
+    for _, e in ipairs(catalog) do
+      if e.family == "food" then
+        if fed == nil then fed = buffStatus(e) end
+        auras[e.id] = fed
+      elseif e.family ~= "potion" then
+        auras[e.id] = buffStatus(e)
+      end
+    end
   end
   local plan = ns.Consumables.plan({
     catalog = catalog, stock = stock, raidHours = ns.cdb.raidHours,
@@ -1354,7 +1447,7 @@ end
 Core.listeners = {}
 local pending = false
 function Core.changed(full)
-  if full then bisCache, itemsCache, setCache = {}, {}, {} end
+  if full then bisCache, itemsCache, setCache = {}, {}, {}; classesSeen = {} end
   if pending then return end
   pending = true
   C_Timer.After(0.3, function()
@@ -1413,9 +1506,7 @@ function Core.harvest(from, to)
   if Core.harvesting then Core.print("harvest already running"); return end
   from, to = from or HARVEST_FROM, to or HARVEST_TO
   if to < from or to - from > 20000 then Core.print("harvest: give a range of at most 20000 IDs"); return end
-  local tokens = {}
-  for token, name in pairs(LOCALIZED_CLASS_NAMES_MALE or {}) do tokens[name] = token end
-  for token, name in pairs(LOCALIZED_CLASS_NAMES_FEMALE or {}) do tokens[name] = token end
+  local tokens = Core.classTokens()
   ns.db.harvest = ns.db.harvest or { records = {} }
   local h = ns.db.harvest
   h.records = h.records or {}
@@ -1425,12 +1516,6 @@ function Core.harvest(from, to)
   local nextID, waiting, found, none = from, {}, 0, 0
   Core.harvesting = true
   Core.print(("harvest: asking the game about items %d-%d..."):format(from, to))
-  local function tooltipLines(id)
-    local ok, t = pcall(C_TooltipInfo.GetItemByID, id)
-    local lines = {}
-    if ok and t and t.lines then for _, l in ipairs(t.lines) do lines[#lines + 1] = l.leftText end end
-    return lines
-  end
   local ticker
   ticker = C_Timer.NewTicker(TICK, function()
     while nextID <= to and #waiting < IN_FLIGHT do
@@ -1444,12 +1529,12 @@ function Core.harvest(from, to)
       local name, link, quality, itemLevel, minLevel, _, _, _, equipLoc, _, _, _, _, _, _, setID = C_Item.GetItemInfo(w.id)
       if name and link then
         local raw = GetItemStatsFn and GetItemStatsFn(link) or {}
-        local lines = tooltipLines(w.id)
-        local classes = ns.ForeverItems.classesFrom(lines, tokens)
+        local lines = Core.tooltipLines(w.id)
+        local classes = ns.ForeverItems.classesFrom(lines, tokens, ITEM_CLASSES_ALLOWED)
         local set
         if setID and setID > 0 then
           local setName = C_Item.GetItemSetInfo and C_Item.GetItemSetInfo(setID)
-          set = { id = setID, name = setName, bonuses = ns.ForeverItems.setBonusesFrom(lines) }
+          set = { id = setID, name = setName, bonuses = ns.ForeverItems.setBonusesFrom(lines, ITEM_SET_BONUS_GRAY) }
         end
         h.records[w.id] = ns.ForeverItems.record({ name = name, quality = quality, itemLevel = itemLevel,
           minLevel = minLevel, equipLoc = equipLoc }, raw, classes, set)
