@@ -23,9 +23,16 @@ end
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 
--- The data status badge for backup data: "Snapshot 23 Nov" from its build date (YYYY-MM-DD).
-function Backup.badge(stamp)
+-- The backup's build date for the badge's hover: "23 Nov" from its stamp (YYYY-MM-DD), or nil.
+function Backup.date(stamp)
   local _, m, d = tostring(stamp and stamp.built):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
-  if not m then return "Snapshot" end
-  return "Snapshot " .. tonumber(d) .. " " .. MONTHS[tonumber(m)]
+  if not m then return nil end
+  return tonumber(d) .. " " .. MONTHS[tonumber(m)]
+end
+
+-- Whether the live read failed because SimGear Forever isn't installed (LoadAddOn's MISSING, or no SimGear
+-- global at all), not because what's installed couldn't be read. reason: Backup.choose's liveProblem.
+function Backup.notInstalled(reason)
+  reason = tostring(reason)
+  return reason:find(": MISSING$") ~= nil or reason:find("(SimGear not installed)", 1, true) ~= nil
 end

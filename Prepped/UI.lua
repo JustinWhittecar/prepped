@@ -53,21 +53,12 @@ local function headerTooltip(self)
     end
     if r.next then GameTooltip:AddLine("Biggest next step: " .. r.next.label, 0.4, 1, 0.4, true) end
   end
+  -- The data status, in the slot panel badge's words (the badge itself is left out of the header in a raid).
   local badge = v and v.state and v.state.badge
-  if badge == "SimGear live" then
-    GameTooltip:AddLine("Scores use SimGear Forever's data, read live.", 0.6, 0.6, 0.6, true)
-  elseif badge and (badge:find("^Snapshot") or badge:find("Estimated weights")) then
-    local d = Core.data()
-    if d and d.snapshot then
-      GameTooltip:AddLine("SimGear Forever's data couldn't be read (" .. tostring(d.liveProblem) .. "), so scores use the copy of it"
-        .. " Prepped ships" .. (d.snapshot.simgearVersion and (" (SimGear " .. d.snapshot.simgearVersion .. ")") or "")
-        .. ". Updating SimGear may fix it.", 0.6, 0.6, 0.6, true)
-    end
-    if badge:find("Estimated weights") then
-      GameTooltip:AddLine("SimGear's weights for this spec are placeholders, not sims: treat the score as rough.", 0.6, 0.6, 0.6, true)
-    end
-  elseif v and v.problem then
-    GameTooltip:AddLine("No gear data: " .. tostring(v.problem), 1, 0.4, 0.4, true)
+  if badge then
+    local bad = badge == "No gear data" or badge == "No weights for this spec" or badge:find("^Error") ~= nil
+    local c = bad and { 1, 0.4, 0.4 } or { 0.6, 0.6, 0.6 }
+    GameTooltip:AddLine(ns.SlotPanel.badgeHelp(badge, v.state.dataNote), c[1], c[2], c[3], true)
   end
   GameTooltip:AddLine("Click: expand or collapse · Drag: move", 0.5, 0.5, 0.5)
   GameTooltip:Show()
@@ -88,15 +79,26 @@ local function buildTracker()
   head:RegisterForDrag("LeftButton")
   head:SetScript("OnDragStart", function() if not ns.db.locked then tracker:StartMoving() end end)
   head:SetScript("OnDragStop", function() tracker:StopMovingOrSizing(); savePos(tracker, "trackerPos") end)
-  head:SetScript("OnClick", function()
+  local function toggleList()
     ns.cdb.collapsed = not ns.cdb.collapsed
     UI.refreshTracker(Core.view)
-  end)
+  end
+  head:SetScript("OnClick", toggleList)
   head:SetScript("OnEnter", headerTooltip)
   head:SetScript("OnLeave", GameTooltip_Hide)
+  -- [+] / [-] at the header's left (#96), the game's own art: says the title opens the to-do list, and does
+  -- what clicking the title does.
+  local toggle = CreateFrame("Button", nil, head)
+  toggle:SetSize(14, 14)
+  toggle:SetPoint("LEFT", 0, 0)
+  toggle:SetScript("OnClick", toggleList)
+  toggle:SetScript("OnEnter", function() headerTooltip(head) end)
+  toggle:SetScript("OnLeave", GameTooltip_Hide)
+  tracker.toggle = toggle
   tracker.title = text(head, 13, 1, 0.82, 0)
-  tracker.title:SetPoint("LEFT", 0, 0)
+  tracker.title:SetPoint("LEFT", 18, 0)
   tracker.title:SetPoint("RIGHT", 0, 0)
+  tracker.title:SetWordWrap(false) -- one line: a header too long for the width ends in "..."
 
   local gear = CreateFrame("Button", nil, tracker)
   gear:SetSize(16, 16)
@@ -154,6 +156,11 @@ function UI.refreshTracker(view)
   view.state.collapsed = ns.cdb.collapsed
   local t = ns.Tracker.lines(view.state)
   tracker.title:SetText(t.header)
+  -- Below 60 there's no list to open, so no [+].
+  local art = ns.cdb.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up"
+  tracker.toggle:SetNormalTexture(art)
+  tracker.toggle:SetShown((view.state.level or 0) >= 60)
+  tracker.title:SetPoint("LEFT", tracker.toggle:IsShown() and 18 or 0, 0)
   for _, l in ipairs(tracker.lines) do l:Hide(); l.hit:Hide() end
   for _, b in ipairs(tracker.buttons) do b:Hide() end
   local y, bi = -26, 0
@@ -168,8 +175,10 @@ function UI.refreshTracker(view)
     fs:ClearAllPoints()
     fs:SetPoint("TOPLEFT", 8, y)
     fs:Show()
+    y = y - math.max(LINE, (fs:GetStringHeight() or 0) + 3)
     if l.buttons then
-      local x = 8 + fs:GetStringWidth() + 6
+      -- "Choose spec:" buttons on their own row under the text, every class alike (#87).
+      local x = 8
       for _, choice in ipairs(l.buttons) do
         bi = bi + 1
         local b = choiceButton(bi)
@@ -181,9 +190,8 @@ function UI.refreshTracker(view)
         b:Show()
         x = x + b:GetWidth() + 4
       end
-      y = y - 4
+      y = y - 20 -- the button row: 18 high, then a gap
     end
-    y = y - math.max(LINE, (fs:GetStringHeight() or 0) + 3)
   end
   tracker:SetHeight(-y + 6)
   tracker:Show()

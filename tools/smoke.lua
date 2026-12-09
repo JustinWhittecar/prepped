@@ -92,6 +92,10 @@ local function stub()
     if k == "GetHeight" then return function(self) return self.height or 0 end end
     if k == "GetText" then return function(self) return self.text end end
     if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
+    -- Kept for the tracker's layout checks: the last anchor set, the button art, the word wrap.
+    if k == "SetPoint" then return function(self, ...) self.point = { ... } end end
+    if k == "SetNormalTexture" then return function(self, tex) self.normal = tex end end
+    if k == "SetWordWrap" then return function(self, v) self.wordWrap = v end end
     return function() end
   end })
 end
@@ -189,7 +193,14 @@ _G.GameTooltip = stub()
 _G.GameTooltip_Hide = function() end
 _G.UISpecialFrames = {}
 _G.tinsert = table.insert
-_G.C_AddOns = { GetAddOnMetadata = function() return "0.1.0-dev" end, LoadAddOn = function(name)
+-- Metadata: a dev version for every addon, and a PreppedBackup_<Class> addon's title as its .toc gives it.
+_G.C_AddOns = { GetAddOnMetadata = function(addon, field)
+  if field == "Title" then
+    local class = tostring(addon):match("^PreppedBackup_(%a+)$")
+    return class and ("Prepped Backup - " .. class) or nil
+  end
+  return "0.1.0-dev"
+end, LoadAddOn = function(name)
   if (backupMode == "missing" or backupMode == "none") and name:find("^SimGearForever") then return false, "MISSING" end
   if backupMode == "none" and name:find("^PreppedBackup_") then return false, "DISABLED" end
   if name:find("^PreppedBackup_") then

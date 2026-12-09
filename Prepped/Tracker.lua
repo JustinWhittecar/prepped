@@ -13,7 +13,8 @@ local function header(state)
   local parts = {}
   if state.inRaid and state.raidNow then parts[1] = "Raid now " .. pct(state.raidNow) end
   parts[#parts + 1] = state.prep and ("Prep " .. pct(state.prep)) or "Prep: not scored"
-  if state.badge then parts[#parts + 1] = state.badge end
+  -- The data status badge is a note on the data, kept in the hover in a raid, where the header is the scores.
+  if state.badge and not state.inRaid then parts[#parts + 1] = state.badge end
   return table.concat(parts, " · ")
 end
 

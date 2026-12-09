@@ -46,7 +46,7 @@ loot data for them exists.
 
 The release zip also holds nine small data addons, `PreppedBackup_<Class>`: a snapshot of
 SimGear's level-60 gear data for each class. Prepped loads yours only when SimGear's own data is
-missing or not in the shape it expects, and the tracker badge then reads "Snapshot <date>" instead
+missing or not in the shape it expects, and the tracker badge then reads "Snapshot" instead
 of "SimGear live". Keep them installed; they cost nothing while SimGear works.
 
 ## Commands

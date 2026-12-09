@@ -8,11 +8,13 @@ local SavedVars = {}
 ns.SavedVars = SavedVars
 
 -- The shape this version saves. Unversioned data (before 0.14) counts as 0.
-SavedVars.SCHEMA = 1
+SavedVars.SCHEMA = 2
 
 SavedVars.DB_DEFAULTS = { showTracker = true, scale = 1, buffBar = "instances", tooltip = true }
 SavedVars.CHAR_DEFAULTS = { collapsed = true, raidHours = 3, trackConsumables = true }
--- Tables every character has, empty unless saved. filters' own default: Jujus left out.
+-- The gear filters a new character starts with, and Restore defaults puts back: Jujus and PvP rank items left out.
+function SavedVars.defaultFilters() return { juju = true, pvp = true } end
+-- Tables every character has, empty unless saved. filters' own default: defaultFilters.
 local CHAR_TABLES = { "groupSpec", "filters", "consumables", "weights", "customWeights", "picks", "setups" }
 
 -- Rules: function(value, path, notes) -> ok, value. A rule for a table cleans it in place, dropping
@@ -98,7 +100,7 @@ local function stringList(v, path, notes)
 end
 
 local DB_RULES = {
-  schema = count,
+  schema = count, welcomed = is("boolean"),
   showTracker = is("boolean"), tooltip = is("boolean"), tooltipShift = is("boolean"), lootAlert = is("boolean"),
   locked = is("boolean"), scale = positive,
   buffBar = oneOf({ never = true, instances = true, always = true }),
@@ -147,6 +149,14 @@ SavedVars.STEPS = {
     end
     cdb.importedRaidReady = nil -- left by the Raid Ready import (0.1)
   end,
+  -- 2: "Exclude PvP rank items" now starts ticked (#72), but only for characters new to Prepped: one saved
+  -- before that never touched the box keeps it off. A character's own schema says whether it was saved before
+  -- (load gives a new character the current schema first); the account's can be ahead of it.
+  function(_, cdb)
+    if (cdb.schema or 0) >= 2 then return end
+    cdb.filters = cdb.filters or {}
+    if cdb.filters.pvp == nil then cdb.filters.pvp = false end
+  end,
 }
 
 local function fill(t, d)
@@ -158,6 +168,9 @@ end
 -- "picks.FERAL_CAT"...). Data saved by a newer Prepped keeps its schema number and runs no steps.
 function SavedVars.load(db, cdb)
   local notes = {}
+  -- A character new to Prepped: the game hands over nothing (an empty table, at most). Saved data always has
+  -- the defaults filled in, so it's never empty.
+  local newChar = cdb == nil or (type(cdb) == "table" and next(cdb) == nil)
   if db ~= nil and type(db) ~= "table" then note(notes, "PreppedDB") end
   if cdb ~= nil and type(cdb) ~= "table" then note(notes, "PreppedCharDB") end
   db = type(db) == "table" and db or {}
@@ -165,6 +178,7 @@ function SavedVars.load(db, cdb)
   sanitise(db, DB_RULES, notes)
   sanitise(cdb, CHAR_RULES, notes)
   table.sort(notes)
+  if newChar then cdb.schema = SavedVars.SCHEMA end
   -- The account's data can be ahead of a character's not logged in since: steps run from the older of
   -- the two (they are safe to run again).
   for n = math.min(db.schema or 0, cdb.schema or 0) + 1, SavedVars.SCHEMA do SavedVars.STEPS[n](db, cdb) end
@@ -173,8 +187,19 @@ function SavedVars.load(db, cdb)
   fill(db, SavedVars.DB_DEFAULTS)
   fill(cdb, SavedVars.CHAR_DEFAULTS)
   for _, k in ipairs(CHAR_TABLES) do cdb[k] = cdb[k] or {} end
-  if cdb.filters.juju == nil then cdb.filters.juju = true end
+  for k, v in pairs(SavedVars.defaultFilters()) do
+    if cdb.filters[k] == nil then cdb.filters[k] = v end
+  end
   return db, cdb, notes
+end
+
+-- The welcome line (#96), the first time an account loads Prepped (after Core.print's "Prepped: "); nil after.
+-- Marks the account welcomed.
+function SavedVars.welcome(db)
+  if db.welcomed then return nil end
+  db.welcomed = true
+  return "click the tracker's title for your to-do list. Open your character sheet (C) for BiS per slot and Equip best,"
+    .. " and /prep options for settings."
 end
 
 -- The chat line for load's notes, or nil when there are none.

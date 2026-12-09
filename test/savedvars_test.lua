@@ -21,6 +21,7 @@ do
   T.eq("fresh: char schema", cdb.schema, SV.SCHEMA)
   T.eq("fresh: buff bar in instances", db.buffBar, "instances")
   T.eq("fresh: Jujus left out", cdb.filters.juju, true)
+  T.eq("fresh: PvP rank items left out", cdb.filters.pvp, true)
   T.eq("fresh: setups table", type(cdb.setups), "table")
   T.eq("fresh: picks table", type(cdb.picks), "table")
   T.eq("fresh: nothing reset", #notes, 0)
@@ -67,6 +68,7 @@ do
   T.eq("0.5: unconfirmed gone", cdb.filters.unconfirmed, nil)
   T.eq("0.5: Jujus left out", cdb.filters.juju, true)
   T.eq("0.5: reputation filter kept", cdb.filters.reputation, true)
+  T.eq("0.5: PvP filter never touched stays off", cdb.filters.pvp, false)
   T.eq("0.5: mythicsim kept", cdb.weights.FERAL_CAT, "mythicsim")
   T.eq("0.5: custom kept", cdb.weights.FERAL_BEAR, "custom")
   T.eq("0.5: custom weights kept", cdb.customWeights.FERAL_BEAR.Stamina, 2)
@@ -87,6 +89,7 @@ end
 do
   local db, cdb, notes = load("v0.11")
   T.eq("0.11: Jujus unticked kept", cdb.filters.juju, false)
+  T.eq("0.11: PvP filter never touched stays off", cdb.filters.pvp, false)
   T.eq("0.11: nexus kept", cdb.filters.nexus, true)
   T.eq("0.11: setups kept", #cdb.setups, 2)
   T.eq("0.11: setup aoe kept", cdb.setups[2].aoe, true)
@@ -117,6 +120,51 @@ do
   local _, cdb = SV.load({ schema = SV.SCHEMA, buffBar = "always" }, { filters = { unconfirmed = true }, weights = { FERAL_CAT = "raidready" } })
   T.eq("char behind account: unconfirmed gone", cdb.filters.unconfirmed, nil)
   T.eq("char behind account: weights renamed", cdb.weights.FERAL_CAT, "mythicsim")
+end
+
+-- "Exclude PvP rank items" (#72) starts ticked only for characters new to Prepped: one whose PreppedCharDB the
+-- game hands over empty. A character saved before schema 2 that never touched the box keeps it off; one
+-- who ticked or unticked it keeps that.
+do
+  local _, cdb = SV.load({ schema = 1 }, nil)
+  T.eq("new char, old account: PvP left out", cdb.filters.pvp, true)
+  _, cdb = SV.load(nil, {})
+  T.eq("new char (empty table): PvP left out", cdb.filters.pvp, true)
+  _, cdb = SV.load({ schema = SV.SCHEMA }, nil)
+  T.eq("new char, current account: PvP left out", cdb.filters.pvp, true)
+  _, cdb = SV.load({}, { schema = 1, collapsed = false, filters = { juju = true } })
+  T.eq("schema 1 char, never touched: off", cdb.filters.pvp, false)
+  _, cdb = SV.load({}, { schema = 1, filters = { pvp = true } })
+  T.eq("schema 1 char, ticked: kept", cdb.filters.pvp, true)
+  _, cdb = SV.load({}, { collapsed = true })
+  T.eq("unversioned char, no filters table: off", cdb.filters.pvp, false)
+  _, cdb = SV.load({ schema = SV.SCHEMA }, { collapsed = true, filters = { reputation = true } })
+  T.eq("char behind an upgraded account: off", cdb.filters.pvp, false)
+  -- Saved as it comes out, the next load keeps it: a new character's tick, then the player unticking it.
+  local db2, cdb2 = SV.load(nil, nil)
+  local _, again = SV.load(db2, cdb2)
+  T.eq("new char reloaded: still ticked", again.filters.pvp, true)
+  again.filters.pvp = false
+  local _, third = SV.load(db2, again)
+  T.eq("new char unticked later: stays off", third.filters.pvp, false)
+  -- Restore defaults uses the new default, for every character.
+  local f = SV.defaultFilters()
+  T.eq("defaults: Jujus left out", f.juju, true)
+  T.eq("defaults: PvP left out", f.pvp, true)
+  T.eq("defaults: a new table each time", SV.defaultFilters() ~= f, true)
+end
+
+-- The welcome line (#96): once per account, the first time PreppedDB has no welcomed mark.
+do
+  local db = SV.load(nil, nil)
+  T.eq("welcome: first load", SV.welcome(db),
+    "click the tracker's title for your to-do list. Open your character sheet (C) for BiS per slot and Equip best, and /prep options for settings.")
+  T.eq("welcome: marked", db.welcomed, true)
+  T.eq("welcome: not again", SV.welcome(db), nil)
+  local reloaded = SV.load(db, {})
+  T.eq("welcome: mark survives a load", SV.welcome(reloaded), nil)
+  local broken = SV.load({ welcomed = "yes" }, {})
+  T.eq("welcome: unreadable mark dropped", broken.welcomed, nil)
 end
 
 -- A newer Prepped's data keeps its schema number.
@@ -165,13 +213,14 @@ do
   local db, cdb, notes = SV.load("oops", 42)
   T.eq("db not a table: fresh", db.buffBar, "instances")
   T.eq("cdb not a table: fresh", cdb.filters.juju, true)
+  T.eq("cdb not a table: an existing character's, PvP filter off", cdb.filters.pvp, false)
   T.eq("both noted", #notes, 2)
 end
 
 -- Every field set to every wrong type: load never errors, and what comes out has the right types.
 do
   local wrong = { true, false, 0, -1, "x", {}, { 1, "a", true }, { x = { y = 1 } } }
-  local dbFields = { "schema", "showTracker", "tooltip", "tooltipShift", "lootAlert", "locked", "scale", "buffBar", "trackerPos",
+  local dbFields = { "schema", "welcomed", "showTracker", "tooltip", "tooltipShift", "lootAlert", "locked", "scale", "buffBar", "trackerPos",
     "buffPos", "slotPanelOffset", "harvest", "vendors" }
   local charFields = { "schema", "collapsed", "trackConsumables", "raidHours", "groupSpec", "filters", "consumables", "weights",
     "customWeights", "picks", "setups", "lastSetup", "lootGains", "sync" }
