@@ -149,7 +149,7 @@ local function build()
   badge:SetScript("OnEnter", badgeTooltip)
   badge:SetScript("OnLeave", GameTooltip_Hide)
   badge:SetScript("OnClick", function()
-    if not (PreppedOptions and PreppedOptions:IsShown()) then UI.toggleOptions() end
+    UI.showOptions("gear") -- spec and weights
   end)
   panel.badge = badge
 

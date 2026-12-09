@@ -104,6 +104,8 @@ local DB_RULES = {
   showTracker = is("boolean"), tooltip = is("boolean"), tooltipShift = is("boolean"), lootAlert = is("boolean"),
   locked = is("boolean"), scale = positive,
   buffBar = oneOf({ never = true, instances = true, always = true }),
+  optionsTab = oneOf({ gear = true, consumables = true, display = true }), -- the options window's last tab
+  optionsOpen = mapOf("string", is("boolean")),  -- [group] = true: open in the options window (picks)
   trackerPos = anchor, buffPos = anchor, slotPanelOffset = offset,
   harvest = record({ build = is("string"), ranges = stringList, records = mapOf("number", is("table")) }),
   vendors = mapOf("string", record({ name = is("string"), zone = is("string"), items = mapOf("number", is("string")) })),

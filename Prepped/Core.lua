@@ -19,9 +19,9 @@ end
 
 -- Every options-window setting back to its default (the Restore defaults button): display options,
 -- filters, consumables, raid night length, weights choice and spec choice. Slot picks, Custom weight
--- values, positions and Forever harvests are kept.
+-- values, positions, Forever harvests and the options window's own state (last tab, picks open) are kept.
 function Core.restoreDefaults()
-  for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "lootAlert", "locked" }) do ns.db[k] = nil end
+  for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "tooltipShift", "lootAlert", "locked" }) do ns.db[k] = nil end
   for _, k in ipairs({ "raidHours", "trackConsumables" }) do ns.cdb[k] = nil end
   ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = ns.SavedVars.defaultFilters(), {}, {}, {}
   defaults(ns.db, DB_DEFAULTS)

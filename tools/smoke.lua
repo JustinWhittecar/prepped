@@ -350,6 +350,19 @@ end
 ns.UI.toggleOptions()
 PreppedOptions.scripts.OnShow(PreppedOptions)
 print("options window built")
+-- Every tab, with the consumable picks open, then back to Gear as a first open leaves it.
+do
+  ns.db.optionsOpen = { picks = true }
+  local hs = {}
+  for _, t in ipairs(ns.Options.TABS) do
+    ns.UI.selectTab(t.id)
+    hs[#hs + 1] = t.id .. " " .. PreppedOptions.pages[t.id].need
+  end
+  print("options tabs: " .. table.concat(hs, ", ") .. "; window " .. tostring(PreppedOptions.height))
+  ns.db.optionsOpen, ns.db.optionsTab = nil, nil
+  ns.UI.selectTab("gear")
+  ns.db.optionsTab = nil
+end
 -- Stat weights: Custom opens the panel beside the window, one box per stat SimGear weighs; typing
 -- a value and leaving the box saves it to Custom. Then back to the spec's own.
 do
