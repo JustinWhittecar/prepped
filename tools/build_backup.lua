@@ -7,7 +7,7 @@ local L = dofile("tools/backup_lib.lua")
 
 -- The SimGear release this copy is built from. Bump it on purpose, after checking the new release
 -- in game; --any-version builds from whatever is installed (for a look, not to commit).
-local PIN = "0.19.2-rc1"
+local PIN = "0.19.3"
 local CLASSES = { "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior" }
 
 local dir, out, anyVersion
