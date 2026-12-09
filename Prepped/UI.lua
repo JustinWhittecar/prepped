@@ -1073,7 +1073,8 @@ local function buildDisplayPage(page, add)
     local d = Core.data()
     about1:SetText("Gear data and scoring: SimGear Forever" .. (d and d.generated and (" (weights " .. d.generated .. ")") or "")
       .. ", simmed on the MythicSim engine. Sources: cMaNGOS classic-db."
-      .. ((v and v.slotData) and (" " .. ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside, v.state and v.state.faction)
+      .. ((v and v.slotData) and (" " .. ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside, v.state and v.state.faction,
+        v.slotData.simMissing)
         .. (v.slotData.sim and " (wowsims/forever, MIT)" or "") .. ".") or ""))
     about2:SetText("Status: " .. ((v and v.state and v.state.badge) or "?") .. ". Issues: github.com/JustinWhittecar/prepped/issues")
     -- FontStrings on a hidden page can read 0 tall: at least three lines for About, then the button.
@@ -1449,7 +1450,8 @@ function UI.setup(args)
     if #list == 0 then Core.print("no setups yet") end
     for _, st in ipairs(list) do
       Core.print(("%s: %s, %s weights%s"):format(st.name, ns.Spec.NAME[st.spec] or st.spec, weightName(st.spec, st.weights),
-        ns.Sim.switchText(st.spec, st, Core.setupSwitch(st.spec)) .. ((active and active.name == st.name) and " (worn)" or "")))
+        ns.Sim.switchText(st.spec, st, Core.setupSwitch(st.spec), ns.Sim.run(ns.SimRankings, st.spec, "preraid", "aoe", token) ~= nil)
+        .. ((active and active.name == st.name) and " (worn)" or "")))
     end
     Core.print("/prep setup <equipment set> " .. ns.Spec.usage(token) .. " [weights] · /prep setup remove <equipment set>")
     return

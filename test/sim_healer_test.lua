@@ -122,7 +122,9 @@ T.eq("switch: cat", S.switch(all, "FERAL_CAT", "DRUID"), "aoe")
 T.eq("switch on: tank", S.switchText("HOLY", { healProfile = "tank" }, "tank"), ", tank healer")
 T.eq("switch default: holy", S.switchText("HOLY", {}, "tank"), ", group healer")
 T.eq("switch default: disc", S.switchText("DISCIPLINE", {}, "tank"), ", tank healer")
-T.eq("switch: aoe", S.switchText("FERAL_CAT", { aoe = true }, "aoe"), ", AoE")
+-- With no AoE run the setup ranks by weights, and /prep setup says so (#88); with one, just ", AoE".
+T.eq("switch: aoe, no run", S.switchText("FERAL_CAT", { aoe = true }, "aoe"), ", AoE (weights, no sim yet)")
+T.eq("switch: aoe with a run", S.switchText("FERAL_CAT", { aoe = true }, "aoe", true), ", AoE")
 T.eq("switch: aoe off", S.switchText("FERAL_CAT", {}, "aoe"), "")
 
 T.done()

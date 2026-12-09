@@ -217,6 +217,10 @@ T.eq("provenance", S.provenance(run), "Rankings: wowsims/forever v1.0.25, run 20
 T.eq("provenance without a run", S.provenance(nil), "Rankings: estimated from weights")
 T.eq("short provenance", S.provenanceShort(run), "wowsims v1.0.25 · 2026-12-06 · Pre-raid")
 T.eq("short provenance without a run", S.provenanceShort(nil), "Rankings: estimated from weights")
+-- An AoE setup with no AoE run falls back to weights and says why (#88), in the header too.
+T.eq("provenance: no aoe run", S.provenance(nil, nil, nil, "aoe"), "Rankings: estimated from weights (no AoE sim yet)")
+T.eq("short provenance: no aoe run", S.provenanceShort(nil, nil, "aoe"), "Rankings: estimated from weights (no AoE sim yet)")
+T.eq("set aside wins over no aoe run", S.provenance(nil, "Custom", nil, "aoe"), "Rankings: estimated from Custom weights (sim set aside)")
 -- prepped-sim#26: a run names the prepped-sim commit that made it (pipeline). The reader goes by field name, so the
 -- new field changes nothing a player sees.
 local stamped = {}

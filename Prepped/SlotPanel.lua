@@ -172,8 +172,8 @@ function SlotPanel.build(view)
   if not sd then out.note = SlotPanel.badgeHelp(state.badge, state.dataNote); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
   -- The header's short line; the legend's hover has the full one (Sim.provenance, as About shows it).
-  out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside)
-  out.provenanceFull = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction)
+  out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside, sd.simMissing)
+  out.provenanceFull = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction, sd.simMissing)
   if sd.sim then
     local m = ns.Sim.metric(sd.sim.run)
     -- simBest: the best set's figure in the run's metric (simDps, its older name, for the row colours).

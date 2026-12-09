@@ -97,9 +97,11 @@ function Sim.switch(all, spec, class)
 end
 
 -- A setup's switch in words, for /prep setup: ", tank healer" or ", group healer" (default by spec), ", AoE", or "".
-function Sim.switchText(spec, setup, switch)
+-- aoeRun: the spec has an AoE run; without one an AoE setup ranks by weights, and says so (#88).
+function Sim.switchText(spec, setup, switch, aoeRun)
   if switch == "tank" then return ", " .. Sim.healerProfile(spec, setup and setup.healProfile) .. " healer" end
-  return (setup and setup.aoe) and ", AoE" or ""
+  if not (setup and setup.aoe) then return "" end
+  return aoeRun and ", AoE" or ", AoE (weights, no sim yet)"
 end
 
 -- A signed figure in a unit: one decimal, none when it's whole: "-12 DPS", "-0.6 DPS", "+6 HPS".
@@ -475,9 +477,10 @@ end
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
 -- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
-function Sim.provenance(run, setAsideBy, side)
+-- missing: "aoe" when an AoE setup found no AoE run to read (#88), so it says why it's on weights.
+function Sim.provenance(run, setAsideBy, side, missing)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
-  if not run then return "Rankings: estimated from weights" end
+  if not run then return "Rankings: estimated from weights" .. (missing == "aoe" and " (no AoE sim yet)" or "") end
   local m = Sim.metric(run)
   local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))
@@ -489,7 +492,7 @@ end
 
 -- The slot panel header's short provenance, one line that fits the panel (owner 2026-12-08): the engine, the run's
 -- date and tier. The legend's hover and About have the full line (Sim.provenance).
-function Sim.provenanceShort(run, setAsideBy)
-  if setAsideBy or not run then return Sim.provenance(run, setAsideBy) end
+function Sim.provenanceShort(run, setAsideBy, missing)
+  if setAsideBy or not run then return Sim.provenance(run, setAsideBy, nil, missing) end
   return "wowsims " .. tostring(run.upstream) .. " · " .. tostring(run.run) .. " · " .. tostring(run.tier)
 end
