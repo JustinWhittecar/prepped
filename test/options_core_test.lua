@@ -39,7 +39,7 @@ local where = {
     "Nexus Crystal enchants" },
   consumables = { "Count consumables", "Raid night", "Include Winterspring Jujus", "picks" },
   display = { "Show tracker", "Lock position", "Size", "Reset positions", "Buff bar", "Prepped lines on item tooltips",
-    "Other setups only while Shift is held", "Chat alert when a BiS item drops", "Restore defaults" },
+    "Other specs and setups only while Shift is held", "Chat alert when a BiS item drops", "Restore defaults" },
 }
 for tab, names in pairs(where) do
   T.eq("page " .. tab, O.pages[tab] ~= nil, true)

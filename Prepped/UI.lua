@@ -1050,9 +1050,9 @@ local function buildDisplayPage(page, add)
   heading(page, L["Item tooltips"], -120)
   c["Prepped lines on item tooltips"] = add(check(page, L["Prepped lines on item tooltips"], function() return ns.db.tooltip end,
     function(on) ns.db.tooltip = on; options.refresh() end, 16, -140, L["How each item scores for every spec and setup you have."]))
-  local shift = add(check(page, L["Other setups only while Shift is held"], function() return ns.db.tooltipShift end,
+  local shift = add(check(page, L["Other specs and setups only while Shift is held"], function() return ns.db.tooltipShift end,
     function(on) ns.db.tooltipShift = on or nil end, 40, -164))
-  c["Other setups only while Shift is held"] = shift
+  c["Other specs and setups only while Shift is held"] = shift
   local shiftRefresh = shift.refresh
   shift.refresh = function() -- greyed while the lines are off
     shiftRefresh()
