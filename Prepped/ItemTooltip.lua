@@ -52,25 +52,6 @@ local function setGain(ctx, id, inv, twoHand)
   return gain
 end
 
--- Localized class name -> token, for the tooltip's "Classes:" line.
-local classTokens
-local function tokens()
-  if classTokens then return classTokens end
-  classTokens = {}
-  for token, name in pairs(LOCALIZED_CLASS_NAMES_MALE or {}) do classTokens[name] = token end
-  for token, name in pairs(LOCALIZED_CLASS_NAMES_FEMALE or {}) do classTokens[name] = token end
-  return classTokens
-end
-
--- Whether another class's item: Forever's records say so, or the tooltip's "Classes:" line does.
--- Such an item can have stats the game reads, but it is never this character's gear.
-local function otherClass(id, token, lines)
-  local h = ns.db and ns.db.harvest and ns.db.harvest.records
-  local r = (h and h[id]) or (ns.ForeverItemData and ns.ForeverItemData[id])
-  local classes = (r and r.classes) or ns.ForeverItems.classesFrom(lines, tokens())
-  return classes ~= nil and next(classes) ~= nil and not classes[token]
-end
-
 -- An item's result for a spec: Tooltip.evaluate's table, UNSCORED, or SKIP (not gear for this spec).
 -- lines: the tooltip's left texts, for its class restriction.
 function IT.evaluate(spec, id, link, lines, choice, pkey, setName)
@@ -81,7 +62,7 @@ function IT.evaluate(spec, id, link, lines, choice, pkey, setName)
   if not places then return SKIP end
   if ns.Classes.barredType(ctx.token, { classID = classID, subclassID = subclassID, equipLoc = loc }) then return SKIP end
   if ctx.excluded and ctx.excluded[loc] then return SKIP end
-  if otherClass(id, ctx.token, lines) then return SKIP end
+  if Core.otherClass(id, ctx.token, lines) then return SKIP end
   local item = ctx.item(id, link)
   if not item then return UNSCORED end
   -- The spec's main attack needs a dagger and this isn't one: the off hand is its only place, if any.
@@ -101,7 +82,7 @@ function IT.evaluate(spec, id, link, lines, choice, pkey, setName)
 end
 
 -- An item's result for a spec, kept until the next recompute. Bag icons ask without the tooltip's
--- lines (no class restriction to read), so their results are kept apart.
+-- lines (Core.otherClass asks the game for them), so their results are kept apart.
 local function result(spec, id, link, lines, choice, pkey, setName)
   local k = keyOf(spec, choice, pkey, setName)
   local bySpec = results[k] or {}
