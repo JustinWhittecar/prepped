@@ -17,7 +17,7 @@
 --   enchants  [inventory slot] = every enchant that fits cases[1]'s best item there, best gain first:
 --          { enchant effect ID (SpellItemEnchantment), DPS gained against no enchant in that slot with the rest of the
 --          best set and its enchants equipped, true if "≈" (within 3 paired SE or 0.05 DPS of no gain) or nil }.
---          Rings are under 11. Nexus Crystal, profession and reputation enchants are listed too; an enchant not
+--          Rings are under 11; a dual-wielder's off-hand weapon is under 17, raced on its own. Nexus Crystal, profession and reputation enchants are listed too; an enchant not
 --          listed (upstream lacks it or can't model it, or it doesn't fit) falls back to weights.
 --   consumables  [item ID] = the DPS the best set with full consumables loses without it
 --   estimated    [item ID] = true: a candidate the sim couldn't rank (not in upstream's item data, or a trinket whose
@@ -28,6 +28,8 @@
 -- dps: every figure in it is effective HPS (overhealing excluded) against that demand. A run without role is DPS.
 -- A run with class (a healer run: "PRIEST") is that class's only; HOLY and RESTORATION are two classes' spec keys.
 -- faction: the side the run's candidates were exported for (Alliance); the other side's items are not in it.
+-- pipeline: the prepped-sim commit that made the run ("-dirty" if built from a changed tree), so a file from an
+-- older pipeline can be found and run again.
 -- A tank run (milestone 4) has role "tank", metric "tmi", tmi (the best set's), tps, floor and boss in place of
 -- dps, and the items whose sets fall under the floor; see its own comment.
 local _, ns = ...
@@ -35,13 +37,14 @@ ns.SimRankings = ns.SimRankings or {}
 ns.SimRankings.FERAL_BEAR = {
     preraid = {
       single = {
-        upstream = "v1.0.30", run = "2026-12-08", seed = 20261204, tier = "Pre-raid", encounter = "single target",
+        upstream = "v1.0.30", run = "2026-12-09", seed = 20261204, tier = "Pre-raid", encounter = "single target",
         -- Tank (prepped-sim SPEC §6): ranked by TMI among sets at or above the threat floor. tmi is the best set's;
         -- every slots, near and consumables figure is a TMI difference against it (best's TMI minus the row's: negative
         -- takes more damage; Prepped shows it as % more or less damage taken). belowFloor: items whose set falls under the
         -- floor, never ranked. near lists alternatives within 0.5% of its TMI (search.NearShare). Rounded to 0.1.
         role = "tank", metric = "tmi", tmi = 1957.8, tps = 1900.4, floor = 589, boss = "UBRS pooled, hits x1.68",
         faction = "Alliance",
+        pipeline = "cf9da3a8eec42c2ddd78da401e08e323aecff6d9",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp", }, best = { [1] = 226801, [2] = 277202, [3] = 20059, [5] = 226804, [6] = 226797, [7] = 226799, [8] = 20052, [9] = 226796, [10] = 226802, [11] = 15855, [12] = 260216, [13] = 272440, [14] = 14557, [15] = 18413, [16] = 18531, [18] = 23198, }, near = { { diff = 0, swap = { [3] = 20060, [8] = 20053 } }, }, },
           { filters = { "darkmoon+profession+pvp+reputation", "profession+pvp+reputation", }, best = { [1] = 226801, [2] = 277202, [3] = 226798, [5] = 226804, [6] = 226797, [7] = 226799, [8] = 226803, [9] = 226796, [10] = 226802, [11] = 15855, [12] = 260216, [13] = 272440, [14] = 14557, [15] = 18413, [16] = 18531, [18] = 23198, } },
