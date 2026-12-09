@@ -165,18 +165,46 @@ T.eq("Alliance barracks vendor kept", pvp[16451], nil)
 
 -- Reputation rewards Prepped's own list (data/Lists.lua) tags and SimGear's reps don't cover: Alterac Valley's and
 -- Arathi Basin's factions name their side (SimGear.FACTION_SIDES). The bear's first sim run wore both insignias
--- (2026-12-07): only one side can earn each. Warsong Gulch's tags aren't trusted (the list gives both sides' rewards
--- to Warsong Outriders); SimGear's reps decide an item they cover.
-local listed = { [17904] = 730, [17909] = 729, [20052] = 509, [20169] = 510, [19538] = 889, [18169] = 529 }
-local listOther = S.listedOtherSide(listed, { [20169] = { 510, 5 } }, "Alliance")
+-- (2026-12-07): only one side can earn each. Warsong Gulch's tags aren't trusted (the list tags both sides' rewards
+-- Warsong Outriders); SimGear's reps decide an item they cover.
+local listed = { [17904] = 730, [17909] = 729, [20052] = 509, [20169] = 510, [19538] = 889, [18169] = 529,
+  [20073] = 509, [20068] = 510, [19325] = 730, [19084] = 730, [20310] = 67 }
+local avVendors = {
+  { type = "vendor", id = 13216 }, { type = "vendor", id = 13217 }, { type = "vendor", id = 13218 }, { type = "vendor", id = 13219 },
+}
+local listedItems = {
+  [19325] = { name = "Don Julio's Band", sources = avVendors },
+  [19084] = { name = "Stormpike Soldier's Cloak", sources = { { type = "vendor", id = 13216 }, { type = "vendor", id = 13217 } } },
+}
+local listOther = S.listedOtherSide(listed, { [20169] = { 510, 5 } }, listedItems, "Alliance")
 T.eq("Frostwolf Insignia: Horde only", listOther[17909], true)
 T.eq("Stormpike Insignia: kept for Alliance", listOther[17904], nil)
 T.eq("Highlander's: kept for Alliance", listOther[20052], nil)
 T.eq("an item SimGear's reps cover: theirs to decide", listOther[20169], nil)
 T.eq("Warsong Gulch's tag: not trusted", listOther[19538], nil)
 T.eq("Argent Dawn: either side", listOther[18169], nil)
-T.eq("for Horde, Stormpike is the other side", S.listedOtherSide(listed, {}, "Horde")[17904], true)
-T.eq("no side known: nothing", next(S.listedOtherSide(listed, {}, nil)), nil)
+-- Issue #76: Arathi Basin's sides held only in a copy of this function that never ran.
+T.eq("a Defilers item SimGear's reps miss: Horde only", listOther[20068], true)
+T.eq("the Horde faction's own item: Horde only", listOther[20310], true)
+local hordeOther = S.listedOtherSide(listed, {}, listedItems, "Horde")
+T.eq("for Horde, Stormpike is the other side", hordeOther[17904], true)
+T.eq("for Horde, a League of Arathor item is the other side", hordeOther[20073], true)
+-- Issue #80: cMaNGOS tags each item with one faction, so the rewards both Alterac Valley quartermasters sell read as
+-- Stormpike's. A vendor of the player's own side (SimGear.VENDOR_SIDES) keeps them.
+T.eq("Don Julio's Band: Horde's quartermasters sell it too", hordeOther[19325], nil)
+T.eq("Don Julio's Band: kept for Alliance", listOther[19325], nil)
+T.eq("a reward only Stormpike's quartermasters sell: still Alliance only", hordeOther[19084], true)
+T.eq("no side known: nothing", next(S.listedOtherSide(listed, {}, listedItems, nil)), nil)
+
+-- The same on the real data: Prepped's list against SimGear's Druid items and reps.
+local lists = T.load({}, "data/Lists.lua").Lists.reputation
+local realHorde = S.listedOtherSide(lists, data.reps, data.items, "Horde")
+local realAlliance = S.listedOtherSide(lists, data.reps, data.items, "Alliance")
+T.eq("real data: Don Julio's Band kept for Horde", data.items[19325] ~= nil and realHorde[19325], nil)
+T.eq("real data: The Unstoppable Force kept for Horde", data.items[19323] ~= nil and realHorde[19323], nil)
+T.eq("real data: Stormpike Insignia still Alliance only", realHorde[17904], true)
+T.eq("real data: Frostwolf Insignia still Horde only", realAlliance[17909], true)
+T.eq("real data: Don Julio's Band kept for Alliance", realAlliance[19325], nil)
 
 -- Crafts that bind on pickup, for the profession filter: crafted and not in SimGear's tradable list.
 -- Forever's own crafts (Legionite Glaive, 250619) are missing from Prepped's cMaNGOS list.
