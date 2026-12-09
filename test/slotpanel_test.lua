@@ -76,6 +76,21 @@ T.eq("ring 2 is bis", rows[12].isBis, true)
 T.eq("ring 1 gets B", rows[11].bisName, "Ring B")
 T.eq("ring 1 pct", rows[11].pctText, "50%")
 T.eq("ring 1 gain", rows[11].gainText, "+5%")
+-- Prepped's own BiS for a ring or trinket (the pick menu's "Prepped's BiS", a pin's "Prepped's BiS:" line) pairs the
+-- same way, so it names the item the row does. The sim puts A in ring 1; you wear A in ring 2.
+local auto = { [11] = bis[11], [12] = bis[12] }
+T.eq("paired: ring 2 is A, where you wear it", SP.pairedFor(auto, worn, 12).id, 201)
+T.eq("paired: ring 1 is B", SP.pairedFor(auto, worn, 11).id, 202)
+T.eq("paired: nothing worn keeps the list's order", SP.pairedFor(auto, {}, 11).id, 201)
+T.eq("paired: other slots as listed", SP.pairedFor({ [1] = bis[11] }, worn, 1).id, 201)
+-- Pinned trinket 2: the "Prepped's BiS:" line names the BiS the row would show, not the list's slot 14 item.
+local tBis = { [13] = b(301, "Hand", 20), [14] = b(302, "Breadth", 18) }
+local tWorn = { [13] = { id = 302, name = "Breadth", points = 18 }, [14] = { id = 303, name = "Heart", points = 15 } }
+local tPick = b(304, "Pick", 16)
+tPick.locked = true
+local tRows = byInv(SP.build({ state = {}, slotData = { bis = { [13] = tBis[14], [14] = tPick },
+  auto = tBis, worn = tWorn, total = 100 } }).rows)
+T.eq("pinned trinket 2: Prepped's BiS is the pair's other item", tRows[14].autoName, "Hand")
 
 -- A two-hander as BiS: the main hand row weighs both hands' worn points, the off hand row says why it's empty.
 bis = { [16] = b(300, "Big Staff", 50, nil, "INVTYPE_2HWEAPON") }

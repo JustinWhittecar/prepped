@@ -766,6 +766,9 @@ function Core.pickChoices(spec, inv, n)
   local set = d and spec and weightSet(spec)
   if not set then return nil end
   local auto = bisFor(spec, set, true)[inv]
+  -- A ring or trinket: the one of the pair the slot panel's row names, paired with what you wear.
+  local sd = Core.view and Core.view.spec == spec and Core.view.slotData
+  if sd and sd.auto and ns.SlotPanel and ns.SlotPanel.pairedFor then auto = ns.SlotPanel.pairedFor(sd.auto, sd.worn, inv) or auto end
   local top = auto and auto.points or 0
   local out = {}
   local opts = bisOpts(spec, set)

@@ -312,7 +312,11 @@ function Sim.versus(sim, inv, item, target)
     return { diff = a.delta - b.delta, tie = (a.tie and (b.delta == 0 or b.tie)) or nil }
   end
   if not (sim.perPoint and item.points and target.points) then return nil end
-  return { diff = (item.points - target.points) * sim.perPoint, estimated = true }
+  local diff = (item.points - target.points) * sim.perPoint
+  -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
+  -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS). capped: it was.
+  if b and not a and diff > 0 then return { diff = 0, estimated = true, capped = true } end
+  return { diff = diff, estimated = true }
 end
 
 -- Whether a tank run left the item out for falling under its threat floor (its belowFloor list).
@@ -449,6 +453,9 @@ local SLOT = {
 -- hands, so it weighs against a main hand plus an off hand). An off hand beside a best two-hander, or any item
 -- for a slot the case leaves empty, is estimated against an empty slot. 0 when it can't be told. weigh(id, item, offHand):
 -- weight points (item may be nil), for items the sim didn't rank.
+-- How far under a raced item a capped estimate scores (DPS): below the run's 0.1 rounding, so it changes no text.
+local CAPPED_BELOW = 0.01
+
 function Sim.score(sim, best, weigh)
   local dps = Sim.best(sim.run)
   return function(id, item, offHand)
@@ -460,7 +467,8 @@ function Sim.score(sim, best, weigh)
     local v = Sim.versus(sim, inv, { id = id, points = weigh(id, item, offHand) }, target)
     if not v or v.belowFloor then return 0 end
     local base = (not offHand and item.slot == "INVTYPE_2HWEAPON") and 2 * dps or dps
-    return base + (v.tie and 0 or v.diff)
+    -- A capped estimate sits just under the raced items it ties, so the sim's own ranking comes first.
+    return base + (v.tie and 0 or v.diff) - (v.capped and CAPPED_BELOW or 0)
   end
 end
 
