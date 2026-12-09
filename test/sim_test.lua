@@ -72,6 +72,17 @@ T.eq("estimated", r.estimated, true)
 r = vs(1, 101, 40, 101, 40)
 T.eq("itself", r.diff, 0)
 T.eq("itself not estimated", r.estimated, nil)
+-- An unraced item never reads better than a raced target: SimGear's weights can move on from the ones the run raced
+-- by, and a trinket the sim never saw sorted above its BiS. Capped at 0 (still estimated); against an unraced target
+-- (or none raced) the estimate stands.
+r = vs(1, 999, 50, 101, 40)
+T.eq("unraced above a raced target: capped at 0", r.diff, 0)
+T.eq("capped: still estimated", r.estimated, true)
+T.eq("capped: says so", r.capped, true)
+r = vs(1, 999, 50, 998, 40)
+T.eq("unraced against unraced: not capped", r.diff, 15)
+T.eq("unraced against unraced: no cap flag", r.capped, nil)
+T.eq("below a raced target: not capped", vs(1, 999, 30, 101, 40).capped, nil)
 T.eq("no slope: nothing for an unranked item", S.versus({ run = run }, 1, { id = 999, points = 30 }, { id = 101, points = 40 }), nil)
 
 -- BiS from the sim: the case's best set takes its slots as Bis.pick's locked items, your picks over it. Returns the
@@ -127,6 +138,9 @@ local HEAD, RING, TWO = { slot = "INVTYPE_HEAD" }, { slot = "INVTYPE_FINGER" }, 
 T.eq("score ranked", score(104, HEAD), 588)
 T.eq("score tie", score(103, HEAD), 600)
 T.eq("score estimated", score(999, HEAD), 585)
+weights[997] = 55
+T.near("score capped estimate: just under the raced ties", score(997, HEAD), 599.99)
+T.eq("score capped estimate: below a raced tie", score(997, HEAD) < score(103, HEAD), true)
 T.eq("score ring tie", score(303, RING), 600)
 T.eq("score ring", score(304, RING), 591)
 T.eq("score two-hander", score(502, TWO), 1170)

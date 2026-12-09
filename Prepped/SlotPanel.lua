@@ -83,6 +83,16 @@ local function pairTargets(a, c, bis, worn)
   return out
 end
 
+local PAIR = { [11] = { 11, 12 }, [12] = { 11, 12 }, [13] = { 13, 14 }, [14] = { 13, 14 } }
+
+-- A slot's entry of a BiS list as the panel shows it: a ring or trinket paired with what you wear (pairTargets), so
+-- the pick menu's "Prepped's BiS" names the item the panel's row does. Any other slot: list[inv].
+function SlotPanel.pairedFor(list, worn, inv)
+  local p = PAIR[inv]
+  if not p then return list[inv] end
+  return pairTargets(p[1], p[2], list, worn or {})[inv]
+end
+
 -- With sim rankings (sim = { run, perPoint }): the worn item's difference from the target in the run's metric: DPS
 -- as % of the best set's DPS, a healer's HPS as it is (Sim.text). Sets r.simDiff, r.simTie, r.simEstimated,
 -- r.pctText and r.simHow (the detail's words).
@@ -185,7 +195,7 @@ function SlotPanel.build(view)
       r = row(inv, nil, 0, worn[17], total)
       r.pctText, r.bisText = "", "Two-hander: see main hand"
     else
-      r = row(inv, targets[inv], pts(inv), worn[inv], total, auto[inv], sd.bop, sd.sim)
+      r = row(inv, targets[inv], pts(inv), worn[inv], total, SlotPanel.pairedFor(auto, worn, inv), sd.bop, sd.sim)
     end
     out.rows[#out.rows + 1] = r
   end
