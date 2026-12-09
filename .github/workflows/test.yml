@@ -24,3 +24,27 @@ jobs:
           # by running the tests locally against the installed addon.
           PREPPED_TEST_DATA: backup
         run: ./run_tests.sh
+
+  # The player matrix (tools/matrix.sh, #101): every class and spec, Alliance and Horde, dual-wielders, talent
+  # group 2 and the backup data modes, end to end on tools/smoke.lua's stubs. Fails on any issue line not in
+  # tools/matrix-expected.tsv, and on any planned combination that didn't run.
+  player-matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install luajit
+        run: sudo apt-get update -q && sudo apt-get install -y -q luajit
+
+      - name: Run the player matrix
+        env:
+          PREPPED_TEST_DATA: backup
+        run: tools/matrix.sh "$RUNNER_TEMP/matrix"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: player-matrix
+          path: ${{ runner.temp }}/matrix/*.tsv
+          if-no-files-found: ignore
