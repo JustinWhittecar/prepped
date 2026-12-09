@@ -1100,8 +1100,17 @@ end
 -- Sim enchant values for a slot row: its options (Sim.enchantOptions) and the to-do's target, in weight points so
 -- readiness keeps its unit (spec §10): the target's own points, else its gain at the sim's DPS per point. nil when
 -- the run has no values for the slot or the target can't be put in points: weights decide, as without sim data.
-local function simEnchants(sim, s, full)
-  local options = sim and ns.Sim.enchantOptions(sim.run, s.inv, enchantCands(full, s.key), sim.perPoint)
+-- The off-hand weapon row reads the run's slot 17. A run with no enchants there yet (prepped-sim doesn't export the
+-- off-hand weapon enchants until it reads this release's enchant export) but with the main hand's reads the main
+-- hand's: the same Enchant Weapon recipes, assumed to rank the same on either hand (Crusader over a stat enchant),
+-- with the main hand's DPS gains and weight points (its ranking, mainFull: SimGear's proc sims) standing in for the
+-- off hand's. Replaced as soon as the sim ranks slot 17.
+local function simEnchants(sim, s, full, mainFull)
+  local inv = s.inv
+  if s.key == "offweapon" and sim and mainFull and not ns.Sim.enchants(sim.run, 17) and ns.Sim.enchants(sim.run, 16) then
+    inv, full = 16, mainFull
+  end
+  local options = sim and ns.Sim.enchantOptions(sim.run, inv, enchantCands(full, s.key), sim.perPoint)
   if not options then return nil end
   local target = ns.Sim.enchantTarget(options, ns.cdb.filters.nexus)
   local points = target and ((target.value and target.value > 0 and target.value)
@@ -1144,7 +1153,8 @@ local function enchantPart(spec, set, worn)
       end
       -- Sim enchant values, when the run has them for the slot: the sim's best (Nexus Crystal skipped by the option)
       -- is the target, and a worn simmed enchant counts as its share of the target's gain.
-      local options, simTarget, simPoints = simEnchants(sim, s, full)
+      local options, simTarget, simPoints = simEnchants(sim, s, full,
+        s.key == "offweapon" and Core.enchantRanking(spec, "weapon", set) or nil)
       if simTarget then
         best, bestName = simPoints, simTarget.name
         spell = nil -- the slot's own recipe for the sim's enchant (one enchant ID can serve several slots)

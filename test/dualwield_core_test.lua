@@ -39,6 +39,29 @@ T.eq("off-hand enchant to-do", #ohEnch, 1)
 T.eq("off-hand enchant to-do names the off hand", ohEnch[1] and ohEnch[1].label:match(" on off hand$") ~= nil, true)
 T.eq("main-hand enchant to-do still there", #steps("enchant", 16), 1)
 
+-- Sim rankings: until prepped-sim ranks enchants on the off hand (enchants[17]), the off hand takes the main hand's
+-- sim ranking (same Enchant Weapon recipes), so the proc the sim values (Crusader) isn't lost to a stat enchant the
+-- weights prefer. Once the run has enchants[17], those decide.
+local function simWith(enchants)
+  ns.SimRankings = { FURY = { preraid = { single = {
+    upstream = "v1.0.30", run = "2026-12-09", seed = 1, tier = "Pre-raid", encounter = "single target",
+    dps = 900, cases = { { filters = { "profession+pvp" }, best = {} } }, slots = {}, enchants = enchants,
+    consumables = {}, estimated = {} } } } }
+  ns.Core.changed(true)
+end
+simWith({ [16] = { { 1900, 35.4 }, { 2563, 10.3 }, { 2564, 8.5 } } })
+local ohSim = steps("enchant", 17)
+T.eq("sim, no slot 17: off hand follows the main hand's ranking", ohSim[1] and ohSim[1].label, "Crusader on off hand")
+T.eq("sim, no slot 17: main hand Crusader", steps("enchant", 16)[1] and steps("enchant", 16)[1].label, "Crusader on one-hand")
+T.eq("sim, no slot 17: off-hand row has the sim's options", enchRow("offweapon") and enchRow("offweapon").options
+  and enchRow("offweapon").options[1].id, 1900)
+simWith({ [16] = { { 1900, 35.4 }, { 2563, 10.3 } }, [17] = { { 2564, 9 }, { 1900, 6 } } })
+ohSim = steps("enchant", 17)
+T.eq("sim ranks slot 17: its own ranking", ohSim[1] and ohSim[1].label, "Agility on off hand")
+ns.SimRankings = {}
+ns.Core.changed(true)
+T.eq("no sim: weights again", steps("enchant", 17)[1] and steps("enchant", 17)[1].label, ohEnch[1].label)
+
 -- Weapon buffs per hand: a main-hand row and an off-hand row, each a night's worth (6 for 3 hours).
 local function plan(stock)
   local set = ns.Core.weightSetFor(SPEC)
