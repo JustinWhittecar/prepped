@@ -4,6 +4,67 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Below level 60 Prepped plans your pre-raid BiS instead of scoring readiness. From level 50 the tracker reads
+  "Pre-raid BiS 4/16 · Lv 55" (the targets you own, worn, in your bags or in the bank) and lists the ones you can
+  use now with where to get them; below 50 it reads "Prepped · pre-raid planning from level 50". Tooltips mark
+  targets ("pre-raid BiS · usable at 58"), the loot alert says to keep one, and the slot panel shows a status
+  column in place of % and gain. No readiness %, gains, bag arrows, buff bar or Equip best until 60, then one
+  chat line when you ding.
+- The first login on an account prints one line saying where things are, and the tracker header has a [+]/[-]
+  that opens and closes the to-do list, as clicking the title does.
+- Dual-wielders get an off-hand weapon enchant and an off-hand stone or oil in readiness. Until the sims rank
+  off-hand enchants, the off hand follows the main hand's simmed ranking (Crusader for Fury, Combat and
+  Assassination).
+- Rogues are planned Instant Poison on the main hand and Deadly Poison on the off hand instead of a sharpening
+  stone.
+- Hunters get a scope to-do (Sniper Scope and the other scopes), valued at the speed of their ranged weapon.
+- Healers plan Brilliant Mana Oil and Greater Mageblood. Protection and Retribution Paladins, Enhancement
+  Shamans and Marksmanship Hunters plan the consumables their own weights value: spell power elixirs, Wizard Oil,
+  Retribution's Flask of Supreme Power and Lobster Stew, and the Marksmanship Hunter's Flask of Distilled
+  Wisdom. Retribution and Protection Paladins and Enhancement Shamans also stock mana potions and runes.
+- Issue forms on GitHub for bug reports and wrong BiS picks; the README says how to report a bug and how
+  versions work from 1.0.
+
+### Changed
+
+- The options window has three tabs, Gear, Consumables and Display, and reopens on the last one you used. The
+  gear filters are under "Leave out of BiS" on Gear (Reputation items, Darkmoon Faire items, Profession BoP items,
+  PvP rank items, Nexus Crystal enchants). Winterspring Jujus are "Include Winterspring Jujus" on Consumables,
+  with the same default. Consumable picks fold away under "Picks for <setup>". The buff bar setting is on
+  Display, as Off, Dungeons and raids or Everywhere. The Custom weights panel follows the row you set to Custom.
+  Restore defaults now also resets the Shift-only tooltip option.
+- Every item tooltip line reads "% of BiS": how much of its slot's BiS the item is worth, higher is better, for
+  every spec, simmed or not. The slot panel shows the same figure under the legend "% of BiS", and the DPS, HPS or
+  damage-taken difference moves to the slot's detail line ("Worn: X (80% of BiS, -12 DPS vs BiS)"). Row colours
+  follow the same figure.
+- Bear lines say what they mean in words: "67% of BiS (more damage taken)", "too little threat to rank (needs 589
+  threat per second)" and "holds threat, unlike your worn item". The slot panel reads "Low threat" in place of
+  "Below floor", and bear enchant rows show a % in place of a raw figure.
+- New characters leave PvP rank items out of BiS by default. Untick **PvP rank items** under "Leave out of BiS" in
+  the options to bring them back. Characters that already use Prepped keep their current setting. A PvP rank
+  item's source names the rank it needs ("· needs PvP Rank 14").
+- The tracker badges are shorter ("Snapshot", "Est. weights"; the snapshot's date is in the hover), there is no
+  badge in raids, and the header no longer wraps. The "Choose spec:" buttons sit on their own row.
+- Buff bar: a sharpening stone, weightstone, oil or poison button applies it to the right weapon in one click,
+  with no targeting cursor; its hover says which hand.
+- A setup with AoE ticked says it ranks by stat weights until an AoE sim exists: the slot panel reads "Rankings:
+  estimated from weights (no AoE sim yet)", `/prep setup` lists "AoE (weights, no sim yet)", and the AoE box's
+  hover says so.
+- `/prep debug` opens a window with the report already selected: press Ctrl+C and paste it into a bug report.
+  The report starts with Prepped's, SimGear's and the client's versions and your class, faction and level, says
+  where the class data came from, and keeps the first error with its stack trace. Chat gets one line instead of
+  twenty.
+- Sim rankings are rerun on the current item data for 18 specs (every simmed spec but Arms, Balance, Elemental,
+  Frost, Marksmanship and melee Survival). Most best sets are unchanged; a few rings and trinkets moved
+  (Affliction and Destruction take Channeler's Ring and Shadow Rune Band of Wizardry over Watcher's Signet of
+  Brilliance, Beast Mastery and Survival take Behemoth Bones, Holy and Discipline Uther's Strength), and Combat
+  takes Persuader over The Jaw Breaker.
+- Enhancement Shamans are planned no weapon stone, since Windfury takes the weapon.
+- Healers no longer plan Greater Arcane Elixir or Lobster Stew (spell damage only).
+- Prepped is on CurseForge only; the README no longer mentions Wago.
+
 ### Fixed
 
 - With sim rankings, an item the sim didn't test could be estimated from weights as better than the sim's BiS and
@@ -11,6 +72,27 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   estimate now reads no better than a tested one, and it lists after the items the sim tested at the same mark.
 - A ring or trinket's "Prepped's BiS" (the pick menu's first entry, and the panel's line under your pick) named
   the other item of the pair when you wore them swapped; it now names the item the panel's row shows.
+- BiS no longer puts two Watchers signets (or any two items of one unique-equipped ring or trinket group) in the
+  ring or trinket slots; the groups now come from the Forever client data.
+- Tier 0.5: Horde Paladins and Alliance Shamans now get their hand-in quests (Mokvar / Deliana): sources, to-dos
+  and the hand-in tooltip line. A piece with no known source no longer shows "nil: dungeon mobs". BiS no longer
+  mixes pieces from two reward packs of one hand-in quest.
+- Horde characters now see the Alterac Valley rewards both quartermasters sell (Don Julio's Band, The
+  Unstoppable Force, the AV tomes and more) as BiS candidates; they were treated as Stormpike-only.
+- On non-English clients the buff bar always asked for food, and other classes' set pieces could get upgrade
+  arrows (in bags on any client). Food is now found by spell ID and localized name, and class lines are read in
+  the client's language. Equip best no longer puts on another class's set piece.
+- Every Paladin libram scored 0 for Holy and Protection, so both were told to get Libram of Truth (which on
+  Forever only cheapens Purify and Cleanse). Each libram's Forever effect is now valued per spec (Prepped's
+  estimates; see data/Overrides.lua): Holy's BiS relic is Libram of Holy Alacrity, then Libram of Economy;
+  Protection's is Libram of Law, then Sentinel's Libram.
+- The same weapon in both hands (Grand Marshal's Dirk) keeps the second hand's to-do once you wear one.
+- A Hunter's bow, gun or crossbow had no enchant row, so ranged enchants read as done.
+- Saved settings now carry a schema version and upgrade through tested steps. A saved value that can't be read
+  goes back to its default instead of stopping Prepped loading, and chat names it. A saved spec Prepped no longer
+  knows falls back to your talents.
+- Without SimGear Forever, the hovers say whether it isn't installed or couldn't be read, and what to do. "No
+  gear data" names the class's backup addon and no longer says "Something went wrong".
 
 ## [0.13.0-beta] - 2026-12-09
 
