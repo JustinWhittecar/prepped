@@ -91,12 +91,18 @@ end
 -- with the client's own ITEM_CLASSES_ALLOWED, so any language). lines: the tooltip's left texts; nil
 -- (a bag item, Equip best) asks the game for them. Such an item can have stats the game reads, but it
 -- is never this character's gear.
+-- An item's "Classes:" never changes, so a bag item's tooltip is read once (classesSeen, until a full Core.changed), not on
+-- every refresh; a tooltip the game hasn't loaded yet (no lines) is read again next time.
+local classesSeen = {}
 function Core.otherClass(id, token, lines)
   local h = ns.db and ns.db.harvest and ns.db.harvest.records
   local r = (h and h[id]) or (ns.ForeverItemData and ns.ForeverItemData[id])
   local classes = r and r.classes
+  if not classes and not lines and classesSeen[id] then classes = classesSeen[id] end
   if not classes then
-    classes = ns.ForeverItems.classesFrom(lines or Core.tooltipLines(id), Core.classTokens(), ITEM_CLASSES_ALLOWED)
+    local read = lines or Core.tooltipLines(id)
+    classes = ns.ForeverItems.classesFrom(read, Core.classTokens(), ITEM_CLASSES_ALLOWED)
+    if not lines and #read > 0 then classesSeen[id] = classes or {} end
   end
   return classes ~= nil and next(classes) ~= nil and not classes[token]
 end
@@ -1441,7 +1447,7 @@ end
 Core.listeners = {}
 local pending = false
 function Core.changed(full)
-  if full then bisCache, itemsCache, setCache = {}, {}, {} end
+  if full then bisCache, itemsCache, setCache = {}, {}, {}; classesSeen = {} end
   if pending then return end
   pending = true
   C_Timer.After(0.3, function()

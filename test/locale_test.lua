@@ -116,6 +116,17 @@ restricted[head] = nil
 Core.changed(true); IT.reset()
 T.eq("equip best takes the druid's own", equipsHead(), true)
 
+-- A bag item's class line is read once, not on every refresh (classesSeen); a full refresh reads it again.
+local reads, plain = 0, _G.C_TooltipInfo.GetItemByID
+_G.C_TooltipInfo.GetItemByID = function(id) if id == head then reads = reads + 1 end return plain(id) end
+restricted[head] = "Klassen: Paladin"
+Core.changed(true)
+T.eq("first class check reads the tooltip", Core.otherClass(head, "DRUID"), true)
+Core.otherClass(head, "DRUID"); Core.otherClass(head, "DRUID")
+T.eq("later checks don't read it again", reads, 1)
+Core.changed(true); Core.otherClass(head, "DRUID")
+T.eq("a full refresh reads it again", reads, 2)
+
 _G.C_Container = container
 _G.ITEM_CLASSES_ALLOWED, _G.C_TooltipInfo = nil, nil
 arg = { [0] = testName }
