@@ -90,7 +90,7 @@ tabs; the window opens on the one you used last.
   default; it shows how many are your own picks).
 - **Display** (all characters): **Tracker** (Show tracker, Lock position, Size, Reset positions),
   **Buff bar** (Off, Dungeons and raids, Everywhere), **Item tooltips** (Prepped lines on item
-  tooltips, and Other setups only while Shift is held), **Alerts** (Chat alert when a BiS item
+  tooltips, and Other specs and setups only while Shift is held), **Alerts** (Chat alert when a BiS item
   drops), then About and **Restore defaults**.
 
 ## Commands
