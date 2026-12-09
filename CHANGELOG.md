@@ -2,7 +2,9 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
-## [Unreleased]
+## [0.12.1-beta] - 2026-12-08
+
+Names Prepped's BiS in the pick menu before the game has loaded the item.
 
 ### Fixed
 
