@@ -2,21 +2,33 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
-## [Unreleased]
+## [0.12.0-beta] - 2026-12-08
+
+Simulated rankings for every DPS spec, Feral bear tanks and Holy and Discipline Priests, a shorter
+slot panel header, and totem values for every Shaman spec.
 
 ### Added
 
-- Sim rankings for Holy and Discipline Priests, once their prepped-sim runs land: BiS, tooltips and
+- Sim rankings for every DPS spec: Arms and Fury Warriors; Assassination, Combat and Subtlety
+  Rogues; Affliction, Demonology and Destruction Warlocks; Arcane, Fire and Frost Mages; Shadow
+  Priests; Beast Mastery, Marksmanship and both Survival Hunters; Balance Druids; Elemental and
+  Enhancement Shamans; and Retribution Paladins join Feral cat. BiS, tooltips and the slot panel
+  rank their gear by a full combat simulation (prepped-sim, on wowsims Forever) and show each
+  item's difference from BiS in DPS. Rogues are simmed with Instant and Deadly Poison on their
+  weapons, alongside sharpening stones.
+- Sim rankings for Holy and Discipline Priests: BiS, tooltips and
   the slot panel rank healer gear by its effective healing per second against healing demand
   measured from UBRS boss kills, and show each item's difference from BiS in HPS ("-4.2 HPS vs
   BiS"). It is a model of healing against measured demand, not a full healing sim, and the
   rankings header says so. Holy ranks for the group healer, Discipline for the tank healer; a
   setup's "Tank" box switches it. Holy Paladins and Restoration Shamans and Druids keep SimGear's
   weights.
-- Sim rankings for Feral bear tanks, once its prepped-sim run lands: BiS, tooltips and the slot
+- Sim rankings for Feral bear tanks: BiS, tooltips and the slot
   panel rank bear gear by how much damage it takes (TMI) tanking a boss model built from UBRS boss
   kills, among sets that hold enough threat, and show each item's difference from BiS as "% less
-  damage taken". Gear whose set can't hold threat reads "Below floor". Protection Warriors and
+  damage taken". Gear whose set can't hold threat reads "Below floor". Boss swings are scaled to raid size
+  (1.68× a UBRS boss), which values Defense more: Feralheart Legguards, Defender's Grip Stabilizer
+  and Cloak of Warding make the bear's best set. Protection Warriors and
   Paladins keep SimGear's weights.
 
 ### Changed
