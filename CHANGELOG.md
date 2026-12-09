@@ -2,6 +2,23 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
+## [Unreleased]
+
+### Added
+
+- /prep debug: **Report a bug** gives a link to copy into your browser; it opens a GitHub bug report with your
+  versions, spec and the first error already filled in (#149).
+
+### Fixed
+
+Two fixes that shipped in 0.14.0-beta but were missing from its notes:
+
+- With sim rankings, an item the sim didn't test could be estimated from weights as better than the sim's BiS and
+  sort to the top of the pick menu (Feral: Heart of Wyrmthalak above Hand of Justice). An untested item's
+  estimate now reads no better than a tested one, and it lists after the items the sim tested at the same mark.
+- A ring or trinket's "Prepped's BiS" (the pick menu's first entry, and the panel's line under your pick) named
+  the other item of the pair when you wore them swapped; it now names the item the panel's row shows.
+
 ## [0.14.0-beta] - 2026-12-09
 
 The v1.0 review release: a tabbed options window, "% of BiS" on every tooltip line and slot panel cell,
