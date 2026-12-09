@@ -83,6 +83,7 @@ Tooltip.lua
 Loot.lua
 Sync.lua
 Setups.lua
+SavedVars.lua
 Core.lua
 ItemTooltip.lua
 BagArrows.lua

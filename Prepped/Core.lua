@@ -10,9 +10,8 @@ local LEVEL = 60
 local P = "|cff33ccffPrepped:|r "
 function Core.print(msg) print(P .. msg) end
 
--- Saved settings --------------------------------------------------------------------------------
-local DB_DEFAULTS = { showTracker = true, scale = 1, buffBar = "instances", tooltip = true }
-local CHAR_DEFAULTS = { collapsed = true, raidHours = 3, trackConsumables = true }
+-- Saved settings (SavedVars.lua: schema, migrations, defaults) ----------------------------------------
+local DB_DEFAULTS, CHAR_DEFAULTS = ns.SavedVars.DB_DEFAULTS, ns.SavedVars.CHAR_DEFAULTS
 
 local function defaults(t, d)
   for k, v in pairs(d) do if t[k] == nil then t[k] = v end end
@@ -31,29 +30,13 @@ function Core.restoreDefaults()
   Core.print("options restored to their defaults")
 end
 
+-- The saved globals, upgraded and checked: a value that can't be read goes back to its default, said in chat.
 local function initDB()
-  PreppedDB = PreppedDB or {}
-  PreppedCharDB = PreppedCharDB or {}
+  local notes
+  PreppedDB, PreppedCharDB, notes = ns.SavedVars.load(PreppedDB, PreppedCharDB)
   ns.db, ns.cdb = PreppedDB, PreppedCharDB
-  -- The buff bar was an on/off "in raids" check; now never / instances / always.
-  if ns.db.buffsRaid == false and ns.db.buffBar == nil then ns.db.buffBar = "never" end
-  ns.db.buffsRaid = nil
-  defaults(ns.db, DB_DEFAULTS)
-  defaults(ns.cdb, CHAR_DEFAULTS)
-  ns.cdb.groupSpec = ns.cdb.groupSpec or {} -- talent group -> SimGear spec, chosen or confirmed
-  ns.cdb.filters = ns.cdb.filters or {}     -- off by default, but for Jujus
-  -- Jujus are optional: left out until the player unticks them. The old forced "unconfirmed" goes.
-  ns.cdb.filters.unconfirmed = nil
-  if ns.cdb.filters.juju == nil then ns.cdb.filters.juju = true end
-  ns.db.buffsDungeon = nil -- the old dungeon check: 5-player dungeons now follow the buff bar setting
-  ns.cdb.consumables = ns.cdb.consumables or {} -- [spec][slot] = item ID, "class:<id>" (a class buff) or "none"
-  ns.cdb.weights = ns.cdb.weights or {} -- [spec] = "simgear" (nil), a preset id or "custom"
-  for spec, choice in pairs(ns.cdb.weights) do ns.cdb.weights[spec] = ns.Weights.migrate(choice) end
-  ns.cdb.customWeights = ns.cdb.customWeights or {} -- [spec] = { [stat] = AP units }
-  ns.cdb.picks = ns.cdb.picks or {} -- [spec][inventory slot] = item ID: your pick in place of Prepped's BiS
-  ns.cdb.setups = ns.cdb.setups or {} -- { id, name = equipment set, spec, weights }: Setups.lua
-  ns.Setups.migrate(ns.cdb.setups, function(spec) return ns.cdb.weights[spec] or "simgear" end)
-  ns.cdb.importedRaidReady = nil -- left by the Raid Ready import (gone)
+  local text = ns.SavedVars.noteText(notes)
+  if text then Core.print(text) end
 end
 
 -- Class data --------------------------------------------------------------------------------------
@@ -307,14 +290,35 @@ end
 -- The setup to score (Setups.lua): the equipment set you last equipped from the equipment manager or
 -- /equipset (ns.cdb.lastSetup, per character), while any of it is worn; else the gear decides. nil when
 -- nothing from any set is worn. Second result: why ("chosen", "worn" or "closest").
+-- Setups whose spec this version doesn't know (Core.knownSpec) are passed over.
 function Core.activeSetup()
-  return ns.Setups.current(ns.cdb.setups, equipSetMatch, ns.cdb.lastSetup)
+  local usable = {}
+  for _, st in ipairs(ns.cdb.setups) do if Core.knownSpec(st.spec) then usable[#usable + 1] = st end end
+  return ns.Setups.current(usable, equipSetMatch, ns.cdb.lastSetup)
+end
+
+-- Whether a saved spec key is one this class has now: in SimGear's spec list for the class and, once its
+-- data has loaded, with a weight set there. A key SimGear renamed or merged since it was saved isn't.
+-- Says so in chat, once a session per key.
+local unknownSaid = {}
+function Core.knownSpec(spec)
+  local token = classToken()
+  local listed = false
+  for _, s in ipairs(ns.Spec.specsOf(token)) do if s == spec then listed = true break end end
+  local d = listed and Core.data()
+  local known = listed and (not d or d.specs[spec] ~= nil)
+  if not known and spec and not unknownSaid[spec] then
+    unknownSaid[spec] = true
+    Core.print(("the saved spec %s isn't one Prepped knows now, so it goes by your talents (/prep spec to choose)."):format(tostring(spec)))
+  end
+  return known
 end
 
 -- The talent group's own spec (chosen, else detected), whatever setup is worn: spec, choices, reason.
+-- A chosen spec Prepped no longer knows falls back to detection.
 function Core.groupSpec()
   local chosen = ns.cdb.groupSpec[Core.talentGroup()]
-  if chosen then return chosen, nil, "chosen" end
+  if chosen and Core.knownSpec(chosen) then return chosen, nil, "chosen" end
   return Core.detectedSpec()
 end
 
@@ -1613,7 +1617,10 @@ function Core.harvest(from, to)
   h.records = h.records or {}
   h.build = select(1, GetBuildInfo())
   h.ranges = h.ranges or {}
-  h.ranges[#h.ranges + 1] = from .. "-" .. to
+  local range = from .. "-" .. to
+  local seen = false
+  for _, r in ipairs(h.ranges) do seen = seen or r == range end
+  if not seen then h.ranges[#h.ranges + 1] = range end
   local nextID, waiting, found, none = from, {}, 0, 0
   Core.harvesting = true
   Core.print(("harvest: asking the game about items %d-%d..."):format(from, to))
