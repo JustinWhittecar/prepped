@@ -180,6 +180,20 @@ do
   T.eq("consumables", table.concat(rows, " | "), "1 Steak food | 2 Sharp Stone weapon | 3 Weightstone weapon | 4 Oil weapon | 5 Rune potion")
 end
 
+-- A dual-wielder's off-hand row (offweapon) is a weapon buff to prepped-sim, listed once: a Rogue's Instant Poison on
+-- the main hand and Deadly Poison on the off hand come out in that order, each once.
+do
+  local instant = { id = 8928, name = "Instant Poison VI", family = "weapon", stats = {} }
+  local deadly = { id = 8985, name = "Deadly Poison IV", family = "weapon", stats = {} }
+  local deadlyOff = { id = 8985, name = "Deadly Poison IV", family = "offweapon", stats = {} }
+  local plan = { rows = { { slot = "weapon", item = instant }, { slot = "offweapon", item = deadlyOff } } }
+  local rows = {}
+  for _, c in ipairs(X.consumables(plan, { instant, deadly, deadlyOff }, function() return 0 end)) do
+    rows[#rows + 1] = c.id .. " " .. c.family
+  end
+  T.eq("consumables: off hand as weapon, once", table.concat(rows, " | "), "8928 weapon | 8985 weapon")
+end
+
 -- Enchants for the sim's enchant pass (spec §5 step 4): per slot, what Prepped's own enchant rules rank
 -- (Enchants.forSlot: rows worth nothing to the spec are left out), its default pick first. id is the
 -- SpellItemEnchantment effect (EnchantData's `enchant`), slot the candidate export's name.

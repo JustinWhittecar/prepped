@@ -841,7 +841,7 @@ local function buildOptions()
       if pts(e) > 0 or e.always then
         if e.family == "buff" then
           for _, k in ipairs(ns.Consumables.claims(e, rule)) do put(k, e) end
-        elseif e.family ~= "potion" then
+        elseif e.family ~= "potion" and e.family ~= "offweapon" then -- the off hand follows the weapon pick
           put(e.family, e)
         end
       end

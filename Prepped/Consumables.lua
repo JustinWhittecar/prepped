@@ -5,8 +5,10 @@ local Consumables = {}
 ns.Consumables = Consumables
 
 -- Families that hold one consumable at a time. extra: food with no Well Fed buff (Dragonbreath
--- Chili), so it sits beside the stat food instead of replacing it.
-local SINGLE = { "flask", "food", "extra", "weapon" }
+-- Chili), so it sits beside the stat food instead of replacing it. weapon: the main hand's temporary
+-- enchant (an oil, stone or poison); offweapon: a dual-wielder's off hand's, made by forSpec from the
+-- weapon entries (opts.offHand), picked with the weapon pick.
+local SINGLE = { "flask", "food", "extra", "weapon", "offweapon" }
 Consumables.SINGLE = SINGLE
 
 -- Counts are for a prog night, where wipes are expected: a boss pull every MINUTES_PER_PULL minutes
@@ -26,14 +28,21 @@ end
 -- A buff that stays through death: flasks and Forever's foods (persists, from the client's
 -- death-persistent attribute) and weapon oils and stones (an enchant on the item, not an aura).
 local function persists(entry)
-  return entry.persists == true or entry.family == "weapon"
+  return entry.persists == true or entry.family == "weapon" or entry.family == "offweapon"
+end
+
+-- The key a buff's state is read under in opts.auras: the item ID, but an off-hand weapon buff has its own (the
+-- same stone can be on one hand and not the other).
+function Consumables.auraKey(entry)
+  if entry.family == "offweapon" then return "off:" .. entry.id end
+  return entry.id
 end
 
 local function newRow(entry, slot, opts)
   local row = { slot = slot, item = entry, have = 0, points = 0, max = 0, need = 0 }
   if opts.auras then
     -- In a raid: the buff is up or it isn't; an unreadable one is left out of the score.
-    local up = opts.auras[entry.id]
+    local up = opts.auras[Consumables.auraKey(entry)]
     if up == "unknown" then
       row.unknown = true
     else
@@ -45,7 +54,10 @@ local function newRow(entry, slot, opts)
     -- By duration; a buff lost on death also once per pull, since on prog each wipe takes one.
     row.need = math.ceil(opts.raidHours * 3600 / entry.duration)
     if not persists(entry) then row.need = math.max(row.need, opts.pulls) end
-    row.have = opts.stock[entry.id] or 0
+    -- Two rows of one item (the same stone on each hand) share its stock: the first row takes what it needs.
+    local left = opts.left or {}
+    row.have = left[entry.id] or opts.stock[entry.id] or 0
+    left[entry.id] = row.have - math.min(row.have, row.need)
     row.max = opts.score(entry.stats)
     row.points = row.max * math.min(row.have, row.need) / row.need
   end
@@ -59,25 +71,34 @@ local function excluded(e, opts)
   return e.source ~= nil and opts.filters ~= nil and opts.filters[e.source] == true
 end
 
--- The best entry of a single family, or the player's pick ("none" = nothing).
+-- The hand an entry's `hand` (Rogue poisons: Instant on the main hand, Deadly on the off hand) prefers on a tie.
+local HAND = { weapon = "main", offweapon = "off" }
+
+-- The best entry of a single family, or the player's pick ("none" = nothing). The off hand follows the weapon
+-- pick when the picked item fits it. An `always` entry (a poison no sim weighs yet) is planned under the floor.
 local function single(family, opts)
-  local pick = opts.picks and opts.picks[family]
+  local picks = opts.picks or {}
+  local pick = picks[family]
+  if pick == nil and family == "offweapon" then pick = picks.weapon end
   if pick == "none" then return nil end
+  local function prefers(e) return e.hand ~= nil and e.hand == HAND[family] end
   local target, best, bestOwned
   for _, e in ipairs(opts.catalog) do
     if e.family == family then
       if e.id == pick then return e end
       local pts = opts.score(e.stats)
       local owned = (opts.stock[e.id] or 0) > 0
-      -- More points (rounded, Rank.round); on a tie what you own, then the lower item ID (Rank.ahead).
+      -- More points (rounded, Rank.round); on a tie the entry made for this hand, then what you own, then the
+      -- lower item ID (Rank.ahead).
       local better = not best
       if not better then
         local rp, rb = ns.Rank.round(pts), ns.Rank.round(best)
         if rp ~= rb then better = rp > rb
+        elseif prefers(e) ~= prefers(target) then better = prefers(e)
         elseif owned ~= bestOwned then better = owned
         else better = ns.Rank.lowerID(e.id, target.id) end
       end
-      if not excluded(e, opts) and pts >= (opts.floor or 0) and better then
+      if not excluded(e, opts) and (pts >= (opts.floor or 0) or e.always) and better then
         target, best, bestOwned = e, pts, owned
       end
     end
@@ -242,23 +263,34 @@ end
 -- spec's form, nil outside forms), weapon ({ edge = "sharp" | "blunt" | nil, twoHand, speed? }: the worn
 -- weapon; a stone with another edge is left out, an unknown edge keeps both), unavailable ({[itemID] = true}),
 -- class (class token: an entry with `classes` is only for those classes), statAs ({[stat] = stat}: a school
--- SimGear has no stat for, scored as another for this spec; the entry still blocks its own school).
+-- SimGear has no stat for, scored as another for this spec; the entry still blocks its own school), offHand
+-- ({ edge, speed? }: a weapon in the off hand, nil for none; never in a form), noWeapon (the spec's own imbue fills
+-- the slot: no weapon buff at all).
 -- A weapon entry's flat `damage` becomes stats here: attack power in a form, else DPS on the weapon's hand.
+-- A class imbue (`imbue`: Rogue poisons) open to the class takes the slot from every other weapon buff. Each weapon
+-- entry open for the off hand gets an `offweapon` copy, its damage as off-hand DPS.
 -- Returns new entries where anything changes; the catalog is never written.
 function Consumables.forSpec(catalog, opts)
   local role, also, extra = opts.role, opts.also, opts.extra or {}
   local weapon = opts.weapon or {}
-  local out = {}
+  local offHand = not opts.formAP and opts.offHand or nil
+  local out, offs = {}, {}
+  local imbued = false
+  for _, e in ipairs(catalog) do
+    if e.family == "weapon" and e.imbue and e.classes and opts.class and e.classes[opts.class]
+      and not (opts.unavailable and opts.unavailable[e.id]) then imbued = true end
+  end
   for _, e in ipairs(catalog) do
     local open = not e.roles or e.roles[role] or (also and e.roles[also])
     local classOK = not (e.classes and opts.class and not e.classes[opts.class])
     if not classOK then open = false end
-    if opts.unavailable and opts.unavailable[e.id] then
-      open = false
-    elseif open and e.edge and weapon.edge and e.edge ~= weapon.edge then
-      open = false
-    end
-    if open and opts.statAs then
+    if e.family == "weapon" and (opts.noWeapon or (imbued and not e.imbue)) then open = false end
+    if e.imbue and not (opts.class and e.classes and e.classes[opts.class]) then open = false end -- the class's own only
+    if opts.unavailable and opts.unavailable[e.id] then open = false end
+    -- Open to the spec, before the hands: a stone with the other edge is left out of that hand only.
+    local any = open
+    if open and e.edge and weapon.edge and e.edge ~= weapon.edge then open = false end
+    if any and opts.statAs then
       local renamed
       for k in pairs(e.stats or {}) do if opts.statAs[k] then renamed = true end end
       if renamed then
@@ -271,6 +303,13 @@ function Consumables.forSpec(catalog, opts)
         end
         e = c
       end
+    end
+    if any and e.family == "weapon" and offHand and not (e.edge and offHand.edge and e.edge ~= offHand.edge) then
+      local c = copyOf(e)
+      c.family, c.stats = "offweapon", {}
+      for k, v in pairs(e.stats or {}) do c.stats[k] = v end
+      if e.damage then c.stats.OffHandDps = (c.stats.OffHandDps or 0) + e.damage / (offHand.speed or SPEED.oneHand) end
+      offs[#offs + 1] = c
     end
     if open then
       if e.damage then
@@ -303,6 +342,7 @@ function Consumables.forSpec(catalog, opts)
       out[#out] = c
     end
   end
+  for _, c in ipairs(offs) do out[#out + 1] = c end
   return out
 end
 
@@ -326,16 +366,24 @@ function Consumables.plan(opts)
       if pts > top then top = pts end
     end
   end
-  opts = setmetatable({ floor = top * Consumables.FLOOR, pulls = opts.pulls or Consumables.pulls(opts.raidHours or 0) },
-    { __index = opts })
+  opts = setmetatable({ floor = top * Consumables.FLOOR, pulls = opts.pulls or Consumables.pulls(opts.raidHours or 0),
+    left = {} }, { __index = opts })
   local function add(row)
     plan.rows[#plan.rows + 1] = row
     plan.have = plan.have + row.points
     plan.bis = plan.bis + row.max
   end
+  local byItem = {}
   for _, family in ipairs(SINGLE) do
     local e = single(family, opts)
-    if e then add(newRow(e, family, opts)) end
+    if e then
+      local row = newRow(e, family, opts)
+      -- The same item on both hands: the main hand's row shows only the share it takes, the rest is the off hand's.
+      local first = byItem[e.id]
+      if first and not opts.auras then first.have = math.min(first.have, first.need) end
+      byItem[e.id] = byItem[e.id] or row
+      add(row)
+    end
   end
   -- A class buff planned is reported, not a row: nothing to buy, and no points either way.
   plan.classBuffs = {}
