@@ -203,6 +203,17 @@ T.eq("provenance", S.provenance(run), "Rankings: wowsims/forever v1.0.25, run 20
 T.eq("provenance without a run", S.provenance(nil), "Rankings: estimated from weights")
 T.eq("short provenance", S.provenanceShort(run), "wowsims v1.0.25 · 2026-12-06 · Pre-raid")
 T.eq("short provenance without a run", S.provenanceShort(nil), "Rankings: estimated from weights")
+-- prepped-sim#26: a run names the prepped-sim commit that made it (pipeline). The reader goes by field name, so the
+-- new field changes nothing a player sees.
+local stamped = {}
+for k, v in pairs(run) do stamped[k] = v end
+stamped.pipeline = "9ab4cb5f0e1d2c3b4a5968778695a4b3c2d1e0f9"
+T.eq("provenance ignores pipeline", S.provenance(stamped), S.provenance(run))
+T.eq("short provenance ignores pipeline", S.provenanceShort(stamped), S.provenanceShort(run))
+T.eq("best ignores pipeline", S.best(stamped), S.best(run))
+local stampedAll = { FERAL_CAT = { preraid = { single = stamped } } }
+T.eq("a stamped run reads", S.run(stampedAll, "FERAL_CAT"), stamped)
+T.eq("a stamped spec has a run", S.has(stampedAll, "FERAL_CAT"), true)
 -- A preset or Custom weights chosen for a simmed spec set the sim aside, and the header says so.
 T.eq("provenance set aside", S.provenance(nil, "MythicSim"), "Rankings: estimated from MythicSim weights (sim set aside)")
 

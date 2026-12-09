@@ -9,7 +9,8 @@ local LIST = { [12] = 11, [14] = 13 }
 -- A ring's or trinket's other slot.
 local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
--- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, enchants, consumables, estimated }), or nil
+-- A spec's run ({ upstream, run, seed, tier, encounter, dps, cases, slots, enchants, consumables, estimated;
+-- pipeline, the prepped-sim commit that made it, read by no code here }), or nil
 -- when the sim has none. tier and encounter default to Pre-raid, single target. A healer run (role "healer") is keyed
 -- by its healing-demand profile ("tank", "group") in place of the encounter, and has hps in place of dps. class (the
 -- player's class token): a run that names a class is that class's only, since HOLY and RESTORATION are two classes'
