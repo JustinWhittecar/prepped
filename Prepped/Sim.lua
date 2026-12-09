@@ -401,8 +401,10 @@ end
 -- BiS from the sim: best (a case's best set, { [inv] = id }) with picks ({ [inv] = id }) over it, as Bis.pick's
 -- locked items. items: { [id] = { slot } }. hidden(id): true for an item the player's filters hide (the reference
 -- case stands in for a filter combination no case lists), left for the weights to fill. Returns locked and fromSim
--- ({ [inv] = true }: the sim's slots).
-function Sim.locked(best, picks, items, hidden)
+-- ({ [inv] = true }: the sim's slots). unique ({ [id] = group }: unique-equipped groups): the sim's items that would
+-- make two of a group are left out too (a best set from before prepped-sim knew the groups can hold two Watchers
+-- signets, issue #83), all of them when only the sim holds the group, so weights fill those slots with one.
+function Sim.locked(best, picks, items, hidden, unique)
   local locked, fromSim = {}, {}
   for inv, id in pairs(best or {}) do
     if not (hidden and hidden(id)) then locked[inv], fromSim[inv] = id, true end
@@ -415,6 +417,20 @@ function Sim.locked(best, picks, items, hidden)
   end
   if picks and picks[17] and fromSim[16] and twoHand(locked[16]) then locked[16], fromSim[16] = nil, nil end
   if picks and picks[16] and twoHand(picks[16]) and fromSim[17] then locked[17], fromSim[17] = nil, nil end
+  if unique then
+    local held, count = {}, {} -- per group: held by a pick; locked items in it
+    for inv, id in pairs(locked) do
+      local g = unique[id]
+      if g then
+        count[g] = (count[g] or 0) + 1
+        if not fromSim[inv] then held[g] = true end
+      end
+    end
+    for inv, id in pairs(locked) do
+      local g = unique[id]
+      if g and fromSim[inv] and (held[g] or count[g] > 1) then locked[inv], fromSim[inv] = nil, nil end
+    end
+  end
   return locked, fromSim
 end
 

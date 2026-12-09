@@ -196,15 +196,6 @@ ns.SetBonusOverrides = {
   [142] = { [3] = { ap = { FERAL_CAT = 90 } } },
 }
 
--- Unique-equipped groups: at most one item of each in BiS. { [item] = group }.
--- "Unique-Equipped: Undermine Trinkets (1)" on all four Pix Xizzix trinkets (seen in game, Raid Ready mocks).
-ns.UniqueEquipped = {
-  [272437] = "Undermine Trinkets", -- Adaptive Combat Assistant
-  [272438] = "Undermine Trinkets", -- Weakness Analyzer
-  [272439] = "Undermine Trinkets", -- Serenity Field
-  [272440] = "Undermine Trinkets", -- Defender's Grip Stabilizer
-}
-
 -- Forms that turn flat weapon damage into attack power: { [spec] = AP per point of weapon damage }
 -- (Effects.formEnchants for Impact and Striking, Consumables.forSpec for stones). Combat log
 -- 2026-11-29: a Dense Weightstone (+8 damage) on Unyielding Maul raised Cat Form AP 1467 -> 1579, +112,

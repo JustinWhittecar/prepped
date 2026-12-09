@@ -233,6 +233,19 @@ T.eq("without the rule both go in", (bis[13] and bis[13].id or 0) + (bis[14] and
 bis = B.pick({ items = trinkets, weightSet = CAT, unique = { [801] = "Undermine Trinkets", [802] = "Undermine Trinkets" } })
 T.eq("best of the group", bis[13] and bis[13].id, 801)
 T.eq("next item outside it", bis[14] and bis[14].id, 803)
+-- The Watchers signets (issue #83), with the groups Prepped ships (data/UniqueEquipped.lua): a spec whose top two
+-- rings are Warden's and Watcher's gets Warden's plus the best ring outside the group.
+do
+  local U = T.load({}, "data/UniqueEquipped.lua").UniqueEquipped
+  local rings = {
+    [275981] = item("INVTYPE_FINGER", { Agility = 20 }, { name = "Warden's Signet of Ferocity" }),
+    [275976] = item("INVTYPE_FINGER", { Agility = 18 }, { name = "Watcher's Signet of Ferocity" }),
+    [18821] = item("INVTYPE_FINGER", { Agility = 10 }, { name = "Quick Strike Ring" }),
+  }
+  bis = B.pick({ items = rings, weightSet = CAT, unique = U })
+  T.eq("Warden's Signet", bis[11] and bis[11].id, 275981)
+  T.eq("not Watcher's beside it", bis[12] and bis[12].id, 18821)
+end
 
 -- Your picks (opts.locked = { [inv] = id }): a slot you pin takes that item whatever its score or the
 -- filters, and is marked locked. The pair's other slot takes the best other item; the set pass never

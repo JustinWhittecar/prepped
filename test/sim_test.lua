@@ -99,6 +99,24 @@ T.eq("others kept", locked[11], 301)
 locked = S.locked(best, { [11] = 302 }, items)
 T.eq("picked ring drops the same ring from the other slot", locked[12], nil)
 T.eq("picked ring kept", locked[11], 302)
+-- Unique-equipped groups (unique: { [id] = group }, issue #83): a best set from before the rule can wear two of a
+-- group (Watcher's and Warden's Signet). The sim's items that break a group are left out, so weights fill those
+-- slots with the best of the group and the best ring outside it. A pick holds its group: the sim's item gives way.
+local ringBest = { [1] = 101, [11] = 275976, [12] = 275981 } -- Watcher's and Warden's Signet of Ferocity
+local watchers = { [275976] = 710, [275981] = 710, [275968] = 710 }
+locked, fromSim = S.locked(ringBest, {}, items, nil, watchers)
+T.eq("unique: both signets left out (ring 1)", locked[11], nil)
+T.eq("unique: both signets left out (ring 2)", locked[12], nil)
+T.eq("unique: not the sim's", fromSim[11] == nil and fromSim[12] == nil, true)
+T.eq("unique: other slots kept", locked[1], 101)
+locked, fromSim = S.locked(ringBest, { [11] = 275968 }, items, nil, watchers)
+T.eq("unique: picked signet kept", locked[11], 275968)
+T.eq("unique: the sim's signet gives way to it", locked[12], nil)
+locked = S.locked({ [11] = 275976, [12] = 301 }, {}, items, nil, watchers)
+T.eq("unique: one of a group is fine", locked[11], 275976)
+T.eq("unique: beside a ring outside it", locked[12], 301)
+locked = S.locked(ringBest, {}, items)
+T.eq("unique: no groups, no change", locked[12], 275981)
 
 -- Points for Bis.pick from the sim (Equip best, the pick menu): the best set's DPS plus the item's difference from
 -- the case's best item in its slot, a tie counting as 0; twice the DPS for a two-hander, which fills both hands.

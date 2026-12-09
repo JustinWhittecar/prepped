@@ -91,6 +91,20 @@ rows = {}
 for _, c in ipairs(cands) do rows[#rows + 1] = c.id .. " twoHand=" .. tostring(c.twoHand) .. " setID=" .. tostring(c.setID) end
 T.eq("groups", table.concat(rows, " | "), "402 twoHand=nil setID=77 | 401 twoHand=true setID=nil")
 
+-- Its unique-equipped group (opts.unique, issue #83), so prepped-sim's search never wears two of one.
+cands = X.candidates(ns.Bis, {
+  items = {
+    [275981] = item("Warden's Signet of Ferocity", "INVTYPE_FINGER", { Agility = 20 }),
+    [275976] = item("Watcher's Signet of Ferocity", "INVTYPE_FINGER", { Agility = 18 }),
+    [18821] = item("Quick Strike Ring", "INVTYPE_FINGER", { Agility = 10 }),
+  },
+  weightSet = CAT,
+  unique = { [275981] = 710, [275976] = 710 },
+})
+rows = {}
+for _, c in ipairs(cands) do rows[#rows + 1] = c.id .. " unique=" .. tostring(c.unique) end
+T.eq("unique groups", table.concat(rows, " | "), "275981 unique=710 | 275976 unique=710 | 18821 unique=nil")
+
 -- Every filter that hides an item, not just the first: a reputation recipe that binds on pickup is both.
 cands = X.candidates(ns.Bis, {
   items = {

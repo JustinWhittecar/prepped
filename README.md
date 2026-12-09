@@ -252,5 +252,7 @@ maintainers and aren't in the in-game help:
 4. Run `./run_tests.sh` and commit.
 
 Other tools: `tools/build_lists.py` regenerates `data/Lists.lua` from cMaNGOS,
+`tools/build_unique.py` regenerates `data/UniqueEquipped.lua` (unique-equipped groups) from wowsims/forever's item
+database,
 `tools/smoke.lua` loads the whole addon against stubbed WoW API calls, and `tools/simgear_crafted.lua`
 lists SimGear's crafted items.
