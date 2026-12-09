@@ -30,10 +30,7 @@ local function onRefresh()
   ns.cdb.sync = Sync.build({ at = time(), spec = active, specs = specs, measured = measured, cons = cons,
     owned = owned, previous = prev })
 end
-table.insert(Core.listeners, function()
-  local ok, err = pcall(onRefresh)
-  if not ok then Core.lastError = err end
-end)
+table.insert(Core.listeners, function() Core.try(onRefresh) end)
 
 -- Loot alert: off unless chosen (options window), chat only.
 local seen = {}

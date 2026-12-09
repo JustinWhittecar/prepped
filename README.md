@@ -207,7 +207,8 @@ When that version isn't `tools/simgear-pin.txt`'s, the workflow:
    `Interface/AddOns`;
 2. runs `tools/simgear_update.sh <version> <dir> <report.md>`, which copies the vendored files into
    `Prepped/vendor/SimGear/` (the list is in the script and in that folder's README; SimGear's
-   `data/enchants.lua` becomes `EnchantData.lua`), sets `PIN` in `tools/build_backup.lua`, bumps the
+   `data/enchants.lua` becomes `EnchantData.lua`), sets `PIN` in `tools/build_backup.lua` and
+   `Prepped/SimGearPin.lua` (the "tested with" version `/prep debug` prints), bumps the
    pin, rebuilds the backup data addons, and runs `./run_tests.sh` against the download and with
    `PREPPED_TEST_DATA=backup`, `test/backup_test.lua`, and the smoke run for every class;
 3. all green: pushes `simgear/<version>` and opens a pull request into the branch it ran on (`main`

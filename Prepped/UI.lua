@@ -999,27 +999,48 @@ local function slashTaken(cmd)
   end
 end
 
-local function debug()
+-- A game call that may be missing or fail on this client: its first result, or nil.
+local function ask(fn, ...)
+  if not fn then return nil end
+  local ok, r = pcall(fn, ...)
+  if ok then return r end
+end
+
+-- What /prep debug reports (Report.lines): versions, client, character, data source, spec, the
+-- scored slots and the first error with its stack.
+function UI.debugInfo()
   local v = Core.view
   local d, problem = Core.data()
-  Core.print("class data: " .. (d and "loaded" or ("missing (" .. tostring(problem) .. ")")))
-  if d and d.snapshot then
-    Core.print("from the backup copy: SimGear " .. tostring(d.snapshot.simgearVersion) .. ", built " .. tostring(d.snapshot.built)
-      .. " (live read: " .. tostring(d.liveProblem) .. ")")
-  end
-  if v then
-    Core.print("spec " .. tostring(v.spec) .. " · talent group " .. Core.talentGroup() .. " · instance " .. tostring(v.instance))
-    local r = v.readiness
-    if r and r.pct then
-      Core.print(string.format("readiness %.1f%% (gear %s, enchants %s, consumables %s)", r.pct * 100,
-        r.gear and pct(r.gear) or "-", r.enchants and pct(r.enchants) or "-", r.consumables and pct(r.consumables) or "-"))
+  local meta = C_AddOns and C_AddOns.GetAddOnMetadata
+  local version, build, _, interface = nil, nil, nil, nil
+  if GetBuildInfo then version, build, _, interface = GetBuildInfo() end
+  local className, classToken = nil, nil
+  if UnitClass then className, classToken = UnitClass("player") end
+  local spec, _, why = nil, nil, nil
+  local okSpec = pcall(function() spec, _, why = Core.spec() end)
+  local setup = okSpec and ask(Core.activeSetup)
+  local rows = {}
+  for inv = 1, 19 do
+    local row = v and v.rows and v.rows[inv]
+    if row then
+      rows[#rows + 1] = { slot = Core.SLOT_NAME[inv] or tostring(inv), name = row.bis.item.name or row.bis.id, id = row.bis.id,
+        pct = row.pct }
     end
-    for inv, row in pairs(v.rows or {}) do
-      Core.print(string.format("  %s: BiS %s (%d), you %d%%", Core.SLOT_NAME[inv], row.bis.item.name or row.bis.id, row.bis.id,
-        math.floor(row.pct * 100 + 0.5)))
-    end
   end
-  if Core.lastError then Core.print("last error: " .. tostring(Core.lastError)) end
+  return {
+    prepped = ask(meta, ADDON, "Version"), simgear = ask(meta, "SimGearForever", "Version"), pin = ns.SIMGEAR_PIN,
+    client = { version = version, build = build, interface = interface, locale = ask(GetLocale) },
+    class = className, classToken = classToken, faction = ask(UnitFactionGroup, "player"), level = ask(UnitLevel, "player"),
+    data = { loaded = d ~= nil, problem = problem, generated = d and d.generated, snapshot = d and d.snapshot,
+      liveProblem = d and d.liveProblem },
+    spec = spec, specWhy = why, weights = spec and okSpec and ask(Core.weightChoice, spec), group = ask(Core.talentGroup),
+    setup = setup and setup.name, instance = v and v.instance,
+    readiness = v and v.readiness, rows = rows, errors = Core.errors,
+  }
+end
+
+local function debug()
+  for _, line in ipairs(ns.Report.lines(UI.debugInfo())) do Core.print(line) end
 end
 
 -- /prep weights: the spec's weights in use, in AP units. /prep weights <stat> <value>: set one in

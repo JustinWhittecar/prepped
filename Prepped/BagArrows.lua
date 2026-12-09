@@ -67,6 +67,5 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
-  local ok, err = pcall(function() if not baganator() then blizzard() end end)
-  if not ok then Core.lastError = err end
+  Core.try(function() if not baganator() then blizzard() end end)
 end)

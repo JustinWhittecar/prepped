@@ -90,8 +90,8 @@ local function result(spec, id, link, lines, choice, pkey, setName)
   local key = (link and ns.Stats.linkSuffix(link)) and link or id
   if not lines then key = "bag:" .. key end
   if bySpec[key] == nil then
-    local ok, r = pcall(IT.evaluate, spec, id, link, lines, choice, pkey, setName)
-    if not ok then Core.lastError = r; r = SKIP end
+    local ok, r = Core.try(IT.evaluate, spec, id, link, lines, choice, pkey, setName)
+    if not ok then r = SKIP end
     bySpec[key] = r
   end
   return bySpec[key]
@@ -227,8 +227,7 @@ IT.addLines = addLines
 
 if TooltipDataProcessor and Enum and Enum.TooltipDataType then
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-    local ok, err = pcall(addLines, tooltip, data)
-    if not ok then Core.lastError = err end
+    Core.try(addLines, tooltip, data)
   end)
 end
 
