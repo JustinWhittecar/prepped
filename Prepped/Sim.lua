@@ -122,8 +122,12 @@ local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 
 --   short     the legend item in the slot panel's header, where legend is too long to fit; nil: legend
 --   provenance(run)   About's and the legend hover's words after the tier; nil: DPS's
 --   gainWords an upgrade's gain in words after its share ("2% less damage taken"); nil: the share and the unit
+--   share     the slot panel's cells and the enchant rows read as a share of BiS ("98%", Sim.shareText) like the
+--             tooltip, with the TMI kept to the legend hover (#79); nil: as differences
+--   worse, better   the tooltip's and the detail's words for an item below or above its target ("more damage taken")
 -- A tank's run (milestone 4, "tmi"): lower TMI is better, so prepped-sim's differences are the best set's TMI minus
--- the item's (negative takes more damage) and read as a share of the best set's TMI: "% less damage taken".
+-- the item's (negative takes more damage), and a share of BiS is 100% less the item's extra TMI as a share of the best
+-- set's TMI.
 Sim.METRICS = {
   dps = {
     unit = "DPS", field = "dps", relative = true, legend = "% DPS vs BiS",
@@ -145,14 +149,15 @@ Sim.METRICS = {
     end,
   },
   tmi = {
-    unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken",
-    legend = "% less damage taken vs BiS", short = "% less dmg taken",
-    legendHelp = "% less damage taken vs BiS: the worn item's difference in TMI (a measure of the damage spikes a tank "
-      .. "takes, net of healing; lower is better) from the slot's BiS, as a share of the best set's TMI, with the rest of "
-      .. "the best set equipped, tanking a boss model built from UBRS boss kills. Sets under the threat floor (the threat "
-      .. "needed to stay ahead of the top DPS in those kills) are never ranked: \"Below floor\". ≈ BiS: within the "
-      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness "
-      .. "gain (green) is in weight points, as Prep % is.",
+    unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken", share = true,
+    worse = "more damage taken", better = "less damage taken",
+    legend = "% of BiS",
+    legendHelp = "% of BiS: the worn item against the slot's BiS, with the rest of the best set on, tanking a boss built "
+      .. "from UBRS boss kills: 100% less its extra TMI (a measure of the damage spikes a tank takes, net of healing; "
+      .. "lower is better) as a share of the best set's TMI. 93% means 7% worse: more damage taken. Low threat: a set "
+      .. "that can't hold threat over the top DPS in those kills isn't ranked. ≈ BiS: within the sim's noise of the "
+      .. "best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness gain (green) is in "
+      .. "weight points, as Prep % is.",
     provenance = function(run)
       local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (UBRS boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
@@ -174,14 +179,28 @@ function Sim.best(run)
   return run and run[Sim.metric(run).field]
 end
 
--- A difference against BiS. In a relative metric (DPS, a tank's TMI) a share of the best set's figure (best):
--- "-1.5%", "~-3%" (whole percent) estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole)
--- estimated. "≈ BiS" for a tie either way. run: whose metric (none: DPS). belowFloor: a tank's item under the threat
--- floor (Sim.versus), never ranked: "Below floor".
+-- An item as a share of BiS on the best set's figure (best), (best + diff) / best: "98%", "~97%" estimated from weights.
+-- The tooltip's scale for every metric (#81, owner 2026-12-09). Whole percent; one decimal where whole would read 100%
+-- for an item that isn't its BiS ("99.8%"), and never 100% itself ("99.9%", "100.1%"). Never below 0%.
+function Sim.shareText(diff, best, estimated)
+  local x = math.max((best + diff) / best * 100, 0)
+  local s = tostring(math.floor(x + 0.5))
+  if s == "100" and diff ~= 0 then
+    s = string.format("%.1f", diff < 0 and math.min(x, 99.9) or math.max(x, 100.1))
+  end
+  return (estimated and "~" or "") .. s .. "%"
+end
+
+-- An item's slot panel cell against BiS. A share metric's (a tank's TMI) is its share of BiS (Sim.shareText). Any
+-- other relative metric (DPS) a difference as a share of the best set's figure (best): "-1.5%", "~-3%" (whole percent)
+-- estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS" for a tie either
+-- way. run: whose metric (none: DPS). belowFloor: a tank's item under the threat floor (Sim.versus), never ranked:
+-- "Low threat".
 function Sim.text(diff, best, tie, estimated, run, belowFloor)
-  if belowFloor then return "Below floor" end
+  if belowFloor then return "Low threat" end
   if tie then return "≈ BiS" end
   local m = Sim.metric(run)
+  if m.share then return Sim.shareText(diff, best, estimated) end
   if not m.relative then return estimated and ("~" .. signed(whole(diff), m.unit)) or signed(diff, m.unit) end
   local x = diff / best * 100
   if estimated then return "~" .. pct(whole(x)) end
@@ -353,9 +372,16 @@ function Sim.enchants(run, inv)
 end
 
 -- An enchant's gain as the Enchants rows word it: "+6.2 DPS", "≈ 0 DPS" for a tie, "~+6 DPS" (whole) estimated; in
--- the run's unit (a tank's "+31 TMI": TMI taken off). run: whose metric (none: DPS).
+-- the run's unit. A share metric's (a tank's) as a share of the best set's figure, like its cells: "+1.6%", "≈ 0%",
+-- "~+3%" (TMI taken off). run: whose metric (none: DPS).
 function Sim.enchantText(gain, tie, estimated, run)
-  local unit = Sim.metric(run).unit
+  local m = Sim.metric(run)
+  if m.share then
+    if tie then return "≈ 0%" end
+    local x = gain / Sim.best(run) * 100
+    return estimated and ("~" .. pct(whole(x))) or pct(x)
+  end
+  local unit = m.unit
   if tie then return "≈ 0 " .. unit end
   if estimated then
     local whole = math.floor(math.abs(gain) + 0.5) * (gain < 0 and -1 or 1)

@@ -91,7 +91,7 @@ T.eq("panel: a tie", head.simHow, "≈ BiS, -1.1 HPS")
 panel = SP.build({ state = {}, slotData = { bis = { [1] = b(101, "Halo", 40) }, worn = {}, total = 200 } })
 T.eq("panel: unsimmed healer", panel.provenance, "Rankings: estimated from weights")
 
--- Tooltip: the item's HPS difference from BiS and, for an upgrade, the HPS it gains over what you wear.
+-- Tooltip: the item as a share of BiS on the best set's HPS ((hps + diff) / hps, #81) and, for an upgrade, the HPS it gains over what you wear.
 local TT = ns.Tooltip
 local sim = { run = group, perPoint = 0.2 }
 local function eval(id, points, wornID, wornPts)
@@ -99,13 +99,13 @@ local function eval(id, points, wornID, wornPts)
     wornIDs = { [1] = wornID }, places = { { inv = 1, points = points, worn = id == wornID or nil } } })
 end
 local r = eval(103, 39, 104, 30)
-T.eq("tooltip: tie upgrade", TT.line(nil, r, "^ "), "^ Prepped: ≈ BiS (-1.1 HPS) · +4.2 HPS")
+T.eq("tooltip: tie upgrade", TT.line(nil, r, "^ "), "^ Prepped: ≈ BiS · +4.2 HPS")
 r = eval(104, 30, 999, 10) -- worn: unranked, estimated (10 - 40) * 0.2 = -6 HPS
-T.eq("tooltip: upgrade", TT.line(nil, r, "^ "), "^ Prepped: -4.2 HPS vs BiS · +1.8 HPS")
+T.eq("tooltip: upgrade", TT.line(nil, r, "^ "), "^ Prepped: 99% of BiS · +1.8 HPS")
 r = eval(104, 30, 104, 30)
-T.eq("tooltip: worn", TT.line(nil, r), "Prepped: -4.2 HPS vs BiS · worn")
+T.eq("tooltip: worn", TT.line(nil, r), "Prepped: 99% of BiS · worn")
 r = eval(999, 20, 104, 30) -- (20 - 40) * 0.2 = -4 HPS, estimated
-T.eq("tooltip: estimated", TT.line(nil, r), "Prepped: ~-4 HPS vs BiS (estimated from weights)")
+T.eq("tooltip: estimated", TT.line(nil, r), "Prepped: ~99% of BiS (estimated from weights)")
 
 -- The run a setup reads (Core's weight set): a healer spec with healer runs reads its profile's (the setup's
 -- healProfile, else the spec's default); any other its AoE switch's run. The setup row's switch says which it is.

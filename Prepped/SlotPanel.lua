@@ -101,7 +101,7 @@ function SlotPanel.pairedFor(list, worn, inv)
 end
 
 -- With sim rankings (sim = { run, perPoint }): the worn item's difference from the target in the run's metric: DPS
--- as % of the best set's DPS, a healer's HPS as it is (Sim.text). Sets r.simDiff, r.simTie, r.simEstimated,
+-- as % of the best set's DPS, a healer's HPS as it is, a tank's share of BiS with its sign in words (Sim.text). Sets r.simDiff, r.simTie, r.simEstimated,
 -- r.pctText and r.simHow (the detail's words).
 local function simCompare(r, sim, inv, target, w, wornPts)
   local v = ns.Sim.versus(sim, inv, { id = w and w.id, points = wornPts }, { id = target.id, points = target.points })
@@ -112,7 +112,7 @@ local function simCompare(r, sim, inv, target, w, wornPts)
   -- A tank's item under the threat floor: flagged, not ranked.
   if v.belowFloor then
     r.simBelowFloor, r.pctText = true, ns.Sim.text(nil, nil, false, false, run, true)
-    r.simHow = "below the " .. math.floor((run.floor or 0) + 0.5) .. " TPS threat floor: not ranked"
+    r.simHow = "too little threat to rank: needs " .. math.floor((run.floor or 0) + 0.5) .. " threat per second"
     return
   end
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
@@ -120,7 +120,18 @@ local function simCompare(r, sim, inv, target, w, wornPts)
   local vs = r.pinned and " vs your pick" or " vs BiS"
   local diff = ns.Sim.diffText(v.diff, run)
   -- A metric read as it is (HPS) already says the figure: no second one after it.
-  local relative = ns.Sim.metric(run).relative
+  local m = ns.Sim.metric(run)
+  local relative = m.relative
+  -- A share metric (a tank's, #79): its sign in words, no TMI (that's for the legend hover).
+  if m.share then
+    if v.tie then r.simHow = r.pctText; return end
+    local how = { r.pctText .. (r.pinned and " of your pick" or " of BiS") }
+    local words = (v.diff < 0 and m.worse) or (v.diff > 0 and m.better) or nil
+    if words then how[#how + 1] = words end
+    if v.estimated then how[#how + 1] = "estimated from weights" end
+    r.simHow = table.concat(how, ", ")
+    return
+  end
   if v.tie and ns.Sim.diffText(0, run) == diff then r.simHow = r.pctText
   elseif v.tie then r.simHow = r.pctText .. ", " .. diff
   elseif v.estimated then r.simHow = r.pctText .. vs .. ", estimated from weights"

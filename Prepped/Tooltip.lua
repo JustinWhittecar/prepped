@@ -151,25 +151,30 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 
 -- The tooltip text. label: a spec's short name, for the other spec's line; nil for the active one.
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
--- r.run: the run whose metric the figures are in (DPS when absent; a healer's HPS read as they are, not as a share).
+-- r.run: the run whose metric the figures are in (DPS when absent). Every line reads "% of BiS", higher is better
+-- (#81, owner 2026-12-09): a sim line its share of BiS on the best set's figure (Sim.shareText), its gain in the metric.
 -- wornText: said of the item worn ("worn" when nil; "in set" on a setup's line, scored against its equipment set).
 local function simLine(who, r, arrow, wornText)
   local s = "Prepped" .. who .. ": "
   local S, run = ns.Sim, r.run
   if r.belowFloor then
-    return s .. "below the " .. math.floor((run.floor or 0) + 0.5) .. " TPS threat floor (not ranked)"
+    return s .. "too little threat to rank (needs " .. math.floor((run.floor or 0) + 0.5) .. " threat per second)"
   end
-  if r.tie then
-    local d = S.diffText(r.diff, run)
-    s = s .. "≈ BiS" .. (d ~= S.diffText(0, run) and (" (" .. d .. ")") or "")
-  elseif r.estimated then s = s .. S.text(r.diff, r.dps, false, true, run) .. " vs BiS (estimated from weights)"
-  elseif r.diff == 0 then s = s .. "BiS"
-  elseif S.metric(run).relative then s = s .. S.text(r.diff, r.dps, false, false, run) .. " vs BiS (" .. S.diffText(r.diff, run) .. ")"
-  else s = s .. S.text(r.diff, r.dps, false, false, run) .. " vs BiS" end
+  if r.tie then s = s .. "≈ BiS"
+  elseif r.diff == 0 and not r.estimated then s = s .. "BiS"
+  else
+    local m, notes = S.metric(run), {}
+    -- A tank's share in words (#79): below its target "more damage taken".
+    local words = (r.diff < 0 and m.worse) or (r.diff > 0 and m.better) or nil
+    if words then notes[#notes + 1] = words end
+    if r.estimated then notes[#notes + 1] = "estimated from weights" end
+    s = s .. S.shareText(r.diff, r.dps, r.estimated) .. " of BiS"
+    if #notes > 0 then s = s .. " (" .. table.concat(notes, ", ") .. ")" end
+  end
   if r.worn then
     s = s .. " · " .. (wornText or "worn")
   elseif Tooltip.isUpgrade(r) then
-    s = s .. " · " .. (r.clearsFloor and "clears the threat floor" or S.gainText(r.gainDPS, r.dps, run))
+    s = s .. " · " .. (r.clearsFloor and "holds threat, unlike your worn item" or S.gainText(r.gainDPS, r.dps, run))
     if arrow then s = arrow .. s end
   end
   return s
