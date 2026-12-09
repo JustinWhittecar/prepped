@@ -259,7 +259,7 @@ end
 function SlotPanelUI.pickMenu(owner, inv)
   local spec = Core.view and Core.view.spec
   if not spec then return end
-  local list, autoID = Core.pickChoices(spec, inv, 15)
+  local list, autoID, autoKnown = Core.pickChoices(spec, inv, 15)
   if not list then return end
   if not (MenuUtil and MenuUtil.CreateContextMenu) then
     Core.print("no menu on this client: use /prep pick " .. ns.UI.slotKey(inv) .. " <item link>|auto")
@@ -276,7 +276,7 @@ function SlotPanelUI.pickMenu(owner, inv)
   MenuUtil.CreateContextMenu(owner, function(_, root)
     root:CreateTitle(SP.LABEL[inv] .. ": your pick")
     local function choose(id) return function() Core.setPick(spec, inv, id) end end
-    local autoName = autoID and itemName(autoID, "item " .. autoID) or "none"
+    local autoName = autoID and itemName(autoID, autoKnown or ("item " .. autoID)) or "none"
     withTooltip(root:CreateRadio("Prepped's BiS (" .. autoName .. ")", function() return current == nil end, choose(nil)), autoID)
     local listed = false
     for _, c in ipairs(list) do

@@ -2,6 +2,13 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
+## [Unreleased]
+
+### Fixed
+
+- The pick menu's "Prepped's BiS" entry could read "item 22255" instead of the item's name when the game hadn't
+  loaded that item yet. It now falls back to the name in Prepped's data, as the other entries do.
+
 ## [0.12.0-beta] - 2026-12-08
 
 Simulated rankings for every DPS spec, Feral bear tanks and Holy and Discipline Priests, a shorter
