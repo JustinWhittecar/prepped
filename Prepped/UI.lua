@@ -1362,9 +1362,12 @@ local function buildDebug()
   title:SetText(L["Prepped debug report"])
   local intro = text(f, 11, 0.8, 0.8, 0.8)
   intro:SetPoint("TOPLEFT", 12, -34)
+  intro:SetWidth(456) -- the link's instruction takes two lines
+  intro:SetWordWrap(true)
   intro:SetText(L["Paste this into your bug report."])
+  f.intro = intro
   local scroll = CreateFrame("ScrollFrame", "PreppedDebugScroll", f, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 12, -52)
+  scroll:SetPoint("TOPLEFT", 12, -62)
   scroll:SetPoint("BOTTOMRIGHT", -32, 62)
   local box = CreateFrame("EditBox", "PreppedDebugText", scroll)
   box:SetMultiLine(true)
@@ -1372,9 +1375,9 @@ local function buildDebug()
   box:SetFontObject(ChatFontNormal)
   box:SetWidth(430)
   scroll:SetScrollChild(box)
-  -- Read-only: whatever is typed, the report comes back, still selected.
+  -- Read-only: whatever is typed, what it showed (the report or the link) comes back, still selected.
   box:SetScript("OnTextChanged", function(self, userInput)
-    if userInput then self:SetText(f.report or ""); self:HighlightText() end
+    if userInput then self:SetText(f.shows or ""); self:HighlightText() end
   end)
   box:SetScript("OnEscapePressed", function() f:Hide() end)
   box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
@@ -1383,19 +1386,31 @@ local function buildDebug()
   local copies = text(f, 11, 0.8, 0.8, 0.8)
   copies:SetPoint("LEFT", all, "RIGHT", 10, 0)
   copies:SetText(L["Ctrl+C copies."])
+  -- Report a bug (#149): the box swaps to a GitHub link that opens the Bug report form already filled in.
+  f.linkButton = button(f, L["Report a bug"], function() f.showLink(not f.link) end, 340, -282, 128)
   local at = text(f, 11, 0.75, 0.75, 0.75)
   at:SetPoint("TOPLEFT", 12, -312)
   at:SetText(L["Report at:"] .. " github.com/JustinWhittecar/prepped/issues") -- plain text: the game can't open links
+  -- The link (on) or the report (off) in the box, selected.
+  function f.showLink(on)
+    f.link = on and ns.Report.issueURL(f.info, L["Trimmed to fit the link: the full report is in the /prep debug window."]) or false
+    f.shows = f.link or f.report
+    intro:SetText(on and L["Copy this link into your browser: it opens a GitHub bug report with this filled in."]
+      or L["Paste this into your bug report."])
+    f.linkButton:SetText(on and L["Back to report"] or L["Report a bug"])
+    box:SetText(f.shows or "")
+    box:SetFocus()
+    box:HighlightText()
+  end
   return f
 end
 
 local function debug()
   if not debugFrame then debugFrame = buildDebug() end
-  debugFrame.report = table.concat(ns.Report.lines(UI.debugInfo()), "\n")
-  debugFrame.box:SetText(debugFrame.report)
+  debugFrame.info = UI.debugInfo()
+  debugFrame.report = table.concat(ns.Report.lines(debugFrame.info), "\n")
   debugFrame:Show()
-  debugFrame.box:SetFocus()
-  debugFrame.box:HighlightText()
+  debugFrame.showLink(false)
   Core.print("debug report opened: press Ctrl+C to copy it.")
 end
 

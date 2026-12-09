@@ -59,6 +59,34 @@ local errLine
 for _, s in ipairs(l) do if s:match("^errors: ") then errLine = s end end
 T.eq("no errors yet", errLine, "errors: none")
 
+-- Report a bug (#149): the button swaps the box to a GitHub link that pre-fills the Bug report form, still
+-- read-only and selected; the same button goes back to the report; reopening starts on the report.
+do
+  local f = PreppedDebug
+  local report = PreppedDebugText.text
+  T.eq("button label", f.linkButton.text, "Report a bug")
+  T.eq("intro: report", f.intro.text, "Paste this into your bug report.")
+  f.linkButton.scripts.OnClick(f.linkButton)
+  local url = PreppedDebugText.text
+  T.eq("box is the link", url, ns.Report.issueURL(ns.UI.debugInfo(),
+    "Trimmed to fit the link: the full report is in the /prep debug window."))
+  T.eq("link to the form", url:find("https://github.com/JustinWhittecar/prepped/issues/new?template=bug_report.yml&", 1, true), 1)
+  T.eq("link under 7000", #url <= 7000, true)
+  T.eq("intro: link", f.intro.text, "Copy this link into your browser: it opens a GitHub bug report with this filled in.")
+  T.eq("button: back", f.linkButton.text, "Back to report")
+  PreppedDebugText.text = "typed over"
+  PreppedDebugText.scripts.OnTextChanged(PreppedDebugText, true)
+  T.eq("link read-only", PreppedDebugText.text, url)
+  f.linkButton.scripts.OnClick(f.linkButton)
+  T.eq("back: report", PreppedDebugText.text, report)
+  T.eq("back: intro", f.intro.text, "Paste this into your bug report.")
+  T.eq("back: label", f.linkButton.text, "Report a bug")
+  f.linkButton.scripts.OnClick(f.linkButton)
+  debugLines()
+  T.eq("reopen: report again", PreppedDebugText.text, report)
+  T.eq("reopen: label", f.linkButton.text, "Report a bug")
+end
+
 -- SimGear not installed: says so, no Lua error.
 META.SimGearForever = nil
 l = debugLines()
