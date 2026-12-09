@@ -24,6 +24,11 @@ local TO_UPSTREAM = {
   SpellPower = { StatSpellDamage = 1 }, HealingPower = { StatHealingPower = 1 },
   ArcanePower = { StatArcaneDamage = 1 }, FirePower = { StatFireDamage = 1 }, FrostPower = { StatFrostDamage = 1 },
   HolyPower = { StatHolyDamage = 1 }, ShadowPower = { StatShadowDamage = 1 },
+  -- Expertise (SimGear 0.19.3) is rating on both sides: SimGear keeps the client's ITEM_MOD_EXPERTISE_RATING as it
+  -- is (its Stats.lua), and upstream v1.0.30 has StatExpertiseRating (proto/common.proto:249), which it turns into
+  -- dodge/parry reduction at 10 rating per percent (sim/core/base_stats_auto_gen.go:12). 18 of the 19 items both
+  -- have agree 1:1 (db.json stat 21, 2026-12-09).
+  Expertise = { StatExpertiseRating = 1 },
   -- Weapon DPS is the weapon's damage, which upstream keeps outside its stats.
   MainHandDps = {}, OffHandDps = {}, TwoHandDps = {}, RangedDps = {},
 }
