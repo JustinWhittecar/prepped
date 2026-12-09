@@ -216,7 +216,7 @@ When that version isn't `tools/simgear-pin.txt`'s, the workflow:
    changes, check in game, CHANGELOG, release. Anything red: opens one issue for that version with
    the failing output, or updates it while it's open, and the run fails.
 
-Then prepped-sim's `simgear-follow.yml` (hourly) sees the open `simgear/<version>` pull request and
+Then prepped-sim's `simgear-follow.yml` (every 15 minutes) sees the open `simgear/<version>` pull request and
 reruns every spec's sim on that branch, two at a time; each spec's sim PR goes into the
 `simgear/<version>` branch and is merged there, and once all are in it comments on the SimGear pull
 request. So that one pull request ends up with the new SimGear data and the sim rankings made from it.
