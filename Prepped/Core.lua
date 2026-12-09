@@ -145,7 +145,7 @@ function Core.data()
     local side = UnitFactionGroup and UnitFactionGroup("player")
     local rep = ns.SimGear.repItems(d.reps, d.factions, side)
     for id in pairs(ns.SimGear.otherSide(data.items, side)) do rep.wrongSide[id] = true end
-    for id in pairs(ns.SimGear.listedOtherSide(ns.Lists.reputation, d.reps, side)) do rep.wrongSide[id] = true end
+    for id in pairs(ns.SimGear.listedOtherSide(ns.Lists.reputation, d.reps, data.items, side)) do rep.wrongSide[id] = true end
     data.items = ns.ForeverItems.addSources(data.items, rep.sources)
     local tagged = {}
     for id, f in pairs(ns.Lists.reputation or {}) do tagged[id] = f end
