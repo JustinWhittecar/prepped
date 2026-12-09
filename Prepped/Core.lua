@@ -1057,13 +1057,22 @@ end
 -- Prepped's ranking of the enchants for one Enchants slot row (Enchants.forSlot with the spec's enchant sims, weapon
 -- damage re-valued in a form): the enchant to-dos read it, and tools/sim_export.lua hands it to prepped-sim.
 -- set: a weight set (Core.weightSetFor), by default the spec's own.
-function Core.enchantRanking(spec, key, set)
+-- speed: the ranged row's weapon speed (a scope's damage is per shot); by default the BiS ranged weapon's.
+function Core.enchantRanking(spec, key, set, speed)
   prepareEnchants()
   set = set or weightSet(spec)
   local d, raw = Core.data(), set.raw
   local byLevel = raw.source.kind == "sim" and type(d.enchants) == "table" and d.enchants[raw.source.maxLevel]
   local sims = type(byLevel) == "table" and byLevel[raw.spec or set.key] or nil
   if key == "offweapon" then return offHandRanking(ns.Enchants.forSlot("weapon", set.ws, { raw = raw, n = 50 }), set.ws) end
+  if key == "ranged" then
+    if not speed then
+      local target = bisFor(spec, set)[18]
+      speed = target and d.speeds and d.speeds[target.id]
+    end
+    return ns.ScopeRanking(ns.Enchants.forSlot(key, set.ws, { raw = raw, n = 50 }), speed,
+      function(st) return ns.Score.value(st, set.ws) end)
+  end
   return ns.Effects.formEnchants(ns.Enchants.forSlot(key, set.ws, { sims = sims, raw = raw, n = 50 }),
     spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
 end
@@ -1135,7 +1144,11 @@ local function enchantPart(spec, set, worn)
     local locs = s.locs or ns.Enchants.LOCS[s.key]
     local fits = target and (not locs or locs[loc])
     if fits then
-      local full = Core.enchantRanking(spec, s.key, set)
+      -- A scope is valued at the speed of the ranged weapon it goes on: the one equipped when it fits the row.
+      local speed
+      local wr = s.key == "ranged" and worn[s.inv]
+      if wr and wr.item and locs and locs[wr.item.slot] then speed = Core.data().speeds and Core.data().speeds[wr.id] end
+      local full = Core.enchantRanking(spec, s.key, set, speed)
       local r = full
       -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
       if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
@@ -1309,7 +1322,7 @@ function Core.consumablesFor(spec, set)
     role = role, also = ns.ConsumableRoleAlso[role], extra = ns.ConsumableExtraPotions[role],
     formAP = ns.FormWeaponDamage[spec], weapon = wornWeapon(), unavailable = ns.Excluded, class = classToken(),
     statAs = ns.ConsumableStatAs[spec], offHand = offHandWeapon(spec, set),
-    noWeapon = ns.ConsumableNoWeapon[spec] ~= nil,
+    noWeapon = ns.ConsumableNoWeapon[spec] ~= nil, spec = spec,
   })
   return catalog, role
 end

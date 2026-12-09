@@ -141,7 +141,7 @@ end
 -- main hand and both off-hand rows the off hand: which one applies depends on the item the sim puts there.
 local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "chest", wrist = "wrist", hands = "hands",
   legs = "legs", feet = "feet", finger = "finger", weapon = "main hand", twohand = "main hand",
-  shield = "off hand", offhand = "off hand", offweapon = "off hand" }
+  shield = "off hand", offhand = "off hand", offweapon = "off hand", ranged = "ranged" }
 
 -- The filters that would hide an enchant row (a set): its formula item tagged in Prepped's lists, as an item is; a ring
 -- enchant goes only on the enchanter's own ring, so it needs the profession; a recipe that needs Nexus Crystal

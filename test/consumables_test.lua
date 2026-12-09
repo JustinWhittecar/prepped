@@ -334,7 +334,7 @@ do
   local function entries(spec, class)
     local role = d.ConsumableRoles[spec]
     return C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role],
-      extra = d.ConsumableExtraPotions[role], class = class, unavailable = d.Excluded })
+      extra = d.ConsumableExtraPotions[role], class = class, spec = spec, unavailable = d.Excluded })
   end
   for spec, class in pairs(SPECS) do
     local potion, rune = 0, 0
@@ -427,6 +427,116 @@ do
   local clam = get("FERAL_BEAR", "DRUID", "Clam Linguine")
   T.eq("data: Clam Linguine stamina food", clam and clam.family .. clam.stats.Stamina, "food20")
   T.eq("data: Clam Linguine persists", clam and clam.persists, true)
+end
+
+-- Healers (issue #90). Greater Arcane Elixir and Lobster Stew raise spell damage only (Forever tooltips 13454:
+-- "Increases spell damage by up to 35", 13933: "gain 28 Spell Damage", read 2026-12-09), but SimGear's SpellPower
+-- is damage and healing, so they're casters' only. Mana regen isn't weighed for healers (placeholder weights, no
+-- Mp5), so Mageblood is planned for them at 0 points like Troll's Blood (`always` by role).
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local HEALERS = { { "HOLY", "PRIEST" }, { "DISCIPLINE", "PRIEST" }, { "HOLY", "PALADIN" }, { "RESTORATION", "DRUID" },
+    { "RESTORATION", "SHAMAN" } }
+  local function get(spec, class, name)
+    local role = d.ConsumableRoles[spec]
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role],
+      extra = d.ConsumableExtraPotions[role], class = class, spec = spec, unavailable = d.Excluded })) do
+      if e.name == name then return e end
+    end
+  end
+  for _, h in ipairs(HEALERS) do
+    local tag = "healer " .. h[2] .. " " .. h[1]
+    T.eq(tag .. ": no Greater Arcane Elixir", get(h[1], h[2], "Greater Arcane Elixir"), nil)
+    T.eq(tag .. ": no Lobster Stew", get(h[1], h[2], "Lobster Stew"), nil)
+    local gm = get(h[1], h[2], "Greater Mageblood Elixir")
+    T.eq(tag .. ": Greater Mageblood always planned", gm and gm.always, true)
+  end
+  T.eq("caster: Greater Arcane Elixir", get("FIRE", "MAGE", "Greater Arcane Elixir") ~= nil, true)
+  T.eq("caster: Lobster Stew", get("SHADOW", "PRIEST", "Lobster Stew") ~= nil, true)
+  local gm = get("FIRE", "MAGE", "Greater Mageblood Elixir")
+  T.eq("caster: Mageblood open", gm ~= nil, true)
+  T.eq("caster: Mageblood not forced (no Mp5 weight means no pick)", gm and gm.always, nil)
+  -- The catalog itself keeps the role table; forSpec resolves it per spec on a copy.
+  local byName = {}
+  for _, e in ipairs(d.ConsumableCatalog) do byName[e.name] = e end
+  T.eq("catalog: Mageblood always by role", type(byName["Greater Mageblood Elixir"].always), "table")
+
+  -- The healer plan with SimGear's healer placeholder weights: Mageblood in at 0 points, no Greater Arcane Elixir.
+  local S = T.load({}, "vendor/SimGear/Score.lua").Score
+  local HEAL = { source = { kind = "curated" }, weights = { HealingPower = 1, Intellect = 0.5, SpellPower = 1, Spirit = 0.4, Stamina = 0.3 } }
+  local role = d.ConsumableRoles.HOLY
+  local cat = C.forSpec(d.ConsumableCatalog, { role = role, class = "PRIEST", spec = "HOLY", unavailable = d.Excluded })
+  local p = plan({ catalog = cat, score = function(st) return S.value(st, HEAL) end, classBuffs = d.ClassBuffs })
+  local buffs = names(p, "buff")
+  T.eq("healer plan: Greater Mageblood", buffs:find("Greater Mageblood Elixir", 1, true) ~= nil, true)
+  T.eq("healer plan: no Greater Arcane Elixir", buffs:find("Greater Arcane Elixir", 1, true), nil)
+  local mb = rowOf(p, 250341)
+  T.eq("healer plan: Mageblood scores 0", mb and mb.max, 0)
+  -- "Damage and healing" counts once for a healer: SimGear's Score.weightOf drops SpellPower when the stats carry
+  -- HealingPower and the set weighs it, so Brilliant Wizard Oil is 36 and Arcanum of Focus 8, not 72 and 16.
+  T.eq("healer: Wizard Oil counted once", S.value(byName["Brilliant Wizard Oil"].stats, HEAL), 36)
+  local A = T.load({ Enchants = { SLOTS = {} }, EnchantData = { rows = {} } }, "data/Arcanums.lua")
+  local focus
+  for _, a in ipairs(A.Arcanums) do if a.name == "Arcanum of Focus" then focus = a end end
+  T.eq("healer: Arcanum of Focus counted once", S.value(focus.stats, HEAL), 8)
+end
+
+-- Hybrids (issue #91): what a spec's own SimGear weights rank highest that its role would hide. Prot Paladin
+-- (SpellPower 4.86, HolyPower 4.63 per AP) takes the threat consumables Classic prot paladins use (Greater Arcane
+-- Elixir, Elixir of Holy Power, Brilliant Wizard Oil) and mana potions: every threat spell costs mana. Ret
+-- (SpellPower 2.52, HolyPower 2.31) and Enhancement (SpellPower 1.03 / 1.14) take the spell power elixirs, which
+-- take no other buff's place. Prot Warrior shares the spec name and gets none of it.
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local function get(spec, class, name)
+    local role = d.ConsumableRoles[spec]
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role],
+      extra = d.ConsumableExtraPotions[role], class = class, spec = spec, unavailable = d.Excluded })) do
+      if e.name == name then return e end
+    end
+  end
+  for _, name in ipairs({ "Greater Arcane Elixir", "Elixir of Holy Power", "Brilliant Wizard Oil", "Major Mana Potion" }) do
+    T.eq("prot paladin: " .. name, get("PROTECTION", "PALADIN", name) ~= nil, true)
+    T.eq("prot warrior: no " .. name, get("PROTECTION", "WARRIOR", name), nil)
+  end
+  T.eq("prot paladin: mana share", get("PROTECTION", "PALADIN", "Major Mana Potion").perPull, 0.3)
+  T.eq("prot paladin: rune share", (get("PROTECTION", "PALADIN", "Demonic Rune") or {}).perPull, 0.5)
+  T.eq("prot paladin: no Flask of Supreme Power", get("PROTECTION", "PALADIN", "Flask of Supreme Power"), nil)
+  -- Owner, PR #114: Ret plans Supreme Power, Lobster Stew and Wizard Oil; Ret and Enhancement drink mana and
+  -- runes in place of some Frenzy (cat's shares); Marksmanship takes Flask of Distilled Wisdom.
+  for _, name in ipairs({ "Flask of Supreme Power", "Lobster Stew", "Brilliant Wizard Oil" }) do
+    T.eq("ret: " .. name, get("RETRIBUTION", "PALADIN", name) ~= nil, true)
+  end
+  for _, sc in ipairs({ { "RETRIBUTION", "PALADIN" }, { "ENHANCEMENT", "SHAMAN" }, { "ENHANCEMENT_DW", "SHAMAN" } }) do
+    local tag = sc[1] .. ": "
+    T.eq(tag .. "mana share", (get(sc[1], sc[2], "Major Mana Potion") or {}).perPull, 0.35)
+    T.eq(tag .. "Demonic Rune share", (get(sc[1], sc[2], "Demonic Rune") or {}).perPull, 0.5)
+    T.eq(tag .. "Dark Rune share", (get(sc[1], sc[2], "Dark Rune") or {}).perPull, 0.5)
+    T.eq(tag .. "Frenzy share", (get(sc[1], sc[2], "Major Frenzy Potion") or {}).perPull, 0.2)
+  end
+  T.eq("fury: Frenzy share kept", get("FURY", "WARRIOR", "Major Frenzy Potion").perPull, 0.55)
+  T.eq("fury: no mana potion", get("FURY", "WARRIOR", "Major Mana Potion"), nil)
+  T.eq("enhancement: no Wizard Oil", get("ENHANCEMENT", "SHAMAN", "Brilliant Wizard Oil"), nil)
+  T.eq("marksmanship: Flask of Distilled Wisdom", get("MARKSMANSHIP", "HUNTER", "Flask of Distilled Wisdom") ~= nil, true)
+  T.eq("beast mastery: no Flask of Distilled Wisdom", get("BEAST_MASTERY", "HUNTER", "Flask of Distilled Wisdom"), nil)
+  -- Healers (owner, PR #114): Brilliant Mana Oil, always planned; no Wizard Oil to outscore it.
+  local mana = get("HOLY", "PRIEST", "Brilliant Mana Oil")
+  T.eq("healer: Mana Oil always", mana and mana.always, true)
+  T.eq("healer: no Wizard Oil", get("HOLY", "PRIEST", "Brilliant Wizard Oil"), nil)
+  T.eq("caster: Wizard Oil", get("FIRE", "MAGE", "Brilliant Wizard Oil") ~= nil, true)
+  T.eq("ret: Greater Arcane Elixir", get("RETRIBUTION", "PALADIN", "Greater Arcane Elixir") ~= nil, true)
+  T.eq("ret: Elixir of Holy Power", get("RETRIBUTION", "PALADIN", "Elixir of Holy Power") ~= nil, true)
+  T.eq("enhancement: Greater Arcane Elixir", get("ENHANCEMENT", "SHAMAN", "Greater Arcane Elixir") ~= nil, true)
+  T.eq("enhancement dw: Greater Arcane Elixir", get("ENHANCEMENT_DW", "SHAMAN", "Greater Arcane Elixir") ~= nil, true)
+  T.eq("fury: no Greater Arcane Elixir", get("FURY", "WARRIOR", "Greater Arcane Elixir"), nil)
+  T.eq("holy paladin: no Greater Arcane Elixir", get("HOLY", "PALADIN", "Greater Arcane Elixir"), nil)
+  -- Without the spec, forSpec keeps to the role (the catalog's other callers).
+  T.eq("no spec: role only", (function()
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = "tank", class = "PALADIN" })) do
+      if e.name == "Greater Arcane Elixir" then return true end
+    end
+    return false
+  end)(), false)
 end
 
 -- Major Troll's Blood Elixir isn't in the game yet (user 2026-11-30): every spec gets the plain one.
