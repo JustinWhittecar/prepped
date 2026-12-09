@@ -198,7 +198,7 @@ Sources:
 
 SimGear Forever publishes on CurseForge only (project 1754471). There's no public source repo or
 GitHub releases page; bug reports go to its Discord. `.github/workflows/simgear-watch.yml` runs
-weekly (and on demand). It reads the project's files through the CurseForge Core API
+hourly (and on demand). It reads the project's files through the CurseForge Core API
 (`tools/simgear_cf.sh latest`: the newest release-type file by upload date). SimGear uploads its
 release candidates (`0.19.2-rc1`) as release-type files, and Prepped follows them (owner 2026-12-06).
 When that version isn't `tools/simgear-pin.txt`'s, the workflow:
@@ -215,6 +215,11 @@ When that version isn't `tools/simgear-pin.txt`'s, the workflow:
    on the schedule), with the vendored diff, the results and a checklist: review the scoring
    changes, check in game, CHANGELOG, release. Anything red: opens one issue for that version with
    the failing output, or updates it while it's open, and the run fails.
+
+Then prepped-sim's `simgear-follow.yml` (hourly) sees the open `simgear/<version>` pull request and
+reruns every spec's sim on that branch, two at a time; each spec's sim PR goes into the
+`simgear/<version>` branch and is merged there, and once all are in it comments on the SimGear pull
+request. So that one pull request ends up with the new SimGear data and the sim rankings made from it.
 
 It never merges or releases. A version that already has a `simgear/<version>` branch or pull request
 (open, merged or closed) is left alone, so re-runs do nothing; to redo one, update by hand (below).

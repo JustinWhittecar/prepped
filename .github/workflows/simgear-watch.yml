@@ -1,6 +1,6 @@
 name: SimGear watch
 
-# Weekly: if SimGear Forever's newest release-type file (rc builds included) isn't tools/simgear-pin.txt's
+# Hourly: if SimGear Forever's newest release-type file (rc builds included) isn't tools/simgear-pin.txt's
 # version, download it, re-vendor Prepped/vendor/SimGear, rebuild the backup data, bump the pin and run
 # the tests (tools/simgear_update.sh). All green: a pull request from simgear/<version>. Anything red:
 # one issue per version with the failing output. Never merges, never releases. A version that already
@@ -9,7 +9,10 @@ name: SimGear watch
 # secret, and "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General).
 on:
   schedule:
-    - cron: "23 7 * * 1" # Mondays 07:23 UTC
+    # Hourly (owner 2026-12-09: stay current with SimGear). Up to date, a run stops after the version check
+    # (~10 s); a version that already has a branch or PR is left alone, so the hourly runs never pile up PRs.
+    # prepped-sim's simgear-follow.yml picks up the PR this opens and reruns every spec's sim on its branch.
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       version:
