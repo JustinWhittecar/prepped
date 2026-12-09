@@ -13,8 +13,9 @@
 -- recipe spell 22793); SAF-T Ultra Precision Scope (279272, +2% crit, Forever's own, requires level 60) until its
 -- schematic's source is known.
 --
--- A scope's damage is per shot, so it's ranged DPS at the weapon's speed. The slot row doesn't know the weapon:
--- SPEED is an assumed 3.0 sec bow, as SimGear's Enchants.SPEED assumes one for melee weapons.
+-- A scope's damage is per shot, so it's ranged DPS at the weapon's speed. A row's own stats use an assumed 3.0 sec
+-- bow (SPEED); ScopeRanking re-values them at the speed of the weapon it goes on (Core.enchantRanking: the
+-- equipped ranged weapon, else the BiS one; owner, PR #114).
 local _, ns = ...
 
 local SPEED = 3.0
@@ -44,6 +45,26 @@ for _, r in ipairs(rows) do if r.scope then present = true; break end end
 if not present then
   for _, s in ipairs(SCOPES) do
     rows[#rows + 1] = { spell = s.spell, enchant = s.enchant, name = s.name, slot = "ranged",
-      text = "+" .. s.damage .. " Damage", stats = { RangedDps = s.damage / SPEED }, scope = { item = s.item } }
+      text = "+" .. s.damage .. " Damage", stats = { RangedDps = s.damage / SPEED }, scope = { item = s.item, damage = s.damage } }
   end
+end
+
+-- r: Enchants.forSlot("ranged", ...)'s result. Re-values each scope at `speed` (seconds; nil keeps SPEED) with
+-- score(stats) and re-ranks r.list, best first (ties to the lower spell ID, Rank.ahead). Returns r.
+function ns.ScopeRanking(r, speed, score)
+  speed = speed and speed > 0 and speed or SPEED
+  for _, e in ipairs(r.list) do
+    local scope = e.row.scope
+    if scope then
+      e.stats = { RangedDps = scope.damage / speed }
+      e.value = score(e.stats)
+      e.worth, e.sim, e.se, e.seWorth = e.value, nil, nil, nil
+    end
+  end
+  local kept = {}
+  for _, e in ipairs(r.list) do if e.value > 0 then kept[#kept + 1] = e end end
+  table.sort(kept, function(x, y) return ns.Rank.ahead(x.value, x.row.spell, y.value, y.row.spell) end)
+  r.list, r.best = kept, kept[1]
+  r.nothing = r.best == nil
+  return r
 end

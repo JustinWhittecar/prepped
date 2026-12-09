@@ -45,16 +45,27 @@ local MELEE = { melee = true, tank = true }  -- melee attack power only (Firewat
 local TANK = { tank = true }                 -- armor and health: what only a tank (bear too) is simmed for
 -- Hybrid specs by class and spec (Consumables.forSpec's `specs`). SimGear's own weights, AP = 1: Prot Paladin
 -- SpellPower 4.86, HolyPower 4.63; Ret 2.52, 2.31; Enhancement SpellPower 1.03, dual wield 1.14 (issue #91).
-local PROT_PALADIN = { PALADIN_PROTECTION = true }
+-- What the owner chose on PR #114 for the open questions there: Ret's flask, food and oil, mana potions and runes for
+-- Ret and Enhancement too, and Flask of Distilled Wisdom for Marksmanship (Intellect 1.6 per AP).
+local RET = { PALADIN_RETRIBUTION = true }
 local PALADIN_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true }
 local HYBRID_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true,
   SHAMAN_ENHANCEMENT_DW = true }
+local HYBRID_MANA = HYBRID_SPELL -- mana potions and runes
+local MM = { HUNTER_MARKSMANSHIP = true }
+-- Per-pull shares for the hybrids that drink mana: Ret and Enhancement split the cooldown as a cat does (mana 0.35,
+-- Frenzy 0.2), Prot Paladin gives mana what its tank potions leave (0.3); a rune about every other pull for all.
+local MELEE_MANA = { PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true, SHAMAN_ENHANCEMENT_DW = true }
+local function shares(t, specs, v)
+  for k in pairs(specs) do t[k] = v end
+  return t
+end
 
 ns.ConsumableCatalog = {
   -- Flasks: 2 hours, stay on through death
   { id = 13510, name = "Flask of the Titans", family = "flask", stats = { Stamina = 120 }, duration = 2 * H, persists = true },
-  { id = 13512, name = "Flask of Supreme Power", family = "flask", stats = { SpellPower = 150 }, duration = 2 * H, persists = true, roles = CASTER },
-  { id = 13511, name = "Flask of Distilled Wisdom", family = "flask", stats = { Intellect = 133 }, duration = 2 * H, persists = true, roles = SPELL },
+  { id = 13512, name = "Flask of Supreme Power", family = "flask", stats = { SpellPower = 150 }, duration = 2 * H, persists = true, roles = CASTER, specs = RET },
+  { id = 13511, name = "Flask of Distilled Wisdom", family = "flask", stats = { Intellect = 133 }, duration = 2 * H, persists = true, roles = SPELL, specs = MM },
 
   -- Agility
   { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25, MeleeCrit = 2 }, duration = 30 * M },
@@ -120,7 +131,7 @@ ns.ConsumableCatalog = {
   { id = 250081, name = "Clam Linguine", family = "food", stats = { Stamina = 20 }, duration = 15 * M, persists = true },
   { id = 21023, name = "Dirge's Kickin' Chimaerok Chops", family = "food", stats = { Stamina = 25 }, duration = 15 * M },
   -- Spell damage only ("gain 28 Spell Damage", Forever tooltip 13933, read 2026-12-09): casters', not healers'.
-  { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, persists = true, roles = CASTER },
+  { id = 13933, name = "Lobster Stew", family = "food", stats = { SpellPower = 28 }, duration = 15 * M, persists = true, roles = CASTER, specs = RET },
   { id = 249870, name = "Sage's Tea", family = "food", stats = { HealingPower = 44 }, duration = 15 * M, persists = true, roles = HEALER },
 
   -- Extra food: no Well Fed, so it stacks with the food above (seen in game 2026-11-29: chili procced in
@@ -136,9 +147,10 @@ ns.ConsumableCatalog = {
   { id = 12643, name = "Dense Weightstone", family = "weapon", stats = {}, damage = 8, edge = "blunt", duration = 30 * M, roles = PHYSICAL },
   { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 30 * M, roles = PHYSICAL },
   -- Damage and healing, so both stats: SimGear's Score.weightOf counts the SpellPower only for a set that doesn't
-  -- weigh HealingPower, so a healer scores it 36, not 72. Prot Paladins take it for threat (#91).
-  { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = SPELL, specs = PROT_PALADIN },
-  { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER },
+  -- weigh HealingPower. Prot and Ret Paladins take it (#91). Healers take Brilliant Mana Oil instead (owner, PR
+  -- #114), always planned as Mageblood is, since no healer weight values its mana.
+  { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = CASTER, specs = PALADIN_SPELL },
+  { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER, always = HEALER },
   -- Rogue poisons: a poison is the weapon's temporary enchant, as a stone is, so a Rogue's hands take poisons
   -- and no stone. Forever tooltips (nether.wowhead.com/forever/tooltip/item/<id>, read 2026-12-09): Instant
   -- Poison VI "lasts for 30 minutes", 20% a strike, 91-121 Nature, 250 charges; Deadly Poison IV 30 minutes, 30% a
@@ -156,16 +168,16 @@ ns.ConsumableCatalog = {
   -- category 4) and Major Frenzy (spell category 4, 2 min) share the cooldown: Forever client tables,
   -- build 1.60.1.71139, read 2026-12-02. Major Frenzy is Forever's own: +80 attack power for 30 sec.
   { id = 13446, name = "Major Healing Potion", family = "potion", stats = {}, perPull = 0.3, roles = { melee = true, tank = true, ranged = true, feral = true } },
-  -- Prot Paladins (`specs`) pay for every threat spell in mana: the cooldown's share their tank potions leave.
-  { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = { default = 0.8, tank = 0.3 }, roles = SPELL, specs = PROT_PALADIN },
+  -- Paladins and Enhancement Shamans (`specs`) cast on mana; a share by spec beats the role's (forSpec).
+  { id = 13444, name = "Major Mana Potion", family = "potion", stats = {}, perPull = shares({ default = 0.8, PALADIN_PROTECTION = 0.3 }, MELEE_MANA, 0.35), roles = SPELL, specs = HYBRID_MANA },
   { id = 5634, name = "Free Action Potion", family = "potion", stats = {}, perPull = 0.15 },
   { id = 13442, name = "Mighty Rage Potion", family = "potion", stats = {}, perPull = 0.3, roles = { tank = true }, classes = { WARRIOR = true, DRUID = true } },
   { id = 13455, name = "Greater Stoneshield Potion", family = "potion", stats = {}, perPull = 0.25, roles = TANK },
-  { id = 250943, name = "Major Frenzy Potion", family = "potion", stats = {}, perPull = { default = 0.55, feral = 0.2 }, roles = { melee = true } },
+  { id = 250943, name = "Major Frenzy Potion", family = "potion", stats = {}, perPull = shares({ default = 0.55, feral = 0.2 }, MELEE_MANA, 0.2), roles = { melee = true } },
   -- Runes: their own 2-minute cooldown (item category 1153), shared by both, so a mana user takes one
   -- beside a potion. Each costs 600-1000 health.
-  { id = 12662, name = "Demonic Rune", family = "potion", pool = "rune", poolLabel = "Demonic or Dark Rune", stats = {}, perPull = 0.8, roles = SPELL },
-  { id = 20520, name = "Dark Rune", family = "potion", pool = "rune", stats = {}, perPull = 0.8, roles = SPELL },
+  { id = 12662, name = "Demonic Rune", family = "potion", pool = "rune", poolLabel = "Demonic or Dark Rune", stats = {}, perPull = shares({ default = 0.8 }, HYBRID_MANA, 0.5), roles = SPELL, specs = HYBRID_MANA },
+  { id = 20520, name = "Dark Rune", family = "potion", pool = "rune", stats = {}, perPull = shares({ default = 0.8 }, HYBRID_MANA, 0.5), roles = SPELL, specs = HYBRID_MANA },
 }
 
 -- Each spec's role. A spec name some classes share (PROTECTION, HOLY, RESTORATION) gets one role; an

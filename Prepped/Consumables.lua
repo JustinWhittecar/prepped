@@ -291,6 +291,12 @@ function Consumables.forSpec(catalog, opts)
     if opts.unavailable and opts.unavailable[e.id] then open = false end
     -- Open to the spec, before the hands: a stone with the other edge is left out of that hand only.
     local any = open
+    -- Always planned by role ({ healer = true }): true for this spec's role, else not at all (before the off-hand copy).
+    if any and type(e.always) == "table" then
+      local c = copyOf(e)
+      c.always = (e.always[role] or (also and e.always[also])) and true or nil
+      e = c
+    end
     if open and e.edge and weapon.edge and e.edge ~= weapon.edge then open = false end
     if any and opts.statAs then
       local renamed
@@ -334,20 +340,13 @@ function Consumables.forSpec(catalog, opts)
       c.perPull = extra[e.id]
       out[#out + 1] = c
     end
-    -- A potion's share per pull by role ({ tank = 0.35, default = 0.3 }): the role's, the role it also
-    -- takes, else the default.
+    -- A potion's share per pull by spec or role ({ PALADIN_RETRIBUTION = 0.2, tank = 0.35, default = 0.3 }): the
+    -- spec's ("CLASS_SPEC"), the role's, the role it also takes, else the default.
     local last = out[#out]
     if open and last and last.id == e.id and type(last.perPull) == "table" then
       local c = last == e and copyOf(e) or last
       local t = e.perPull
-      c.perPull = t[role] or (also and t[also]) or t.default
-      out[#out] = c
-    end
-    -- Always planned by role ({ healer = true }): true for this spec's role, else not at all.
-    last = out[#out]
-    if open and last and last.id == e.id and type(last.always) == "table" then
-      local c = last == e and copyOf(e) or last
-      c.always = (e.always[role] or (also and e.always[also])) and true or nil
+      c.perPull = (specKey and t[specKey]) or t[role] or (also and t[also]) or t.default
       out[#out] = c
     end
   end
