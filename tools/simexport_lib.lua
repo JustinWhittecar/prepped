@@ -77,7 +77,8 @@ end
 -- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
 -- with every filter on and showFiltered, so what a filter hides is kept, tagged `filters` with every filter's name.
 -- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filters, stats (upstream's),
--- setID (opts.sets: the item set it is in), twoHand }.
+-- setID (opts.sets: the item set it is in), twoHand, unique (opts.unique: its unique-equipped group, so the search
+-- wears at most one of it) }.
 function X.candidates(Bis, opts)
   local o = {}
   for k, v in pairs(opts) do o[k] = v end
@@ -96,7 +97,7 @@ function X.candidates(Bis, opts)
         rank = rank + 1
         out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filters = filtersOf(c.id, c.item, opts.tagged),
           stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
-          twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil }
+          twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil, unique = opts.unique and opts.unique[c.id] or nil }
       end
     end
   end
