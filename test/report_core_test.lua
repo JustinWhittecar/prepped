@@ -21,15 +21,33 @@ end
 _G.GetBuildInfo = function() return "1.60.1", "71037", "Dec 1 2026", 16001 end
 _G.GetLocale = function() return "enUS" end
 
+-- /prep debug opens the report window (#93): its read-only box holds the report, one line per line; chat says only
+-- how to copy it. Returns the box's lines and what chat got.
 local function debugLines()
-  local out = {}
-  print = function(s) out[#out + 1] = (s:gsub("^|cff33ccffPrepped:|r ", "")) end
+  local chat = {}
+  print = function(s) chat[#chat + 1] = (s:gsub("^|cff33ccffPrepped:|r ", "")) end
   SlashCmdList.PREPPED("debug")
   print = realPrint
-  return out
+  local out = {}
+  for line in (PreppedDebugText.text or ""):gmatch("[^\n]+") do out[#out + 1] = line end
+  return out, chat
 end
 
-local l = debugLines()
+local l, chat = debugLines()
+T.eq("chat: one line", #chat, 1)
+T.eq("chat: how to copy", chat[1], "debug report opened: press Ctrl+C to copy it.")
+T.eq("window shown", PreppedDebug.shown, true)
+T.eq("box is the report", PreppedDebugText.text, table.concat(ns.Report.lines(ns.UI.debugInfo()), "\n"))
+local escapes = false
+for _, name in ipairs(UISpecialFrames) do if name == "PreppedDebug" then escapes = true end end
+T.eq("Escape closes it", escapes, true)
+-- Read-only: typing in the box puts the report back.
+PreppedDebugText.text = "typed over"
+PreppedDebugText.scripts.OnTextChanged(PreppedDebugText, true)
+T.eq("read-only", PreppedDebugText.text, table.concat(l, "\n"))
+-- Escape in the box closes the window.
+PreppedDebugText.scripts.OnEscapePressed(PreppedDebugText)
+T.eq("Escape in the box closes", PreppedDebug.shown, false)
 T.eq("versions", l[1], "Prepped 0.14.0-beta · " .. (Core.data().snapshot
   and ("SimGear backup " .. Core.data().snapshot.simgearVersion .. " (installed 0.19.3)") or "SimGear 0.19.3")
   .. " · tested with " .. ns.SIMGEAR_PIN)

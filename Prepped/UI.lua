@@ -1075,7 +1075,7 @@ local function buildDisplayPage(page, add)
       .. ", simmed on the MythicSim engine. Sources: cMaNGOS classic-db."
       .. ((v and v.slotData) and (" " .. ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside, v.state and v.state.faction)
         .. (v.slotData.sim and " (wowsims/forever, MIT)" or "") .. ".") or ""))
-    about2:SetText("Status: " .. ((v and v.state and v.state.badge) or "?") .. ". Issues: github.com/JustinWhittecar/prepped")
+    about2:SetText("Status: " .. ((v and v.state and v.state.badge) or "?") .. ". Issues: github.com/JustinWhittecar/prepped/issues")
     -- FontStrings on a hidden page can read 0 tall: at least three lines for About, then the button.
     local textH = math.ceil((about1:GetStringHeight() or 0) + (about2:GetStringHeight() or 0)) + 2
     page.need = -ABOUT_TOP + math.max(textH, 40) + 6 + 22 + 10
@@ -1323,8 +1323,65 @@ function UI.debugInfo()
   }
 end
 
+-- The debug report window (#93): the report in a read-only box, selected so Ctrl+C copies it, and where to send it.
+-- Chat can't be selected in game, so the report goes here, not to chat.
+local debugFrame
+local function buildDebug()
+  local f = CreateFrame("Frame", "PreppedDebug", UIParent, "BackdropTemplate")
+  backdrop(f)
+  f:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+  f:SetSize(480, 340)
+  f:SetPoint("CENTER")
+  f:SetFrameStrata("DIALOG")
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:SetClampedToScreen(true)
+  tinsert(UISpecialFrames, "PreppedDebug") -- Escape closes it
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", -4, -4)
+  local title = text(f, 14, 0.2, 0.8, 1)
+  title:SetPoint("TOPLEFT", 12, -12)
+  title:SetText(L["Prepped debug report"])
+  local intro = text(f, 11, 0.8, 0.8, 0.8)
+  intro:SetPoint("TOPLEFT", 12, -34)
+  intro:SetText(L["Paste this into your bug report."])
+  local scroll = CreateFrame("ScrollFrame", "PreppedDebugScroll", f, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 12, -52)
+  scroll:SetPoint("BOTTOMRIGHT", -32, 62)
+  local box = CreateFrame("EditBox", "PreppedDebugText", scroll)
+  box:SetMultiLine(true)
+  box:SetAutoFocus(false)
+  box:SetFontObject(ChatFontNormal)
+  box:SetWidth(430)
+  scroll:SetScrollChild(box)
+  -- Read-only: whatever is typed, the report comes back, still selected.
+  box:SetScript("OnTextChanged", function(self, userInput)
+    if userInput then self:SetText(f.report or ""); self:HighlightText() end
+  end)
+  box:SetScript("OnEscapePressed", function() f:Hide() end)
+  box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  f.box = box
+  local all = button(f, L["Select all"], function() box:SetFocus(); box:HighlightText() end, 12, -282, 100)
+  local copies = text(f, 11, 0.8, 0.8, 0.8)
+  copies:SetPoint("LEFT", all, "RIGHT", 10, 0)
+  copies:SetText(L["Ctrl+C copies."])
+  local at = text(f, 11, 0.75, 0.75, 0.75)
+  at:SetPoint("TOPLEFT", 12, -312)
+  at:SetText(L["Report at:"] .. " github.com/JustinWhittecar/prepped/issues") -- plain text: the game can't open links
+  return f
+end
+
 local function debug()
-  for _, line in ipairs(ns.Report.lines(UI.debugInfo())) do Core.print(line) end
+  if not debugFrame then debugFrame = buildDebug() end
+  debugFrame.report = table.concat(ns.Report.lines(UI.debugInfo()), "\n")
+  debugFrame.box:SetText(debugFrame.report)
+  debugFrame:Show()
+  debugFrame.box:SetFocus()
+  debugFrame.box:HighlightText()
+  Core.print("debug report opened: press Ctrl+C to copy it.")
 end
 
 -- /prep weights: the spec's weights in use, in AP units. /prep weights <stat> <value>: set one in

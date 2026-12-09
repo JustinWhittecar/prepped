@@ -65,7 +65,7 @@ of "SimGear live". Keep them installed; they cost nothing while SimGear works.
 | `/prep equip` | Put on the best gear in your bags for the spec Prepped is scoring (the Equip best button under the slot panel does the same). Bind-on-equip items stay in your bags; out of combat only |
 | `/prep buffs never`, `instances` or `always` | When the buff reminder bar shows |
 | `/prep reset` | Put the tracker and buff bar back where they started |
-| `/prep debug` | Print what Prepped sees: data status, spec, the score parts, the BiS per slot |
+| `/prep debug` | Open a window with what Prepped sees (versions, data, spec, the BiS per slot, any error), selected so Ctrl+C copies it for a bug report |
 
 If another addon already uses `/prep`, Prepped says so and you can use `/prepped` instead.
 
