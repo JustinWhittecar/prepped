@@ -490,7 +490,10 @@ local function weightSet(spec, choice, pkey)
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   local sim = choice == "simgear" and run or nil
   local setAside = run and not sim and chosen and chosen.name or nil
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside }
+  -- No AoE run yet (#88): the default weights choice falls back to weights, and the provenance says why.
+  local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe" or nil
+  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside,
+    simMissing = missing }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -1494,7 +1497,7 @@ function Core.compute()
   view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
   view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged,
-    sim = simFor(spec, set), simSetAside = set.simSetAside }
+    sim = simFor(spec, set), simSetAside = set.simSetAside, simMissing = set.simMissing }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.
   if inRaid or inDungeon or ns.db.buffBar == "always" then
     local raidPlan, raidShown = consumablePlan(spec, set, true)

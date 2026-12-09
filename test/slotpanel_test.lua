@@ -301,6 +301,8 @@ T.eq("provenance: sim, full in the legend hover", simPanel.provenanceFull, "Rank
 T.eq("provenance: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).provenance, "Rankings: estimated from weights")
 T.eq("provenance: sim set aside", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simSetAside = "Custom" } }).provenance,
   "Rankings: estimated from Custom weights (sim set aside)")
+T.eq("provenance: no aoe sim", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simMissing = "aoe" } }).provenance,
+  "Rankings: estimated from weights (no AoE sim yet)")
 T.eq("legend help: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legendHelp, nil)
 
 T.done()
