@@ -52,17 +52,22 @@ function SlotPanel.sourceText(src, tradable)
   return text
 end
 
--- An item's first two sources, then "+n more".
+-- A PvP rank item's rank (SimGear's pvpRank, #72), after its sources.
+local function rankText(item)
+  return type(item.pvpRank) == "number" and (" · needs PvP Rank " .. item.pvpRank) or ""
+end
+
+-- An item's first two sources, then "+n more"; a PvP rank item's rank last.
 function SlotPanel.sourcesText(item, tradable)
   local srcs = {}
   for _, src in ipairs(type(item.sources) == "table" and item.sources or {}) do
     if src.text or src.type then srcs[#srcs + 1] = src end  -- skip records that say nothing
   end
-  if #srcs == 0 then return "Source unknown" end
+  if #srcs == 0 then return "Source unknown" .. rankText(item) end
   local parts = {}
   for i = 1, math.min(2, #srcs) do parts[i] = SlotPanel.sourceText(srcs[i], tradable) end
   if #srcs > 2 then parts[#parts + 1] = "+" .. (#srcs - 2) .. " more" end
-  return table.concat(parts, "; ")
+  return table.concat(parts, "; ") .. rankText(item)
 end
 
 -- Rows ------------------------------------------------------------------------------------------------
@@ -156,15 +161,15 @@ local function row(inv, target, wornPts, w, total, auto, bop, sim)
 end
 
 -- view: Core.view. Its slotData = { bis = Bis.pick's result, worn = { [inv] = { id, name, points,
--- unread } }, total = readiness points at full BiS }. Returns { badge, spec, rows = { row per slot,
+-- unread } }, total = readiness points at full BiS }. Returns { badge, dataNote, spec, rows = { row per slot,
 -- paper-doll order } }; no rows when there's no data to score with.
 function SlotPanel.build(view)
   local state = view.state or {}
-  local out = { badge = state.badge, spec = view.spec, rows = {} }
+  local out = { badge = state.badge, dataNote = state.dataNote, spec = view.spec, rows = {} }
   -- Like the tracker: nothing to score against below 60.
   if state.level and state.level < LEVEL then out.note = "Prepped activates at 60"; return out end
   local sd = view.slotData
-  if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
+  if not sd then out.note = SlotPanel.badgeHelp(state.badge, state.dataNote); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
   -- The header's short line; the legend's hover has the full one (Sim.provenance, as About shows it).
   out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside)
@@ -236,16 +241,37 @@ function SlotPanel.detail(r)
   return lines
 end
 
--- What a data status badge means, for its hover.
-function SlotPanel.badgeHelp(badge)
-  if badge == "SimGear live" then return "Scores use SimGear Forever's data, read live." end
-  if badge == "Estimated weights" then
-    return "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
+-- What a data status badge means, for its hover: the tracker header's and the slot panel badge's, the same words.
+-- note: Core's state.dataNote ({ notInstalled, simgear = snapshot's SimGear version, date, backupTitle }). The raw
+-- LoadAddOn reason is for /prep debug only. "Snapshot · Est. weights" gets both explanations, one per line.
+local ESTIMATED = "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
+local function snapshotHelp(note)
+  local stamp = {}
+  if note.simgear then stamp[#stamp + 1] = "SimGear " .. note.simgear end
+  if note.date then stamp[#stamp + 1] = note.date end
+  local what = #stamp > 0 and (" (" .. table.concat(stamp, ", ") .. ")") or ""
+  if note.notInstalled then
+    return "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with" .. what
+      .. ". Install SimGear Forever from CurseForge to keep scores up to date."
   end
-  local date = badge and badge:match("^Snapshot (.+)$")
-  if date then return "SimGear isn't loaded: scores use Prepped's saved copy of its data (" .. date .. ")." end
-  if badge == "SimGear not installed" then return "Install SimGear Forever: Prepped scores gear with its data." end
-  if badge == "No weights for this spec" then return "SimGear has no stat weights for this spec, so nothing is scored." end
-  return "Something went wrong: /prep debug shows the error."
+  return "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with" .. what
+    .. ". Updating Prepped or SimGear Forever may fix this."
+end
+
+function SlotPanel.badgeHelp(badge, note)
+  note = note or {}
+  if badge == "SimGear live" then return "Scores use SimGear Forever's data, read live." end
+  if badge == "Est. weights" then return ESTIMATED end
+  if badge == "Snapshot" then return snapshotHelp(note) end
+  if badge == "Snapshot · Est. weights" then return snapshotHelp(note) .. "\n" .. ESTIMATED end
+  if badge == "No gear data" then
+    return "No gear data. Install SimGear Forever from CurseForge, or turn on \"" .. (note.backupTitle or "Prepped Backup")
+      .. "\" in the AddOns list."
+  end
+  if badge == "No weights for this spec" then
+    return "SimGear Forever has no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it"
+      .. " in /prep options."
+  end
+  return "Something went wrong. Type /prep debug and include what it shows in a bug report."
 end
 

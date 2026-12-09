@@ -23,7 +23,7 @@ end
 function Core.restoreDefaults()
   for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "lootAlert", "locked" }) do ns.db[k] = nil end
   for _, k in ipairs({ "raidHours", "trackConsumables" }) do ns.cdb[k] = nil end
-  ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = { juju = true }, {}, {}, {}
+  ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = ns.SavedVars.defaultFilters(), {}, {}, {}
   defaults(ns.db, DB_DEFAULTS)
   defaults(ns.cdb, CHAR_DEFAULTS)
   Core.settingsChanged()
@@ -37,6 +37,8 @@ local function initDB()
   ns.db, ns.cdb = PreppedDB, PreppedCharDB
   local text = ns.SavedVars.noteText(notes)
   if text then Core.print(text) end
+  local welcome = ns.SavedVars.welcome(ns.db)
+  if welcome then Core.print(welcome) end
 end
 
 -- Class data --------------------------------------------------------------------------------------
@@ -156,6 +158,16 @@ local function loadFor(addon, globalName, token)
     if ok and not loaded and reason then why = addon .. ": " .. tostring(reason) end
   end
   return _G[globalName], why
+end
+
+-- The class's backup addon as the AddOns list names it ("Prepped Backup - Warrior"), for the No gear data hover.
+local function backupTitle()
+  local token = classToken()
+  local addon = "PreppedBackup_" .. token:sub(1, 1) .. token:sub(2):lower()
+  local meta = C_AddOns and C_AddOns.GetAddOnMetadata
+  local ok, title = pcall(function() return meta and meta(addon, "Title") end)
+  if ok and type(title) == "string" and title ~= "" then return title end
+  return "Prepped Backup - " .. token:sub(1, 1) .. token:sub(2):lower()
 end
 
 function Core.data()
@@ -1453,15 +1465,21 @@ function Core.compute()
   view.profile = Core.profile()
   local d, problem = Core.data()
   local set = d and spec and weightSet(spec)
+  -- What the badge's hover says (SlotPanel.badgeHelp); the raw load reasons stay in /prep debug.
+  state.dataNote = { backupTitle = backupTitle() }
+  if d and d.snapshot then
+    state.dataNote.notInstalled = ns.Backup.notInstalled(d.liveProblem)
+    state.dataNote.simgear, state.dataNote.date = d.snapshot.simgearVersion, ns.Backup.date(d.snapshot)
+  end
   if not set then
     state.badge = d and "No weights for this spec" or "No gear data" -- neither SimGear nor the backup loaded
     view.problem = problem
     return view
   end
   -- Backup data says so even when the weights are estimates: both are worth knowing.
-  local estimated = ns.Score.isPlaceholder(set.ws) and "Estimated weights"
+  local estimated = ns.Score.isPlaceholder(set.ws) and "Est. weights"
   if d.snapshot then
-    state.badge = ns.Backup.badge(d.snapshot) .. (estimated and (" · " .. estimated) or "")
+    state.badge = "Snapshot" .. (estimated and (" · " .. estimated) or "")
   else
     state.badge = estimated or "SimGear live"
   end

@@ -12,10 +12,17 @@ T.eq("below 60 no lines", #v.lines, 0)
 -- At 60 the header carries the readiness % (rounded) and the data status badge.
 v = Tr.lines({ level = 60, prep = 0.874, badge = "SimGear live" })
 T.eq("header", v.header, "Prep 87% · SimGear live")
-v = Tr.lines({ level = 60, prep = 0.875, badge = "Snapshot 19 Nov" })
-T.eq("rounds half up", v.header, "Prep 88% · Snapshot 19 Nov")
-v = Tr.lines({ level = 60, prep = nil, badge = "Estimated weights" })
-T.eq("no score -> no number", v.header, "Prep: not scored · Estimated weights")
+v = Tr.lines({ level = 60, prep = 0.875, badge = "Snapshot" })
+T.eq("rounds half up", v.header, "Prep 88% · Snapshot")
+v = Tr.lines({ level = 60, prep = nil, badge = "Est. weights" })
+T.eq("no score -> no number", v.header, "Prep: not scored · Est. weights")
+v = Tr.lines({ level = 60, prep = 1, badge = "Snapshot · Est. weights" })
+T.eq("longest header", v.header, "Prep 100% · Snapshot · Est. weights")
+-- In a raid the badge stays in the hover only (P5b): the header is the two scores.
+v = Tr.lines({ level = 60, prep = 0.85, raidNow = 0.72, inRaid = true, badge = "Snapshot · Est. weights" })
+T.eq("raid: no badge", v.header, "Raid now 72% · Prep 85%")
+v = Tr.lines({ level = 60, prep = nil, inRaid = true, badge = "No gear data" })
+T.eq("raid, not scored: no badge", v.header, "Prep: not scored")
 
 -- Blockers first, as Attune gives them, with chain progress; at most 3, then "+n more".
 local ony = { text = "Blocked: Drakefire Amulet missing for Onyxia", done = 3, total = 16, next = "Marshal Windsor" }
@@ -63,7 +70,7 @@ T.eq("gear keeps order", v.lines[8].text, "Item 8 (+1%)")
 
 -- In a raid: "Raid now" beside "Prep" in the header, and the tracker collapses to it.
 v = Tr.lines({ level = 60, prep = 0.91, raidNow = 0.82, inRaid = true, badge = "SimGear live", consumables = cons, todos = todos })
-T.eq("raid header", v.header, "Raid now 82% · Prep 91% · SimGear live")
+T.eq("raid header", v.header, "Raid now 82% · Prep 91%")
 T.eq("raid collapses", #v.lines, 0)
 -- Collapsed by the player (and on first run): header only.
 v = Tr.lines({ level = 60, prep = 0.5, collapsed = true, todos = todos })

@@ -99,7 +99,7 @@ SlotPanelUI.select = selectSlot
 local function badgeTooltip(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:AddLine(built and built.badge or "Prepped")
-  GameTooltip:AddLine(SP.badgeHelp(built and built.badge), 1, 1, 1, true)
+  GameTooltip:AddLine(SP.badgeHelp(built and built.badge, built and built.dataNote), 1, 1, 1, true)
   GameTooltip:AddLine("Click: About", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
