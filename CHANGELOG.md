@@ -2,7 +2,10 @@
 
 All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` → `## [0.1.0-beta]`).
 
-## [Unreleased]
+## [0.13.0-beta] - 2026-12-09
+
+Item tooltips cover every spec of your class, setups are scored against their own equipment sets, and
+Fury's sim rankings count a stone on the off hand.
 
 ### Changed
 
@@ -11,6 +14,9 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 - A setup's line compares the item against that setup's own equipment set, even while you wear another set:
   its upgrade arrow means an upgrade for that set, and **in set** marks the set's own piece. A spec without a
   setup shows only how the item compares with BiS, since what you wear is another spec's gear.
+- Fury's sim rankings are rerun with a sharpening stone on the off-hand weapon as well as the main hand (the
+  0.12 run left the off hand bare). The best set is unchanged and simulates at 921.4 DPS (was 917.7); some
+  near-tie alternatives moved.
 
 ## [0.12.1-beta] - 2026-12-08
 
