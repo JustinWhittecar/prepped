@@ -929,7 +929,18 @@ local function gearPart(spec, set)
     if inv == 17 and w.item then return points(w.id, ns.Score.inOffHand(w.item), ws) end
     return points(w.id, w.item, ws)
   end
-  local function wears(id) for inv = 1, 18 do if worn[inv] and worn[inv].id == id then return true end end end
+  -- A worn BiS item is done where BiS lists it; a copy worn elsewhere (a ring on the other finger) covers one more
+  -- listing of it. So the same weapon twice in BiS, one copy worn, keeps the other hand's to-do (#102).
+  local spare = {}
+  for inv = 1, 18 do
+    local w = worn[inv]
+    if w and not (bis[inv] and bis[inv].id == w.id) then spare[w.id] = (spare[w.id] or 0) + 1 end
+  end
+  local function covered(b, at)
+    if worn[at] and worn[at].id == b.id then return true end
+    if (spare[b.id] or 0) > 0 then spare[b.id] = spare[b.id] - 1; return true end
+    return false
+  end
   -- Each worn slot as the score sees it, for the slot panel (unread: no stats to score).
   local scored = {}
   for inv = 1, 18 do
@@ -939,8 +950,9 @@ local function gearPart(spec, set)
     end
   end
   local have, max, todos, rows = 0, 0, {}, {}
-  local function todo(b, gain, inv)
-    if gain <= 0 or wears(b.id) then return end
+  -- at: the slot BiS lists b in (the pairs file both rings' steps under the first ring slot).
+  local function todo(b, gain, inv, at)
+    if gain <= 0 or covered(b, at or inv) then return end
     local name = b.item.name or ("item " .. b.id)
     local owned = itemCount(b.id, true) > 0
     local label = (owned and "Equip " or "") .. name
@@ -963,7 +975,7 @@ local function gearPart(spec, set)
     local h = math.min(wp(pair[1]) + wp(pair[2]), bp)
     have, max = have + h, max + bp
     local low = math.min(wp(pair[1]), wp(pair[2]))
-    for _, b in ipairs({ a, c }) do if b then todo(b, b.points - low, pair[1]) end end
+    for i, b in ipairs({ a, c }) do if b then todo(b, b.points - low, pair[1], pair[i]) end end
   end
   local b16, b17 = bis[16], bis[17]
   local bw = (b16 and b16.points or 0) + (b17 and b17.points or 0)
@@ -987,6 +999,57 @@ local function gearPart(spec, set)
 end
 
 -- Enchants ----------------------------------------------------------------------------------------------
+-- A dual-wielder's off-hand weapon (#85): SimGear's slot rows have one-hand and two-hand on 16 and a shield or held
+-- item on 17, none for a weapon on 17. Prepped adds its own row, as data/Arcanums.lua adds head and legs, with the
+-- held item's label and icon. It takes the Enchant Weapon recipes; their weapon damage counts as off-hand DPS.
+local OFF_WEAPON = { key = "offweapon", inv = 17, label = "Off hand", icon = "Interface\\PaperDoll\\UI-PaperDoll-Slot-SecondaryHand",
+  locs = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true } }
+
+-- Whether an enchant data row goes on a slot row: its own, and the Enchant Weapon rows on a two-hander or an
+-- off-hand weapon too.
+local function enchantFits(row, key)
+  return row.slot == key or ((key == "twohand" or key == "offweapon") and row.slot == "weapon")
+end
+Core.enchantFits = enchantFits
+
+-- The enchant slot rows for a class and spec: SimGear's (Enchants.slotsFor) and the off-hand weapon row after the
+-- one-hand row. Like every weapon row, it counts only when BiS puts a weapon it takes there (enchantPart).
+function Core.enchantSlots(token, spec)
+  local out = {}
+  for _, s in ipairs(ns.Enchants.slotsFor(token, spec)) do
+    out[#out + 1] = s
+    if s.key == "weapon" then out[#out + 1] = OFF_WEAPON end
+  end
+  return out
+end
+
+-- The off-hand row's ranking from the one-hand row's (Enchants.forSlot "weapon", without SimGear's enchant sims:
+-- those are the main hand's): weapon damage moved from main-hand to off-hand DPS and re-scored. A proc stays
+-- unscored, by name, until a sim values it on the off hand (prepped-sim's enchants for slot 17).
+local function offHandRanking(r, ws)
+  local list = {}
+  for _, e in ipairs(r.list) do
+    local c = {}
+    for k, v in pairs(e) do c[k] = v end
+    if e.stats.MainHandDps then
+      c.stats = {}
+      for k, v in pairs(e.stats) do c.stats[k] = v end
+      c.stats.OffHandDps, c.stats.MainHandDps = (c.stats.OffHandDps or 0) + e.stats.MainHandDps, nil
+      c.value = ns.Score.value(c.stats, ws)
+      c.worth = c.value
+    end
+    if c.value > 0 then list[#list + 1] = c end
+  end
+  table.sort(list, function(a, b)
+    if math.abs(a.value - b.value) > 1e-9 then return a.value > b.value end
+    return a.row.spell < b.row.spell
+  end)
+  local out = {}
+  for k, v in pairs(r) do out[k] = v end
+  out.list, out.best, out.nothing = list, list[1], list[1] == nil
+  return out
+end
+
 -- Prepped's ranking of the enchants for one Enchants slot row (Enchants.forSlot with the spec's enchant sims, weapon
 -- damage re-valued in a form): the enchant to-dos read it, and tools/sim_export.lua hands it to prepped-sim.
 -- set: a weight set (Core.weightSetFor), by default the spec's own.
@@ -996,6 +1059,7 @@ function Core.enchantRanking(spec, key, set)
   local d, raw = Core.data(), set.raw
   local byLevel = raw.source.kind == "sim" and type(d.enchants) == "table" and d.enchants[raw.source.maxLevel]
   local sims = type(byLevel) == "table" and byLevel[raw.spec or set.key] or nil
+  if key == "offweapon" then return offHandRanking(ns.Enchants.forSlot("weapon", set.ws, { raw = raw, n = 50 }), set.ws) end
   return ns.Effects.formEnchants(ns.Enchants.forSlot(key, set.ws, { sims = sims, raw = raw, n = 50 }),
     spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
 end
@@ -1019,7 +1083,7 @@ local function enchantCands(r, key)
   end
   for _, e in ipairs(r.list) do add(e.row, e.value) end
   for _, row in ipairs(ns.EnchantData.rows) do
-    if row.slot == key or (key == "twohand" and row.slot == "weapon") then add(row, nil) end
+    if enchantFits(row, key) then add(row, nil) end
   end
   -- Two enchants under one name (Forever's +9 and +5 "Enchant Bracer - Agility", a two-hander's row with the 1H
   -- "Agility") get their stat amount: "Agility +9". A name no other option shares stays as it is.
@@ -1051,11 +1115,12 @@ local function enchantPart(spec, set, worn)
   local bis = bisFor(spec, set)
   local sim = simFor(spec, set)
   local have, max, todos, slots = 0, 0, {}, {}
-  for _, s in ipairs(ns.Enchants.slotsFor(token, spec)) do
-    -- Weapon rows follow the BiS weapon: two-hand or one-hand on 16, a shield on 17.
+  for _, s in ipairs(Core.enchantSlots(token, spec)) do
+    -- Weapon rows follow the BiS weapon: two-hand or one-hand on 16, a shield, held item or weapon on 17.
     local target = bis[s.inv]
     local loc = target and target.item.slot
-    local fits = target and (not ns.Enchants.LOCS[s.key] or ns.Enchants.LOCS[s.key][loc])
+    local locs = s.locs or ns.Enchants.LOCS[s.key]
+    local fits = target and (not locs or locs[loc])
     if fits then
       local full = Core.enchantRanking(spec, s.key, set)
       local r = full
@@ -1085,7 +1150,7 @@ local function enchantPart(spec, set, worn)
         spell = nil -- the slot's own recipe for the sim's enchant (one enchant ID can serve several slots)
         for _, e in ipairs(full.list) do if not spell and e.row.enchant == simTarget.id then spell = e.row.spell end end
         for _, row in ipairs(ns.EnchantData.rows) do
-          if not spell and row.enchant == simTarget.id and (row.slot == s.key or (s.key == "twohand" and row.slot == "weapon")) then
+          if not spell and row.enchant == simTarget.id and enchantFits(row, s.key) then
             spell = row.spell
           end
         end
@@ -1176,8 +1241,10 @@ end
 local function buffStatus(entry)
   if entry.family == "food" then
     return wellFed()
-  elseif entry.family == "weapon" then
-    local ok, has = pcall(GetWeaponEnchantInfo)
+  elseif entry.family == "weapon" or entry.family == "offweapon" then
+    -- hasMainHandEnchant is the first value, hasOffHandEnchant the fifth.
+    local ok, main, _, _, _, off = pcall(GetWeaponEnchantInfo)
+    local has = entry.family == "weapon" and main or off
     if not ok or secret(has) then return "unknown" end
     return has == true
   end
@@ -1197,15 +1264,38 @@ local function wornWeapon()
   return { edge = ns.WeaponEdge[subclassID], twoHand = loc == "INVTYPE_2HWEAPON" }
 end
 
+-- Equip locations of a weapon that can be in the off hand.
+local OFF_HAND_WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
+
+-- The off-hand weapon as Consumables.forSpec reads it (opts.offHand), or nil: the worn one when the off hand holds a
+-- weapon, else BiS's when it puts a weapon there (as the enchant rows follow BiS), so a dual-wielder's plan has the
+-- off hand's buff before the weapon is in hand. Its edge from the item's subclass, when the client says.
+local function offHandWeapon(spec, set)
+  local function info(id)
+    local _, _, _, loc, _, classID, subclassID = C_Item.GetItemInfoInstant(id)
+    if not OFF_HAND_WEAPON[loc] then return nil end
+    return { edge = classID == 2 and ns.WeaponEdge[subclassID] or nil }
+  end
+  local id = GetInventoryItemID and GetInventoryItemID("player", 17)
+  local worn = id and info(id)
+  if worn then return worn end
+  set = set or weightSet(spec)
+  local b = set and bisFor(spec, set)[17]
+  return b and OFF_HAND_WEAPON[b.item.slot] and info(b.id) or nil
+end
+
 -- The spec's consumable role and the catalog entries open to it (Consumables.forSpec): its role's, the
--- role it also takes (cat: melee), stones matched to the worn weapon and valued for the spec's form,
--- nothing unobtainable before raids, and the role's extra potions.
-function Core.consumablesFor(spec)
+-- role it also takes (cat: melee), stones matched to the worn weapon and valued for the spec's form, an
+-- off-hand row for a dual-wielder (offHandWeapon), no weapon buff where the spec's own imbue takes the slot,
+-- nothing unobtainable before raids, and the role's extra potions. set: the weight set whose BiS the off hand
+-- follows (default the spec's own).
+function Core.consumablesFor(spec, set)
   local role = ns.ConsumableRoles[spec] or "melee"
   local catalog = ns.Consumables.forSpec(ns.ConsumableCatalog, {
     role = role, also = ns.ConsumableRoleAlso[role], extra = ns.ConsumableExtraPotions[role],
     formAP = ns.FormWeaponDamage[spec], weapon = wornWeapon(), unavailable = ns.Excluded, class = classToken(),
-    statAs = ns.ConsumableStatAs[spec],
+    statAs = ns.ConsumableStatAs[spec], offHand = offHandWeapon(spec, set),
+    noWeapon = ns.ConsumableNoWeapon[spec] ~= nil,
   })
   return catalog, role
 end
@@ -1215,7 +1305,7 @@ end
 function Core.consumablesOn() return ns.cdb.trackConsumables ~= false end
 
 local function consumablePlan(spec, set, inRaid)
-  local catalog = Core.consumablesFor(spec)
+  local catalog = Core.consumablesFor(spec, set)
   local stock, auras = {}, nil
   for _, e in ipairs(catalog) do stock[e.id] = itemCount(e.id, true) end
   if not Core.consumablesOn() then return { have = 0, bis = 0, rows = {} }, {}, stock end
@@ -1227,7 +1317,7 @@ local function consumablePlan(spec, set, inRaid)
         if fed == nil then fed = buffStatus(e) end
         auras[e.id] = fed
       elseif e.family ~= "potion" then
-        auras[e.id] = buffStatus(e)
+        auras[ns.Consumables.auraKey(e)] = buffStatus(e)
       end
     end
   end

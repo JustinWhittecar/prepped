@@ -101,10 +101,18 @@ end
 -- The consumables for the sim (spec §4): the plan's rows in order (Consumables.plan, so its role, floor and Jujus rules
 -- hold), each { id, name, family }. Class buffs come from the raid and aren't rows. The weapon row becomes every weapon
 -- buff in the spec's catalog, the plan's pick first, then best by score(stats): which one fits depends on the weapon
--- the sim picks, so prepped-sim takes the first that fits the main hand.
+-- the sim picks, so prepped-sim takes the first that fits the main hand. The off hand's row (offweapon) is a weapon
+-- buff to prepped-sim too, listed once: prepped-sim puts a stone on each hand it fits and the poisons one to a hand
+-- in this order (Rogue: Instant Poison, then Deadly Poison).
 function X.consumables(plan, catalog, score)
-  local out = {}
-  local function add(e) out[#out + 1] = { id = e.id, name = e.name, family = e.family } end
+  local out, seen = {}, {}
+  local function add(e)
+    local family = e.family == "offweapon" and "weapon" or e.family
+    local key = family .. ":" .. e.id
+    if seen[key] then return end
+    seen[key] = true
+    out[#out + 1] = { id = e.id, name = e.name, family = family }
+  end
   for _, r in ipairs(plan.rows) do
     add(r.item)
     if r.slot == "weapon" then
@@ -127,7 +135,7 @@ end
 -- main hand and both off-hand rows the off hand: which one applies depends on the item the sim puts there.
 local ENCHANT_SLOT = { head = "head", neck = "neck", back = "back", chest = "chest", wrist = "wrist", hands = "hands",
   legs = "legs", feet = "feet", finger = "finger", weapon = "main hand", twohand = "main hand",
-  shield = "off hand", offhand = "off hand" }
+  shield = "off hand", offhand = "off hand", offweapon = "off hand" }
 
 -- The filters that would hide an enchant row (a set): its formula item tagged in Prepped's lists, as an item is; a ring
 -- enchant goes only on the enchanter's own ring, so it needs the profession; a recipe that needs Nexus Crystal
@@ -171,7 +179,9 @@ function X.enchants(opts)
     for _, list in ipairs({ "procs", "noGain", "schools", "utility" }) do
       for _, name in ipairs(r[list] or {}) do
         for _, row in ipairs(opts.rows) do
-          if row.name == name and (row.slot == s.key or (s.key == "twohand" and row.slot == "weapon")) then rows[#rows + 1] = row end
+          if row.name == name and (row.slot == s.key or ((s.key == "twohand" or s.key == "offweapon") and row.slot == "weapon")) then
+            rows[#rows + 1] = row
+          end
         end
       end
     end

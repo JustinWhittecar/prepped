@@ -23,7 +23,7 @@ opts.mainDagger = X.mainDagger(ns.Spec, spec, class:upper())
 if what == "consumables" then
   -- Prepped's own plan with its default filters (Jujus left out): no stock, so the rows are what it would buy.
   local set = ns.Core.weightSetFor(spec)
-  local catalog = ns.Core.consumablesFor(spec)
+  local catalog = ns.Core.consumablesFor(spec, set)
   local score = function(stats) return ns.Score.value(stats, set.ws) end
   local plan = ns.Consumables.plan({ catalog = catalog, stock = {}, raidHours = 3, filters = ns.cdb.filters,
     critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs, score = score })
@@ -34,7 +34,11 @@ if what == "consumables" then
 end
 if what == "enchants" then
   -- Prepped's enchant rules for the spec (Core.enchantRanking, as the addon's enchant to-dos): every slot row it has.
-  local slots = ns.Enchants.slotsFor(class:upper(), spec)
+  -- The off-hand weapon row only for a spec that holds a weapon in each hand in the sim (X.dualWield).
+  local slots = {}
+  for _, s in ipairs(ns.Core.enchantSlots(class:upper(), spec)) do
+    if s.key ~= "offweapon" or opts.dualWield then slots[#slots + 1] = s end
+  end
   local ranked = {}
   for _, s in ipairs(slots) do ranked[s.key] = ns.Core.enchantRanking(spec, s.key) end
   local bis = ns.Bis.pick(opts)

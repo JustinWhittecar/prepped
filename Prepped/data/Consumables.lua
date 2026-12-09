@@ -23,9 +23,13 @@
 --           named by the first member's poolLabel
 --   damage  weapon stones: flat weapon damage, turned into stats per spec (Consumables.forSpec)
 --   edge    weapon stones: "sharp" (sharpening stones) or "blunt" (weightstones), matched to the worn weapon
+--   imbue   weapon buffs: the class's own imbue (Rogue poisons, with `classes`); for that class it takes the
+--           temporary-enchant slot from every stone and oil
+--   hand    weapon buffs: the hand it goes on when it ties with another for both ("main" or "off")
 -- Families: flask (one), buff (one per stat: elixirs, scrolls, Jujus, Firewater; a scroll and an elixir
 -- of one stat conflict, seen in game 2026-11-23), food (one Well Fed), extra (one food with no Well Fed:
--- Dragonbreath Chili), weapon (one oil or stone), potion (stock only).
+-- Dragonbreath Chili), weapon (one oil, stone or poison per hand: a dual-wielder's off hand gets its own row,
+-- Consumables.forSpec), potion (stock only).
 -- Not listed yet: the Natural flasks (their bonus counts only in the raid zones) and the Blasted Lands
 -- buffs (not confirmed on Forever).
 local _, ns = ...
@@ -117,6 +121,15 @@ ns.ConsumableCatalog = {
   { id = 18262, name = "Elemental Sharpening Stone", family = "weapon", stats = { MeleeCrit = 2 }, duration = 30 * M, roles = PHYSICAL },
   { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = SPELL },
   { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER },
+  -- Rogue poisons: a poison is the weapon's temporary enchant, as a stone is, so a Rogue's hands take poisons
+  -- and no stone. Forever tooltips (nether.wowhead.com/forever/tooltip/item/<id>, read 2026-12-09): Instant
+  -- Poison VI "lasts for 30 minutes", 20% a strike, 91-121 Nature, 250 charges; Deadly Poison IV 30 minutes, 30% a
+  -- strike, 96 over 12 sec stacking to 5, 240 charges. Counted by duration like a stone (a fast weapon could spend
+  -- the charges sooner). Instant on the main hand and Deadly on the off hand: upstream wowsims' default Rogue
+  -- consumables (prepped-sim's specmap, prepped-sim#19). No SimGear weight scores a poison, so they're planned at
+  -- 0 points (`always`) until a sim scores them.
+  { id = 8928, name = "Instant Poison VI", family = "weapon", stats = {}, duration = 30 * M, classes = { ROGUE = true }, imbue = true, always = true, hand = "main" },
+  { id = 8985, name = "Deadly Poison IV", family = "weapon", stats = {}, duration = 30 * M, classes = { ROGUE = true }, imbue = true, always = true, hand = "off" },
 
   -- Potions: stock only (one shared 2-minute cooldown, Forever item category 4), counted per prog pull,
   -- never reminded. Shares: a mana user drinks on most pulls that last; a tank splits the cooldown between
@@ -152,6 +165,11 @@ ns.ConsumableRoles = {
 -- A school SimGear has no stat for, scored as spell power for a spec whose damage is that school.
 -- Elemental: Lightning Bolt and Chain Lightning are nature. Balance isn't listed: Starfire is arcane.
 ns.ConsumableStatAs = { ELEMENTAL = { NaturePower = "SpellPower" } }
+-- Specs whose own weapon imbue fills the temporary-enchant slot a stone or oil would take, so no weapon buff is
+-- planned for either hand: Enhancement's Windfury Weapon (prepped-sim's Enhancement profile uses it). A shaman imbue
+-- replaces a stone in Classic; on Forever that's not checked in game yet, so this keeps the plan from asking for
+-- stones the imbue would wipe.
+ns.ConsumableNoWeapon = { ENHANCEMENT = "Windfury Weapon", ENHANCEMENT_DW = "Windfury Weapon" }
 -- A role that takes another role's items as well.
 ns.ConsumableRoleAlso = { feral = "melee", bear = "tank" }
 -- A weapon's edge by item subclass: sharpening stones go on sharp weapons, weightstones on blunt ones.

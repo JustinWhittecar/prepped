@@ -501,4 +501,104 @@ do
   T.eq("blocks: class pick active", active(bc), "fortitude")
 end
 
+-- Weapon buffs per hand (#85, #86): a dual-wielder's off hand (opts.offHand) gets its own row, `offweapon`.
+do
+  local ROLES = { melee = true, tank = true }
+  local SHARP = { id = 12404, name = "Dense Sharpening Stone", family = "weapon", damage = 8, edge = "sharp", stats = {}, duration = 1800, roles = ROLES }
+  local BLUNT = { id = 12643, name = "Dense Weightstone", family = "weapon", damage = 8, edge = "blunt", stats = {}, duration = 1800, roles = ROLES }
+  local INSTANT = { id = 8928, name = "Instant Poison VI", family = "weapon", stats = {}, duration = 1800, classes = { ROGUE = true }, imbue = true, always = true, hand = "main" }
+  local DEADLY = { id = 8985, name = "Deadly Poison IV", family = "weapon", stats = {}, duration = 1800, classes = { ROGUE = true }, imbue = true, always = true, hand = "off" }
+  local ELIXIR = { id = 1, name = "Melee elixir", family = "buff", stats = { Agility = 20 }, duration = 3600 }
+  local cat = { SHARP, BLUNT, INSTANT, DEADLY, ELIXIR }
+  local function fams(list, family)
+    local o = {}
+    for _, e in ipairs(list) do if e.family == family then o[#o + 1] = e.id end end
+    table.sort(o)
+    return table.concat(o, ",")
+  end
+  local function byFam(list, family, id) for _, e in ipairs(list) do if e.family == family and e.id == id then return e end end end
+  local DW = { MainHandDps = 1, OffHandDps = 0.5, Agility = 1 }
+  local function dwScore(stats) local s = 0 for k, v in pairs(stats) do s = s + (DW[k] or 0) * v end return s end
+
+  -- Fury, sword in the main hand and a mace in the off hand: each hand gets the stone for its edge, the off hand's
+  -- damage as off-hand DPS (at the assumed one-hand speed, or the worn one's).
+  local fury = C.forSpec(cat, { role = "melee", class = "WARRIOR", weapon = { edge = "sharp" }, offHand = { edge = "blunt", speed = 2 } })
+  T.eq("fury: main hand", fams(fury, "weapon"), "12404")
+  T.eq("fury: off hand", fams(fury, "offweapon"), "12643")
+  T.near("fury: off-hand stone as off-hand DPS", byFam(fury, "offweapon", 12643).stats.OffHandDps, 8 / 2)
+  T.eq("fury: no main-hand DPS on the off-hand copy", byFam(fury, "offweapon", 12643).stats.MainHandDps, nil)
+  T.eq("fury: catalog untouched", BLUNT.family, "weapon")
+  -- No weapon in the off hand: no off-hand entries.
+  T.eq("one hand: no off-hand entries", fams(C.forSpec(cat, { role = "melee", class = "WARRIOR", weapon = { edge = "sharp" } }), "offweapon"), "")
+  -- A form never dual-wields: no off hand even if asked.
+  T.eq("form: no off hand", fams(C.forSpec(cat, { role = "melee", formAP = 14, offHand = {} }), "offweapon"), "")
+
+  -- The plan: a row per hand; one stack of the same stone serves both, the main hand first.
+  local cfury = C.forSpec(cat, { role = "melee", class = "WARRIOR", weapon = { edge = "sharp" }, offHand = { edge = "sharp" } })
+  local p = plan({ catalog = cfury, score = dwScore, stock = { [12404] = 8 } })
+  T.eq("plan: main-hand row", familyRow(p, "weapon") and familyRow(p, "weapon").item.id, 12404)
+  T.eq("plan: off-hand row", familyRow(p, "offweapon") and familyRow(p, "offweapon").item.id, 12404)
+  T.eq("plan: main hand needs 6", familyRow(p, "weapon").need, 6)
+  T.eq("plan: off hand needs 6", familyRow(p, "offweapon").need, 6)
+  T.eq("plan: main hand has 6 of 8", familyRow(p, "weapon").have, 6)
+  T.eq("plan: off hand has the other 2", familyRow(p, "offweapon").have, 2)
+  T.near("plan: off-hand points", familyRow(p, "offweapon").max, 8 / 2.6 * 0.5)
+  T.near("plan: off-hand earned 2 of 6", familyRow(p, "offweapon").points, 8 / 2.6 * 0.5 * 2 / 6)
+  -- The weapon pick holds for both hands; "none" drops both.
+  T.eq("none: no main hand", familyRow(plan({ catalog = cfury, score = dwScore, picks = { weapon = "none" } }), "weapon"), nil)
+  T.eq("none: no off hand", familyRow(plan({ catalog = cfury, score = dwScore, picks = { weapon = "none" } }), "offweapon"), nil)
+  -- In a raid each hand's buff is read on its own (Consumables.auraKey).
+  local ohEntry = byFam(cfury, "offweapon", 12404)
+  T.eq("aura key: main hand by item", C.auraKey(byFam(cfury, "weapon", 12404)), 12404)
+  T.eq("aura key: off hand its own", C.auraKey(ohEntry) ~= 12404, true)
+  local raid = plan({ catalog = cfury, score = dwScore, auras = { [12404] = true, [C.auraKey(ohEntry)] = false } })
+  T.eq("raid: main hand up", familyRow(raid, "weapon").have, 1)
+  T.eq("raid: off hand missing", familyRow(raid, "offweapon").have, 0)
+
+  -- Rogues: a class imbue (poisons) takes the slot, so no stone is offered; Instant on the main hand and Deadly on
+  -- the off hand by their `hand`, planned at 0 points (`always`) even under the floor.
+  local rogue = C.forSpec(cat, { role = "melee", class = "ROGUE", weapon = { edge = "sharp" }, offHand = { edge = "sharp" } })
+  T.eq("rogue: main hand poisons only", fams(rogue, "weapon"), "8928,8985")
+  T.eq("rogue: off hand poisons only", fams(rogue, "offweapon"), "8928,8985")
+  local rp = plan({ catalog = rogue, score = dwScore })
+  T.eq("rogue: Instant on the main hand", familyRow(rp, "weapon") and familyRow(rp, "weapon").item.id, 8928)
+  T.eq("rogue: Deadly on the off hand", familyRow(rp, "offweapon") and familyRow(rp, "offweapon").item.id, 8985)
+  T.eq("rogue: 6 a hand", familyRow(rp, "offweapon").need, 6)
+  T.eq("rogue: 0 points", familyRow(rp, "weapon").max + familyRow(rp, "offweapon").max, 0)
+  -- Owning only Instant doesn't move Deadly off the off hand; a pick does (for both hands).
+  T.eq("rogue: own Instant only", familyRow(plan({ catalog = rogue, score = dwScore, stock = { [8928] = 20 } }), "offweapon").item.id, 8985)
+  T.eq("rogue: pick Deadly, off hand", familyRow(plan({ catalog = rogue, score = dwScore, picks = { weapon = 8985 } }), "offweapon").item.id, 8985)
+  T.eq("rogue: pick Deadly, main hand", familyRow(plan({ catalog = rogue, score = dwScore, picks = { weapon = 8985 } }), "weapon").item.id, 8985)
+  -- Other classes never see poisons.
+  T.eq("warrior: no poisons", fams(fury, "weapon"), "12404")
+
+  -- noWeapon (a spec whose own imbue fills the slot: Enhancement's Windfury Weapon): no weapon buff either hand.
+  local enh = C.forSpec(cat, { role = "melee", class = "SHAMAN", noWeapon = true, weapon = { edge = "sharp" }, offHand = { edge = "sharp" } })
+  T.eq("enhancement: no main-hand buff", fams(enh, "weapon"), "")
+  T.eq("enhancement: no off-hand buff", fams(enh, "offweapon"), "")
+  T.eq("enhancement: buffs kept", fams(enh, "buff"), "1")
+end
+
+-- The real catalog's weapon buffs per class: Rogues poisons only, Enhancement none (ConsumableNoWeapon).
+do
+  local d = T.load({}, "data/Consumables.lua", "data/Excluded.lua")
+  local function weaponIDs(spec, class)
+    local role = d.ConsumableRoles[spec]
+    local o = {}
+    for _, e in ipairs(C.forSpec(d.ConsumableCatalog, { role = role, also = d.ConsumableRoleAlso[role], class = class,
+      unavailable = d.Excluded, noWeapon = d.ConsumableNoWeapon[spec] ~= nil })) do
+      if e.family == "weapon" then o[#o + 1] = e.id end
+    end
+    table.sort(o)
+    return table.concat(o, ",")
+  end
+  for _, spec in ipairs({ "ASSASSINATION", "COMBAT", "SUBTLETY" }) do
+    T.eq("real: " .. spec .. " poisons", weaponIDs(spec, "ROGUE"), "8928,8985")
+  end
+  T.eq("real: Enhancement none", weaponIDs("ENHANCEMENT", "SHAMAN"), "")
+  T.eq("real: Enhancement DW none", weaponIDs("ENHANCEMENT_DW", "SHAMAN"), "")
+  T.eq("real: Fury stones", weaponIDs("FURY", "WARRIOR"), "12404,12643")
+  T.eq("real: Retribution stones", weaponIDs("RETRIBUTION", "PALADIN"), "12404,12643")
+end
+
 T.done()
