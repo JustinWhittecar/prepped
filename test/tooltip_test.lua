@@ -139,8 +139,9 @@ T.eq("isUpgrade", TT.isUpgrade({ pct = 0.5, gain = 0.01 }), true)
 T.eq("isUpgrade: tiny gain", TT.isUpgrade({ pct = 0.5, gain = 0.0004 }), false)
 T.eq("isUpgrade: unscored", TT.isUpgrade(nil), false)
 
--- Sim rankings (opts.sim = { run, perPoint }; fixture best set 600 DPS): the item as a share of BiS on the best set's
--- DPS ((best + diff) / best, owner 2026-12-09, #81: "% of BiS" on every line), and an upgrade's DPS gain over what you wear. A tie (≈ BiS)
+-- Sim rankings (opts.sim = { run, perPoint }; fixture best set 600 DPS): the item as a share of its slot's BiS, as a
+-- weights line is (owner 2026-12-09, #81): (ref + diff) / ref, ref the slot BiS's worth (Sim.slotRef: its 40 weight
+-- points at 1.5 DPS each, 60 DPS), and an upgrade's DPS gain over what you wear. A tie (≈ BiS)
 -- counts as the best set's own, so it never gains on a BiS or another tie. Items the sim didn't rank are
 -- estimated from weight points (perPoint DPS each).
 assert(loadfile("test/fixtures/FERAL_CAT.lua"))("Prepped", ns)
@@ -154,7 +155,7 @@ end
 r = simEval(104, 30, 999, 20) -- worn: unranked, estimated (20 - 40) * 1.5 = -30 DPS
 T.eq("sim diff", r.diff, -12)
 T.near("sim gain over the worn item", r.gain, 18 / 600)
-T.eq("sim line", TT.line(nil, r, "^ "), "^ Prepped: 98% of BiS · +3% DPS")
+T.eq("sim line", TT.line(nil, r, "^ "), "^ Prepped: 80% of BiS · +3% DPS")
 T.eq("sim upgrade", TT.isUpgrade(r), true)
 r = simEval(103, 39, 101, 40)
 T.eq("tie line", TT.line(nil, r, "^ "), "Prepped: ≈ BiS")
@@ -162,9 +163,9 @@ T.eq("a tie over the worn BiS: no arrow", TT.isUpgrade(r), false)
 r = simEval(103, 39, 104, 30)
 T.eq("a tie over a worse worn item: an upgrade", TT.line(nil, r, "^ "), "^ Prepped: ≈ BiS · +2% DPS")
 r = simEval(999, 38, 104, 30) -- (38 - 40) * 1.5 = -3 DPS, estimated
-T.eq("estimated line", TT.line(nil, r, "^ "), "^ Prepped: ~99.5% of BiS (estimated from weights) · +1.5% DPS")
+T.eq("estimated line", TT.line(nil, r, "^ "), "^ Prepped: ~95% of BiS (estimated from weights) · +1.5% DPS")
 r = simEval(104, 30, 104, 30)
-T.eq("worn sim line", TT.line(nil, r, "^ "), "Prepped: 98% of BiS · worn")
+T.eq("worn sim line", TT.line(nil, r, "^ "), "Prepped: 80% of BiS · worn")
 T.eq("worn: no arrow", TT.isUpgrade(r), false)
 r = simEval(101, 40, 104, 30)
 T.eq("the BiS itself", TT.line(nil, r, "^ "), "^ Prepped: BiS · +2% DPS")
@@ -194,8 +195,14 @@ r = nearEval(103, 39)
 T.eq("near: a ≈ row", TT.line(nil, r, "^ "), "Prepped: ≈ BiS")
 
 -- Every spec's line on one scale: a weights line and a sim line both say "% of BiS", higher is better (#81).
-T.eq("one scale: sim", TT.line("Cat", { sim = true, diff = -18, dps = 600 }), "Prepped (Cat): 97% of BiS")
+T.eq("one scale: sim", TT.line("Cat", { sim = true, diff = -18, ref = 120, dps = 600 }), "Prepped (Cat): 85% of BiS")
 T.eq("one scale: weights", TT.line("Resto", { pct = 0.14 }), "Prepped (Resto): 14% of BiS")
+-- The same basis: an estimate reads exactly what the weights line would (38 of the BiS's 40 points: 95%).
+r = simEval(999, 38, 104, 30)
+T.eq("estimate = weights share", ns.Sim.shareText(r.diff, r.ref), TT.line(nil, { pct = 38 / 40 }):match("(%d+%%)"))
+-- No worth to measure against (no DPS per point): the line says which side of BiS, with no figure.
+T.eq("no slot worth: below", TT.line(nil, { sim = true, diff = -18, dps = 600 }), "Prepped: below BiS")
+T.eq("no slot worth: above", TT.line(nil, { sim = true, diff = 5, dps = 600 }), "Prepped: above BiS")
 
 -- An item you already have: where it is, in place of where it drops --------------------------------------
 T.eq("in your bags", TT.ownedLine("bags"), "In your bags")

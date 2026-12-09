@@ -116,7 +116,7 @@ local function simCompare(r, sim, inv, target, w, wornPts)
     return
   end
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
-  r.pctText = ns.Sim.text(v.diff, ns.Sim.best(run), v.tie, v.estimated, run)
+  r.pctText = ns.Sim.text(v.diff, ns.Sim.best(run), v.tie, v.estimated, run, false, ns.Sim.slotRef(sim, target.points))
   local vs = r.pinned and " vs your pick" or " vs BiS"
   local diff = ns.Sim.diffText(v.diff, run)
   -- A metric read as it is (HPS) already says the figure: no second one after it.
@@ -125,7 +125,8 @@ local function simCompare(r, sim, inv, target, w, wornPts)
   -- A share metric (a tank's, #79): its sign in words, no TMI (that's for the legend hover).
   if m.share then
     if v.tie then r.simHow = r.pctText; return end
-    local how = { r.pctText .. (r.pinned and " of your pick" or " of BiS") }
+    local of = r.pctText:find("BiS", 1, true) and "" or (r.pinned and " of your pick" or " of BiS")
+    local how = { r.pctText .. of }
     local words = (v.diff < 0 and m.worse) or (v.diff > 0 and m.better) or nil
     if words then how[#how + 1] = words end
     if v.estimated then how[#how + 1] = "estimated from weights" end

@@ -122,12 +122,12 @@ local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 
 --   short     the legend item in the slot panel's header, where legend is too long to fit; nil: legend
 --   provenance(run)   About's and the legend hover's words after the tier; nil: DPS's
 --   gainWords an upgrade's gain in words after its share ("2% less damage taken"); nil: the share and the unit
---   share     the slot panel's cells and the enchant rows read as a share of BiS ("98%", Sim.shareText) like the
---             tooltip, with the TMI kept to the legend hover (#79); nil: as differences
+--   share     the slot panel's cells read as a share of the slot's BiS ("70%", Sim.shareText) like the tooltip, and
+--             the enchant rows as a share of the best set's figure, with the TMI kept to the legend hover (#79); nil:
+--             as differences
 --   worse, better   the tooltip's and the detail's words for an item below or above its target ("more damage taken")
 -- A tank's run (milestone 4, "tmi"): lower TMI is better, so prepped-sim's differences are the best set's TMI minus
--- the item's (negative takes more damage), and a share of BiS is 100% less the item's extra TMI as a share of the best
--- set's TMI.
+-- the item's (negative takes more damage).
 Sim.METRICS = {
   dps = {
     unit = "DPS", field = "dps", relative = true, legend = "% DPS vs BiS",
@@ -152,12 +152,12 @@ Sim.METRICS = {
     unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken", share = true,
     worse = "more damage taken", better = "less damage taken",
     legend = "% of BiS",
-    legendHelp = "% of BiS: the worn item against the slot's BiS, with the rest of the best set on, tanking a boss built "
-      .. "from UBRS boss kills: 100% less its extra TMI (a measure of the damage spikes a tank takes, net of healing; "
-      .. "lower is better) as a share of the best set's TMI. 93% means 7% worse: more damage taken. Low threat: a set "
-      .. "that can't hold threat over the top DPS in those kills isn't ranked. ≈ BiS: within the sim's noise of the "
-      .. "best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness gain (green) is in "
-      .. "weight points, as Prep % is.",
+    legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, with the rest of the best set on, tanking "
+      .. "a boss built from UBRS boss kills. The BiS's worth is its weight points at the sim's TMI per point (TMI: a "
+      .. "measure of the damage spikes a tank takes, net of healing; lower is better); the worn item's is that less the "
+      .. "TMI it adds. 70% means 30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS "
+      .. "in those kills isn't ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't "
+      .. "rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (UBRS boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
@@ -179,11 +179,24 @@ function Sim.best(run)
   return run and run[Sim.metric(run).field]
 end
 
--- An item as a share of BiS on the best set's figure (best), (best + diff) / best: "98%", "~97%" estimated from weights.
--- The tooltip's scale for every metric (#81, owner 2026-12-09). Whole percent; one decimal where whole would read 100%
--- for an item that isn't its BiS ("99.8%"), and never 100% itself ("99.9%", "100.1%"). Never below 0%.
-function Sim.shareText(diff, best, estimated)
-  local x = math.max((best + diff) / best * 100, 0)
+-- "% of BiS" on one basis for every tooltip line (#81, owner 2026-12-09): an item's share of its slot's BiS, as a weights
+-- line's points over the BiS's points. A sim figure (diff: the item against the slot's BiS in the run's metric, with
+-- the rest of the best set on) is put on that basis through the slot BiS's worth, ref (Sim.slotRef): the BiS's weight
+-- points at the run's figure per point (Sim.perPoint, fitted to the sim's own rows), i.e. what the sim's slope says the
+-- BiS adds over an empty slot. The share is (ref + diff) / ref. An item the sim didn't rank (diff from weight points at
+-- that slope) so reads exactly its weights share; a ranked one its raced difference on the same scale. The run holds
+-- no empty-slot row and only each slot's top 15, so neither can serve as the zero.
+function Sim.slotRef(sim, points)
+  local per = sim and sim.perPoint
+  if not (per and points and points > 0) then return nil end
+  return points * per
+end
+
+-- The share as text: "70%", "~95%" estimated from weights. Whole percent; one decimal where whole would read 100% for
+-- an item that isn't its BiS ("99.8%"), and never 100% itself ("99.9%", "100.1%"). Never below 0%. nil without a ref.
+function Sim.shareText(diff, ref, estimated)
+  if not (ref and ref > 0) then return nil end
+  local x = math.max((ref + diff) / ref * 100, 0)
   local s = tostring(math.floor(x + 0.5))
   if s == "100" and diff ~= 0 then
     s = string.format("%.1f", diff < 0 and math.min(x, 99.9) or math.max(x, 100.1))
@@ -191,16 +204,17 @@ function Sim.shareText(diff, best, estimated)
   return (estimated and "~" or "") .. s .. "%"
 end
 
--- An item's slot panel cell against BiS. A share metric's (a tank's TMI) is its share of BiS (Sim.shareText). Any
+-- An item's slot panel cell against BiS. A share metric's (a tank's TMI) is its share of the slot's BiS (Sim.shareText
+-- on ref, the slot BiS's worth from Sim.slotRef; "below BiS" or "above BiS" without one). Any
 -- other relative metric (DPS) a difference as a share of the best set's figure (best): "-1.5%", "~-3%" (whole percent)
 -- estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS" for a tie either
 -- way. run: whose metric (none: DPS). belowFloor: a tank's item under the threat floor (Sim.versus), never ranked:
 -- "Low threat".
-function Sim.text(diff, best, tie, estimated, run, belowFloor)
+function Sim.text(diff, best, tie, estimated, run, belowFloor, ref)
   if belowFloor then return "Low threat" end
   if tie then return "≈ BiS" end
   local m = Sim.metric(run)
-  if m.share then return Sim.shareText(diff, best, estimated) end
+  if m.share then return Sim.shareText(diff, ref, estimated) or (diff < 0 and "below BiS" or "above BiS") end
   if not m.relative then return estimated and ("~" .. signed(whole(diff), m.unit)) or signed(diff, m.unit) end
   local x = diff / best * 100
   if estimated then return "~" .. pct(whole(x)) end

@@ -22,12 +22,13 @@ T.eq("protection provenance", S.provenance(S.run(all, "PROTECTION", "preraid", "
   "Rankings: estimated from weights")
 T.eq("a tank has the AoE switch", S.switch(all, "FERAL_BEAR", "DRUID"), "aoe")
 
--- Differences read as a share of BiS on the best set's TMI (#79, owner 2026-12-09): -40 TMI on 2000 is 98% (2% more
--- damage taken than BiS); a gain reads "2% less damage taken".
-T.eq("tmi text", S.text(-40, 2000, false, false, bear), "98%")
-T.eq("tmi text decimal", S.text(-8.4, 2000, false, false, bear), "99.6%")
-T.eq("tmi text tie", S.text(-4.1, 2000, true, false, bear), "≈ BiS")
-T.eq("tmi text estimated", S.text(-57, 2000, false, true, bear), "~97%")
+-- The cells read as a share of the slot's BiS (#79, #81, owner 2026-12-09): ref, the slot BiS's worth in TMI (its
+-- weight points at the run's TMI per point), here 80: -40 TMI is 50%; a gain reads "2% less damage taken".
+T.eq("tmi text", S.text(-40, 2000, false, false, bear, false, 80), "50%")
+T.eq("tmi text decimal", S.text(-0.3, 2000, false, false, bear, false, 80), "99.6%")
+T.eq("tmi text tie", S.text(-4.1, 2000, true, false, bear, false, 80), "≈ BiS")
+T.eq("tmi text estimated", S.text(-57, 2000, false, true, bear, false, 80), "~29%")
+T.eq("tmi text without a worth", S.text(-40, 2000, false, false, bear), "below BiS")
 T.eq("tmi diff text", S.diffText(-40, bear), "-40 TMI")
 T.eq("tmi gain text", S.gainText(40, 2000, bear), "2% less damage taken")
 T.eq("dps gain text unchanged", S.gainText(18, 600, cat), "+3% DPS")
@@ -85,17 +86,17 @@ local function headRow(wornID, wornPts)
   for _, r in ipairs(panel.rows) do if r.inv == 1 then return r, panel end end
 end
 local head, panel = headRow(104, 30)
-T.eq("panel: tmi difference", head.pctText, "98%")
-T.eq("panel: detail", head.simHow, "98% of BiS, more damage taken")
+T.eq("panel: tmi difference", head.pctText, "50%")
+T.eq("panel: detail", head.simHow, "50% of BiS, more damage taken")
 T.eq("panel: readiness gain stays in weight points", head.gainText, "+5%")
 T.eq("panel: legend", panel.legend, "★ BiS · ⚑ your pick · % of BiS · gain")
 T.eq("panel: legend help", panel.legendHelp,
-  "% of BiS: the worn item against the slot's BiS, with the rest of the best set on, tanking a boss built from UBRS "
-  .. "boss kills: 100% less its extra TMI (a measure of the damage spikes a tank takes, net of healing; lower is "
-  .. "better) as a share of the best set's TMI. 93% means 7% worse: more damage taken. Low threat: a set that can't "
-  .. "hold threat over the top DPS in those kills isn't ranked. ≈ BiS: within the sim's noise of the best item. ~N%: "
-  .. "an item the sim didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as "
-  .. "Prep % is.")
+  "% of BiS: how much of the slot's BiS the worn item is worth, with the rest of the best set on, tanking a boss built "
+  .. "from UBRS boss kills. The BiS's worth is its weight points at the sim's TMI per point (TMI: a measure of the "
+  .. "damage spikes a tank takes, net of healing; lower is better); the worn item's is that less the TMI it adds. 70% "
+  .. "means 30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS in those kills "
+  .. "isn't ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from "
+  .. "SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.")
 T.eq("panel: provenance", panel.provenanceFull, S.provenance(bear))
 head = headRow(105, 35)
 T.eq("panel: below the floor", head.pctText, "Low threat")
@@ -107,18 +108,18 @@ local function eval(id, points, wornID, wornPts)
   return TT.evaluate({ sim = { run = bear, perPoint = 2 }, id = id, bis = { [1] = 40 }, bisIDs = { [1] = 101 }, worn = { [1] = wornPts },
     wornIDs = { [1] = wornID }, places = { { inv = 1, points = points, worn = id == wornID or nil } } })
 end
-T.eq("tooltip: worn", TT.line(nil, eval(104, 30, 104, 30)), "Prepped: 98% of BiS (more damage taken) · worn")
+T.eq("tooltip: worn", TT.line(nil, eval(104, 30, 104, 30)), "Prepped: 50% of BiS (more damage taken) · worn")
 T.eq("tooltip: upgrade", TT.line(nil, eval(101, 40, 104, 30), "^ "), "^ Prepped: BiS · 2% less damage taken")
 T.eq("tooltip: below the floor", TT.line(nil, eval(105, 35, 104, 30)), "Prepped: too little threat to rank (needs 589 threat per second)")
-T.eq("tooltip: clears the floor", TT.line(nil, eval(104, 30, 105, 35), "^ "), "^ Prepped: 98% of BiS (more damage taken) · holds threat, unlike your worn item")
+T.eq("tooltip: clears the floor", TT.line(nil, eval(104, 30, 105, 35), "^ "), "^ Prepped: 50% of BiS (more damage taken) · holds threat, unlike your worn item")
 
 T.eq("tooltip: estimated", TT.line(nil, eval(999, 20, 104, 30)),
-  "Prepped: ~98% of BiS (more damage taken, estimated from weights)")
+  "Prepped: ~50% of BiS (more damage taken, estimated from weights)")
 -- Against your pick, an item can take less damage than the target: said the other way round.
-T.eq("tooltip: better than the target", TT.line(nil, { sim = true, diff = 40, dps = 2000, run = bear }),
-  "Prepped: 102% of BiS (less damage taken)")
+T.eq("tooltip: better than the target", TT.line(nil, { sim = true, diff = 40, ref = 400, dps = 2000, run = bear }),
+  "Prepped: 110% of BiS (less damage taken)")
 -- Slot panel, estimated: the same words.
 head = headRow(999, 20)
-T.eq("panel: estimated detail", head.simHow, "~98% of BiS, more damage taken, estimated from weights")
+T.eq("panel: estimated detail", head.simHow, "~50% of BiS, more damage taken, estimated from weights")
 
 T.done()

@@ -78,6 +78,7 @@ local function simPlace(opts, pl)
   if pl.twoHand and ids[17] then tpts = n(bis[16]) + n(bis[17]) end
   if not tid then return nil end
   local target = { id = tid, points = n(tpts) }
+  local ref = ns.Sim.slotRef(opts.sim, target.points)
   local v = ns.Sim.versus(opts.sim, inv, { id = opts.id, points = pl.points }, target)
   if not v then return nil end
   local wornPts = pl.twoHand and (n(opts.worn[16]) + n(opts.worn[17])) or n(opts.worn[inv])
@@ -85,17 +86,17 @@ local function simPlace(opts, pl)
   local function eff(x) return x.tie and 0 or x.diff end
   -- A tank's item under the threat floor (Sim.versus): never an upgrade; anything ranked over a worn one under it
   -- is, by clearing the floor.
-  if v.belowFloor then return v, -math.huge end
-  if wv and wv.belowFloor and not pl.worn then return v, math.huge, true end
-  return v, (pl.worn or not wv) and 0 or eff(v) - eff(wv)
+  if v.belowFloor then return v, -math.huge, nil, ref end
+  if wv and wv.belowFloor and not pl.worn then return v, math.huge, true, ref end
+  return v, (pl.worn or not wv) and 0 or eff(v) - eff(wv), nil, ref
 end
 
 local function evaluateSim(opts)
   local best
   for _, pl in ipairs(opts.places or {}) do
-    local v, gain, clears = simPlace(opts, pl)
+    local v, gain, clears, ref = simPlace(opts, pl)
     if v and (not best or gain > best.gainDPS) then
-      best = { sim = true, diff = v.diff, tie = v.tie, estimated = v.estimated, gainDPS = gain, inv = pl.inv, worn = pl.worn,
+      best = { sim = true, diff = v.diff, tie = v.tie, estimated = v.estimated, gainDPS = gain, inv = pl.inv, worn = pl.worn, ref = ref,
         dps = ns.Sim.best(opts.sim.run), run = opts.sim.run, belowFloor = v.belowFloor, clearsFloor = clears }
     end
   end
@@ -112,7 +113,7 @@ end
 -- Returns { pct, gain (fraction of readiness, nil unless an upgrade), inv, worn } for the best place,
 -- or nil when the spec has no BiS for the slot.
 -- With opts.sim ({ run, perPoint }) and wornIDs ({[inv] = item ID}): sim rankings instead, { sim, diff (DPS
--- against the slot's BiS), tie, estimated, gain (fraction of the best set's DPS over the worn item, nil unless
+-- against the slot's BiS), ref (the slot BiS's worth, Sim.slotRef), tie, estimated, gain (fraction of the best set's DPS over the worn item, nil unless
 -- an upgrade), gainDPS, dps, inv, worn }.
 function Tooltip.evaluate(opts)
   if opts.sim then return evaluateSim(opts) end
@@ -151,8 +152,9 @@ function Tooltip.ownedLine(place) return OWNED[place] end
 
 -- The tooltip text. label: a spec's short name, for the other spec's line; nil for the active one.
 -- r: Tooltip.evaluate's result, or nil for an item Prepped can't score. arrow: put before an upgrade's line.
--- r.run: the run whose metric the figures are in (DPS when absent). Every line reads "% of BiS", higher is better
--- (#81, owner 2026-12-09): a sim line its share of BiS on the best set's figure (Sim.shareText), its gain in the metric.
+-- r.run: the run whose metric the figures are in (DPS when absent). Every line reads "% of BiS", the item's share of
+-- its slot's BiS (#81, owner 2026-12-09): a sim line on its slot BiS's worth (r.ref, Sim.shareText; "below BiS" or
+-- "above BiS" without one), its gain in the metric.
 -- wornText: said of the item worn ("worn" when nil; "in set" on a setup's line, scored against its equipment set).
 local function simLine(who, r, arrow, wornText)
   local s = "Prepped" .. who .. ": "
@@ -168,7 +170,8 @@ local function simLine(who, r, arrow, wornText)
     local words = (r.diff < 0 and m.worse) or (r.diff > 0 and m.better) or nil
     if words then notes[#notes + 1] = words end
     if r.estimated then notes[#notes + 1] = "estimated from weights" end
-    s = s .. S.shareText(r.diff, r.dps, r.estimated) .. " of BiS"
+    local share = S.shareText(r.diff, r.ref, r.estimated)
+    s = s .. (share and (share .. " of BiS") or (r.diff < 0 and "below BiS" or "above BiS"))
     if #notes > 0 then s = s .. " (" .. table.concat(notes, ", ") .. ")" end
   end
   if r.worn then
