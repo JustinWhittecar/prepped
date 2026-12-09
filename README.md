@@ -39,7 +39,7 @@ loot data for them exists.
 
 1. Install **SimGear Forever** (CurseForge). Prepped reads its per-class data addons
    (`SimGearForever_<Class>`) and loads the one for your class when needed.
-2. Install Prepped from CurseForge or Wago, or copy the `Prepped` folder from a release zip into
+2. Install Prepped from CurseForge, or copy the `Prepped` folder from a release zip into
    `World of Warcraft/_forever_/Interface/AddOns/`.
 3. Log in. The tracker appears and `/prep` toggles it. The minimap addon menu works too:
    left-click toggles the tracker and right-click opens the options.
@@ -68,6 +68,26 @@ of "SimGear live". Keep them installed; they cost nothing while SimGear works.
 | `/prep debug` | Print what Prepped sees: data status, spec, the score parts, the BiS per slot |
 
 If another addon already uses `/prep`, Prepped says so and you can use `/prepped` instead.
+
+## Reporting a bug
+
+Open an issue on [GitHub](https://github.com/JustinWhittecar/prepped/issues/new/choose) and pick
+**Bug report** or **Wrong BiS or score**. The form asks for:
+
+- your Prepped version (next to the title in `/prep options`) and SimGear Forever version (in the
+  game's AddOns list),
+- your class, spec and client language,
+- what `/prep debug` shows (it opens a window you can copy from),
+- any Lua error, from BugSack or the game's error window.
+
+SimGear Forever's own bugs go to its Discord, linked from its CurseForge page.
+
+## Versions
+
+From 1.0, Prepped follows semantic versioning. A major version (2.0) may reset saved settings or
+rename a slash command, and the CHANGELOG says what to redo. A minor version (1.1) adds features
+or changes BiS picks; a patch (1.0.1) fixes bugs. Betas are tagged `-beta` and go to CurseForge's
+beta channel.
 
 ## How the score works
 
