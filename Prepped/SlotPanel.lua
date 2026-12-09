@@ -35,6 +35,7 @@ local KIND = { quest = "Quest", boss = "Boss", vendor = "Vendor", drop = "Drop",
 -- tradable: the item can be traded (not bound on pickup), so a craft can also be bought.
 function SlotPanel.sourceText(src, tradable)
   if src.text then return src.text end
+  if not src.type then return "Source unknown" end  -- e.g. a Forever item with no source note
   if src.type == "crafted" then
     return "Crafted: " .. tostring(src.name) .. (src.skill and (" " .. src.skill) or "") .. (tradable and " · or Auction House" or "")
   end
@@ -53,7 +54,10 @@ end
 
 -- An item's first two sources, then "+n more".
 function SlotPanel.sourcesText(item, tradable)
-  local srcs = type(item.sources) == "table" and item.sources or {}
+  local srcs = {}
+  for _, src in ipairs(type(item.sources) == "table" and item.sources or {}) do
+    if src.text or src.type then srcs[#srcs + 1] = src end  -- skip records that say nothing
+  end
   if #srcs == 0 then return "Source unknown" end
   local parts = {}
   for i = 1, math.min(2, #srcs) do parts[i] = SlotPanel.sourceText(srcs[i], tradable) end

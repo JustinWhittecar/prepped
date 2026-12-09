@@ -7,18 +7,39 @@ T.eq("druid head quest", TI.forSlot(data, "DRUID", "Alliance", "INVTYPE_HEAD").q
 T.eq("robe is chest", TI.forSlot(data, "DRUID", "Alliance", "INVTYPE_ROBE").quest, "Saving the Best for Last")
 T.eq("horde turn-in", TI.forSlot(data, "DRUID", "Horde", "INVTYPE_HEAD").turnIn, "Mokvar")
 T.eq("no quest for neck", TI.forSlot(data, "DRUID", "Alliance", "INVTYPE_NECK"), nil)
-T.eq("paladin is alliance only", TI.forSlot(data, "PALADIN", "Horde", "INVTYPE_HEAD"), nil)
 local shoulders = TI.forSlot(data, "DRUID", "Alliance", "INVTYPE_SHOULDER")
 T.eq("shoulders: three hand-ins", #shoulders.needs, 3)
 T.eq("shoulders turned in to Deliana", shoulders.turnIn, "Deliana")
 for _, token in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
-  local side = token == "SHAMAN" and "Horde" or "Alliance"
-  local n = 0
-  for _, loc in ipairs({ "INVTYPE_HEAD", "INVTYPE_SHOULDER", "INVTYPE_CHEST", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_HAND" }) do
-    if TI.forSlot(data, token, side, loc) then n = n + 1 end
+  -- Forever has paladins and shamans on both sides, so every class has its four quests on each.
+  for _, side in ipairs({ "Alliance", "Horde" }) do
+    local n, quests = 0, {}
+    for _, loc in ipairs({ "INVTYPE_HEAD", "INVTYPE_SHOULDER", "INVTYPE_CHEST", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_HAND" }) do
+      local q = TI.forSlot(data, token, side, loc)
+      if q then n = n + 1; quests[q] = true end
+    end
+    local nq = 0
+    for _ in pairs(quests) do nq = nq + 1 end
+    T.eq(token .. " " .. side .. ": all 8 slots", n, 8)
+    T.eq(token .. " " .. side .. ": four quests", nq, 4)
   end
-  T.eq(token .. ": all 8 slots", n, 8)
 end
+
+-- The Forever-only pairs (Wowhead Forever quest tooltips 97411-97414, 97447-97450): Horde paladins
+-- hand in to Mokvar with Silithus samples, Alliance shamans to Deliana with Winterspring samples.
+local hpal = TI.forSlot(data, "PALADIN", "Horde", "INVTYPE_WRIST")
+T.eq("horde paladin wrist quest", hpal.id, 97411)
+T.eq("horde paladin turn-in", hpal.turnIn, "Mokvar")
+T.eq("horde paladin source", TI.sourceText(hpal), "Quest: An Earnest Proposition (Mokvar) · hand in 15 Silithus Venom Sample + Lightforge Bracers + 20g")
+T.eq("horde paladin gloves", TI.forSlot(data, "PALADIN", "Horde", "INVTYPE_HAND").id, 97412)
+T.eq("horde paladin head follows", TI.forSlot(data, "PALADIN", "Horde", "INVTYPE_HEAD").after.id, 8998)
+T.eq("lightforge belt as horde", TI.usedFor(data, "PALADIN", "Horde", 16723)[1].id, 97412)
+local ashm = TI.forSlot(data, "SHAMAN", "Alliance", "INVTYPE_WRIST")
+T.eq("alliance shaman wrist quest", ashm.id, 97447)
+T.eq("alliance shaman source", TI.sourceText(ashm), "Quest: An Earnest Proposition (Deliana) · hand in 15 Winterspring Blood Sample + Bindings of Elements + 20g")
+T.eq("alliance shaman legs", TI.forSlot(data, "SHAMAN", "Alliance", "INVTYPE_LEGS").id, 97449)
+T.eq("alliance shaman gloves follow", TI.forSlot(data, "SHAMAN", "Alliance", "INVTYPE_HAND").after.quest, "Return to Deliana")
+T.eq("alliance shaman chest", TI.forSlot(data, "SHAMAN", "Alliance", "INVTYPE_CHEST").id, 97450)
 
 -- Source text: the quest, who takes it, the hand-ins and the gold.
 local head = TI.forSlot(data, "DRUID", "Alliance", "INVTYPE_HEAD")

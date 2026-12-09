@@ -107,6 +107,10 @@ T.eq("world", SP.sourceText({ type = "world", note = "World drop from level 50-6
 T.eq("prepped text", SP.sourceText({ kind = "vendor", text = "Pix, Booty Bay · 100 Reals" }), "Pix, Booty Bay · 100 Reals")
 T.eq("many", SP.sourcesText({ sources = { { text = "A" }, { text = "B" }, { text = "C" } } }), "A; B; +1 more")
 T.eq("none", SP.sourcesText({ sources = {} }), "Source unknown")
+-- A record with neither text nor type (a Forever item with no source note) never prints "nil: ...".
+T.eq("empty record", SP.sourceText({ kind = "forever" }), "Source unknown")
+T.eq("only empty records", SP.sourcesText({ sources = { { kind = "forever" } } }), "Source unknown")
+T.eq("empty record skipped", SP.sourcesText({ sources = { { kind = "forever" }, { text = "A" } } }), "A")
 
 -- No data at all: the badge says why and there are no rows to draw.
 panel = SP.build({ state = { badge = "SimGear not installed" } })
