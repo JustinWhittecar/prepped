@@ -8,6 +8,9 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 - /prep debug: **Report a bug** gives a link to copy into your browser; it opens a GitHub bug report with your
   versions, spec and the first error already filled in (#149).
+- Consumable picks: the **Flask** choice is always there, even for a spec no flask scores for (Feral cat: the sims
+  give Stamina nothing), so you can still pick Flask of the Titans. A flask you pick is planned and listed even at
+  0 points; it doesn't change your Prep %.
 
 ### Fixed
 

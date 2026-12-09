@@ -106,6 +106,27 @@ T.eq("opened: first row shown", picks.rows[1].label.shown and type(picks.rows[1]
 T.eq("opened: best label", (picks.rows[1].d.bestLabel or ""):match("^Best") ~= nil, true)
 picks.toggle()
 T.eq("closed again", ns.db.optionsOpen.picks, false)
+-- The Flask choice is always there, even for a spec no flask scores for (cat: the sims give Stamina nothing), so a
+-- flask can still be picked on purpose; a picked flask worth 0 points is planned and shown.
+T.eq("flask choice: first row", picks.rows[1].label.text, "Flask")
+do -- under smoke's stubs the dropdown is the cycling button (no SetupMenu), which keeps its choice's ranked list
+  local names = {}
+  for _, e in ipairs(picks.rows[1].d.ranked or {}) do names[#names + 1] = e.name end
+  T.eq("flask choice: Titans offered", table.concat(names, "|"), "Flask of the Titans")
+end
+local function titansRow()
+  for _, r in ipairs(Core.view.state.consumables or {}) do if r.item and r.item.id == 13510 then return r end end
+end
+T.eq("flask: none planned for cat by default", titansRow(), nil)
+local pkey = Core.pickKey("FERAL_CAT")
+ns.cdb.consumables[pkey] = ns.cdb.consumables[pkey] or {}
+ns.cdb.consumables[pkey].flask = 13510
+Core.changed(true)
+local titans = titansRow()
+T.eq("flask: picked Titans shown", titans and titans.slot, "flask")
+T.eq("flask: picked Titans worth 0", titans and titans.max, 0)
+ns.cdb.consumables[pkey].flask = nil
+Core.changed(true)
 -- Counting off: the rest of the tab hides.
 ns.cdb.trackConsumables = false
 O.refresh()

@@ -1375,10 +1375,15 @@ local function consumablePlan(spec, set, inRaid)
     critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs,
     score = function(stats) return ns.Score.value(stats, set.ws) end,
   })
-  -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too).
+  -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too, and
+  -- anything the player picked: a flask picked on purpose at 0 points).
+  local picked = {}
+  for _, v in pairs(ns.cdb.consumables[set.pkey] or {}) do picked[v] = true end
   local shown = {}
   for _, r in ipairs(plan.rows) do
-    if r.max > 0 or r.slot == "potion" or r.unknown or (r.item and r.item.always) then shown[#shown + 1] = r end
+    if r.max > 0 or r.slot == "potion" or r.unknown or (r.item and (r.item.always or picked[r.item.id])) then
+      shown[#shown + 1] = r
+    end
   end
   return plan, shown, stock
 end

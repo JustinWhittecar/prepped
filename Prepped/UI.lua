@@ -814,8 +814,10 @@ local function consumableChoices(spec, ws)
     end
     table.insert(byKey[key], e)
   end
+  -- A flask open to the spec is always offered, even at 0 points (cat: the sims give Stamina nothing), so one can
+  -- still be picked on purpose.
   for _, e in ipairs(catalog) do
-    if pts(e) > 0 or e.always then
+    if pts(e) > 0 or e.always or e.family == "flask" then
       if e.family == "buff" then
         for _, k in ipairs(ns.Consumables.claims(e, rule)) do put(k, e) end
       elseif e.family ~= "potion" and e.family ~= "offweapon" then -- the off hand follows the weapon pick
