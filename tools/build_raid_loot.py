@@ -1,6 +1,9 @@
 """Builds Prepped/data/RaidLoot.lua: the gear Forever's raids drop, for the raid filters (owner 2026-12-10: each raid
 counts toward BiS only while its box under Raid loot is ticked).
 
+When a new raid opens: add its loot here, add its filter, and rerun every spec's sim, then recheck which specs need a
+sim: prepped-sim docs/SPEC.md §7.
+
 Inputs:
   loot.json  { raid name: { boss name: [ {id, chaser} ] } } from Wowhead's Forever raid guides. Bosses whose loot
              Wowhead doesn't list yet have empty lists; "Trash Drops" is the raid's trash.
@@ -169,6 +172,8 @@ def main(loot_path, db_path):
         "-- Do not edit; regenerate. The gear each raid drops, in SimGear's item shape, for the raid filters (Raid loot in the",
         "-- options: a raid's drops count toward BiS only while it is ticked). Stats are the unconditional ones; item effects",
         "-- (procs, on-use) are left to the sim.",
+        "-- When a new raid opens: add its loot here, add its filter, and rerun every spec's sim, then recheck which specs",
+        "-- need a sim: prepped-sim docs/SPEC.md §7.",
         "-- " + ", ".join("%s %d" % (r, counts[r]) for r in loot) + " items; not gear, left out: "
         + (", ".join(str(i) for i in sorted(set(skipped))) or "none") + ".",
         "local _, ns = ...",

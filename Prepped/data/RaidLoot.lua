@@ -2,6 +2,8 @@
 -- Do not edit; regenerate. The gear each raid drops, in SimGear's item shape, for the raid filters (Raid loot in the
 -- options: a raid's drops count toward BiS only while it is ticked). Stats are the unconditional ones; item effects
 -- (procs, on-use) are left to the sim.
+-- When a new raid opens: add its loot here, add its filter, and rerun every spec's sim, then recheck which specs
+-- need a sim: prepped-sim docs/SPEC.md §7.
 -- Hyjal Summit 133, The Barrow Deeps 40, Onyxia's Lair 16 items; not gear, left out: 16665, 18291, 279024, 279025, 279026, 279028, 279029, 279030, 279040, 279041, 279042.
 local _, ns = ...
 ns.RaidLootData = {

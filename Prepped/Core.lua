@@ -493,11 +493,12 @@ local function weightSet(spec, choice, pkey)
   -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; a preset or Custom
   -- sets them aside. An AoE setup reads the AoE run, a healer its profile's; a run naming another class, none.
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
-  -- A raid mix the sim didn't run (Sim.case: none for it) ranks by weights, as a spec with no run does.
+  -- A raid ticked and a run with no raid case (Sim.case: none, data from before them) ranks by weights, as a spec with
+  -- no run does.
   local noCase = run and not ns.Sim.case(run, ns.cdb.filters)
   local sim = choice == "simgear" and not noCase and run or nil
   local setAside = run and not sim and chosen and chosen.name or nil
-  -- No AoE run yet (#88), or no case for the raid mix: the default weights choice falls back to weights, and the
+  -- No AoE run yet (#88), or no raid case: the default weights choice falls back to weights, and the
   -- provenance says why.
   local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe"
     or (noCase and choice == "simgear") and "raid" or nil
@@ -682,7 +683,10 @@ local function nearFor(set)
   if not set.sim then return nil end
   local case = ns.Sim.case(set.sim, ns.cdb.filters)
   if not case then return nil end
-  return ns.Sim.near(case, wornIDs(), set.sim), case
+  -- In the raid case, an unticked raid's loot is hidden: a near tie that swaps one in doesn't apply.
+  local items, f = Core.data().items, ns.cdb.filters
+  local function hidden(id) local item = items[id]; return item ~= nil and item.raid ~= nil and not f[item.raid] end
+  return ns.Sim.near(case, wornIDs(), set.sim, hidden), case
 end
 
 -- BiS with your picks (auto = true: Prepped's own, without them). With sim rankings, the filter case's
