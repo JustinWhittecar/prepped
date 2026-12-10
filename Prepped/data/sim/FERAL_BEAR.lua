@@ -44,7 +44,7 @@ ns.SimRankings.FERAL_BEAR = {
         -- floor, never ranked. near lists alternatives within 0.5% of its TMI (search.NearShare). Rounded to 0.1.
         role = "tank", metric = "tmi", tmi = 1957.8, tps = 1900.4, floor = 589, boss = "UBRS pooled, hits x1.68",
         faction = "Alliance",
-        pipeline = "cf9da3a8eec42c2ddd78da401e08e323aecff6d9",
+        pipeline = "cb903071261e8582bafb770b95800edbf7cd208b",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp", }, best = { [1] = 226801, [2] = 277202, [3] = 20059, [5] = 226804, [6] = 226797, [7] = 226799, [8] = 20052, [9] = 226796, [10] = 226802, [11] = 15855, [12] = 260216, [13] = 272440, [14] = 14557, [15] = 18413, [16] = 18531, [18] = 23198, }, near = { { diff = 0, swap = { [3] = 20060, [8] = 20053 } }, }, },
           { filters = { "darkmoon+profession+pvp+reputation", "profession+pvp+reputation", }, best = { [1] = 226801, [2] = 277202, [3] = 226798, [5] = 226804, [6] = 226797, [7] = 226799, [8] = 226803, [9] = 226796, [10] = 226802, [11] = 15855, [12] = 260216, [13] = 272440, [14] = 14557, [15] = 18413, [16] = 18531, [18] = 23198, } },

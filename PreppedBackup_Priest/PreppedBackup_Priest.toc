@@ -2,7 +2,7 @@
 ## Title: Prepped Backup - Priest
 ## Notes: Prepped's snapshot of SimGear Forever's Priest data, loaded only when SimGear's own can't be read. Leave it enabled.
 ## Author: Justin Dielmann
-## Version: 0.19.2-rc1-2026-12-06
+## Version: 0.19.3-2026-12-09
 ## LoadOnDemand: 1
 
 Data.lua

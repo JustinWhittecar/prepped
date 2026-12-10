@@ -32,6 +32,10 @@ Stats.KEY_MAP = {
 	-- EXPANDS. Same reading and factors as the engine's importer (tools/database/wowhead_db.go).
 	ITEM_MOD_CRIT_RATING_SHORT = "Crit",
 	ITEM_MOD_HIT_RATING_SHORT = "Hit",
+	-- Expertise rating as the client gives it (harvest: 25 items; Adaptive Combat Assistant 11 = ItemSparse stat 37,
+	-- owner 2026-12-09, T31). Kept in rating: its rating per point isn't confirmed (data/GAPS.md), so it has no
+	-- RATING_PER_POINT entry. No weight set has it yet: Advisor.effectNote says "Expertise not scored".
+	ITEM_MOD_EXPERTISE_RATING_SHORT = "Expertise",
 	ITEM_MOD_ATTACK_POWER_SHORT = "AttackPower",
 	ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "RangedAttackPower", -- 10510 (a rifle): 14, 2026-10-17
 	-- 1716 "damage and healing ... up to 22" is SPELL_POWER; 2721 "healing up to 33 and damage up to
@@ -91,6 +95,8 @@ Stats.CANONICAL = {
 	-- Hit with ranged weapons only (Trueaim Gauntlets' equip spell, pipeline/items/equipstats.go). On items only: no
 	-- weight set has it; Score.weightOf counts it as MeleeHit for every set but a melee Hunter one (owner 2026-12-05).
 	RangedHit = true,
+	-- Expertise rating (T31, owner 2026-12-09): on items; weights come with the next re-sim.
+	Expertise = true,
 }
 
 -- Canonical key -> the client's item tooltip strings for it (global names; "%s" is the amount).

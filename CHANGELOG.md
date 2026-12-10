@@ -4,6 +4,13 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Changed
+
+- Item data and weights follow SimGear Forever **0.19.3** (was 0.19.2), the version you run in game.
+- Sim rankings for all 24 specs are rerun against 0.19.3. Each slot's top 15 now matches the weights you see, so
+  items 0.19.3 rates higher are raced by the sim instead of shown as estimates. Feral cat example: Heart of
+  Wyrmthalak and Hand of Justice now sim within 1.1 DPS of BiS (≈ BiS).
+
 ## [0.14.1-beta] - 2026-12-09
 
 A Flask row in the consumable picks for every spec, a Report a bug link in /prep debug, and two fixes from
