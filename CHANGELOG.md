@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.14.2-beta] - 2026-12-10
+
+Item data from SimGear Forever 0.19.3, and sim rankings for every spec rerun against it.
+
 ### Changed
 
 - Item data and weights follow SimGear Forever **0.19.3** (was 0.19.2), the version you run in game.
