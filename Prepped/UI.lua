@@ -793,7 +793,8 @@ local function buildGearPage(page, add)
   raids:SetSize(420, 1)
   local rh = heading(raids, L["Raid loot"], 0)
   page.controls["Raid loot"] = helpButton(raids, rh, L["Raid loot"], L["Ticked raids' drops count toward BiS. The sims "
-    .. "rank the set with every raid ticked; other mixes use stat weights."])
+    .. "rank the set with every raid ticked; with fewer ticked, slots that held an unticked raid's drop are filled by "
+    .. "stat weights."])
   local RAIDS = {
     { "onyxia", L["Onyxia's Lair"], 16, 1 },
     { "hyjal", L["Hyjal Summit"], 210, 1 },
