@@ -15,6 +15,8 @@ local function equipFn() return (C_Item and C_Item.EquipItemByName) or _G.EquipI
 
 function Equip.best()
   if running then return end
+  -- Below 60 (#73): it scores with level-60 weights and could try gear you can't wear yet.
+  if Core.level() < ns.Leveling.MAX then Core.print(ns.Leveling.EQUIP_BEST); return end
   if InCombatLockdown() then Core.print("equip best: not in combat"); return end
   local equip = equipFn()
   if not equip then Core.print("equip best: can't equip on this client (no EquipItemByName)"); return end

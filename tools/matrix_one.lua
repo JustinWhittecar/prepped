@@ -243,6 +243,75 @@ if level >= 60 and t and #t.lines == 0 and not (r and r.pct and r.pct >= 0.999) 
   issue("empty-tracker", "header '" .. t.header .. "' with no lines")
 end
 
+-- Below 60 (#73): no readiness, gains, bag arrows, buff bar or Equip best; the tracker's band; tooltip lines only on
+-- targets, worded by the quest-level rule; the slot panel's status column.
+local L = ns.Leveling
+local function belowMax(stage, vv, tt)
+  if not (vv and tt) then return end
+  local band = L.band(level)
+  if vv.readiness or vv.state.prep then issue("below60-readiness", stage .. " readiness scored at level " .. level) end
+  if vv.buffSlots then issue("below60-buffbar", stage .. " buff bar at level " .. level) end
+  local all = tt.header
+  for _, l in ipairs(tt.lines) do all = all .. " | " .. tostring(l.text) end
+  if all:find("%%") or all:find("readiness") then issue("below60-tracker", stage .. " " .. all) end
+  if band == "quiet" then
+    if tt.header ~= "Prepped · pre-raid planning from level 50" or #tt.lines > 0 then issue("below60-tracker", stage .. " quiet band: " .. all) end
+  else
+    local p = vv.state.preraid
+    if not tt.header:find("^Pre%-raid BiS %d+/%d+ · Lv " .. level) then issue("below60-tracker", stage .. " header " .. tt.header) end
+    if p then
+      for _, n in ipairs(p.now) do
+        local item = d and d.items[n.id]
+        if item and L.reach(item, faction) > level then issue("below60-reach", stage .. " " .. n.name .. " listed as usable at " .. level) end
+      end
+      if (gearMode == "bis" or gearMode == "bisfull") and stage == "geared" and p.owned ~= p.total then
+        issue("below60-owned", stage .. " wearing every target but " .. p.owned .. "/" .. p.total)
+      end
+    elseif dataMode ~= "none" then issue("below60-tracker", stage .. " no pre-raid plan at " .. level) end
+  end
+  for inv, b in pairs(vv.slotData and vv.slotData.bis or {}) do
+    if type(inv) == "number" and b then
+      local link = "item:" .. b.id .. "::::::::60"
+      if ns.ItemTooltip.isUpgrade(link) then issue("below60-arrow", stage .. " " .. tostring(b.item.name)) end
+      if tooltipHook then
+        local out = {}
+        local tip = { GetItem = function() return "x", link end, AddLine = function(_, text) out[#out + 1] = text end }
+        pcall(tooltipHook, tip, { id = b.id, lines = { { leftText = "x" } } })
+        local text = table.concat(out, " | ")
+        local want = ": pre-raid BiS · " .. L.usable(b.item, level, faction)
+        if not text:find(want, 1, true) then issue("below60-tooltip", stage .. " " .. tostring(b.item.name) .. ": " .. text) end
+        if text:find("of BiS", 1, true) or text:find("readiness", 1, true) then issue("below60-tooltip", stage .. " % on " .. text) end
+        local q = L.questLevel(b.item, faction)
+        if (b.item.req or 0) == 0 and q and q > level and text:find("usable now", 1, true) then
+          issue("below60-reach", stage .. " quest reward " .. tostring(b.item.name) .. " usable now at " .. level)
+        end
+      end
+    end
+  end
+  local okP, sp = pcall(ns.SlotPanel.build, vv)
+  if okP and vv.slotData then
+    if not sp.preraid then issue("below60-panel", stage .. " slot panel not in pre-raid mode") end
+    for _, row in ipairs(sp.rows or {}) do
+      local st = row.pctText or ""
+      if row.bisID and not (st:find("^✓ ") or st == "now" or st:find("^Lv%d+$") or st:find("^quest Lv%d+$")) then
+        issue("below60-panel", stage .. " status '" .. st .. "' for " .. tostring(row.bisName))
+      end
+      if row.gainText ~= "" then issue("below60-panel", stage .. " gain " .. row.gainText) end
+    end
+  end
+  local n = #printed
+  pcall(SlashCmdList.PREPPED, "equip")
+  if not (printed[n + 1] or ""):find(L.EQUIP_BEST, 1, true) then issue("below60-equip", stage .. " /prep equip said: " .. tostring(printed[n + 1])) end
+end
+if level < 60 then belowMax("first", v, t) end
+if level < 60 and v.slotData then scanBis("first", v.slotData.bis) end
+-- Dinged 60: the one chat line, once.
+if script == "levelup" and level >= 60 then
+  local dings = 0
+  for _, l in ipairs(printed) do if l:find("level 60. Readiness scoring is on", 1, true) then dings = dings + 1 end end
+  if dings ~= 1 then issue("ding-line", dings .. " level-60 lines") end
+end
+
 -- Slot panel, tooltips for each BiS item, /prep debug.
 local okSP, sp = pcall(ns.SlotPanel.build, v)
 if not okSP then issue("lua-error", "SlotPanel.build: " .. tostring(sp))
@@ -300,6 +369,7 @@ if gearMode ~= "naked" and v.slotData then
   fire("BAG_UPDATE_DELAYED")
   runTimers()
   local v2, t2 = check("geared")
+  if level < 60 then belowMax("geared", v2, t2) end
   local r2 = v2 and v2.readiness
   if r2 then
     fields.pct2, fields.gear2, fields.ench2, fields.cons2 = pct(r2.pct), pct(r2.gear), pct(r2.enchants), pct(r2.consumables)
@@ -321,5 +391,5 @@ if gearMode ~= "naked" and v.slotData then
   end
 end
 fields.bisrows = nBis
-if level >= 60 and dataMode ~= "none" and nBis == 0 then issue("no-bis", "0 BiS rows") end
+if dataMode ~= "none" and nBis == 0 then issue("no-bis", "0 BiS rows") end
 finish(fields)

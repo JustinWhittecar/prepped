@@ -2,52 +2,96 @@
 
 Prepped is a World of Warcraft: Forever addon (Interface 16001) that tells you how ready you are for
 raid night as one number, and what to do next to raise it. It builds on
-[SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)'s gear scores and item data.
+[SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)'s gear scores and item data,
+and ranks most specs' gear by combat simulation.
 
-Status: beta, English only. The content target is **Pre-raid**. Raid loot targets will follow once
-loot data for them exists.
+Status: beta. Prepped's own text is English; it reads the game's text on any client language. The
+content target is **Pre-raid**. Raid loot targets will follow once loot data for them exists.
 
 ## What it does
 
 - **One readiness score.** The tracker header shows `Prep NN%`: your gear, enchants and
   consumables against the same three at Pre-raid best-in-slot, scored for your spec. Consumables
-  count from what's in your bags. Inside a raid it also shows `Raid now NN%`, the same score with
+  count from what's in your bags. Inside a raid it shows `Raid now NN% · Prep NN%`, the first with
   consumables counted from the buffs you have up right now.
-- **A to-do list, biggest gain first.** The tracker lists the missing consumables (`have/need` for
-  the raid night) and up to eight gear and enchant upgrades, each with the readiness it would add
-  (`+3%`).
-- **Pre-raid BiS per slot**, picked with SimGear's own scoring. You can leave out reputation items,
-  profession bind-on-pickup items, PvP rank items and Darkmoon Faire items. Raid loot, quest
-  rewards that need a raid drop and AQ-war quests Forever doesn't have are never picked. Winterspring
-  Jujus are optional: left out of the consumables until you untick them. Forever's server-only tier 0.5 items, which SimGear can't see,
-  are included, and so are their set bonuses.
-- **Tier 0.5 hand-ins**, every class: a tier 0.5 piece names the quest that gives it, and its to-do
-  lists the dungeon set pieces you still need to hand in. The hand-in items get a tooltip line so
-  they don't get vendored.
+- **A to-do list, biggest gain first.** The [+]/[-] on the tracker header (or a click on the title)
+  opens the list: the Onyxia blocker, the missing consumables (`have/need` for the raid night) and
+  up to eight gear and enchant upgrades, each with the readiness it would add (`+3%`).
+- **Pre-raid BiS per slot.** Every DPS spec except Smite, Feral bear and Holy and Discipline Priests
+  get gear ranked by combat simulation ([prepped-sim](https://github.com/JustinWhittecar/prepped-sim)
+  on wowsims/forever; see "How the score works"). Holy Paladin, Restoration Druid and Shaman,
+  Protection Warrior and Paladin, and Smite Priest use SimGear Forever's own scoring. Raid loot,
+  quest rewards that need a raid drop and AQ-war quests Forever doesn't have are never picked.
+  Forever's server-only tier 0.5 items, which SimGear can't see, are included, and so are their set
+  bonuses.
+- **Leave out of BiS** (options, Gear tab): reputation items, profession bind-on-pickup items, PvP
+  rank items, Darkmoon Faire items and Nexus Crystal enchants. A new character starts with PvP rank items
+  left out; characters that used Prepped before keep their setting. A PvP rank
+  item's source names the rank (`· needs PvP Rank 14`).
+- **The slot panel** beside the character sheet: worn against BiS for every slot as `% of BiS`, the
+  readiness gain, where to get each item, your own picks (right-click a row) and **Equip best**.
+- **Item tooltips for every spec**: a line for each spec of your class and each setup, all as
+  `% of BiS`, plus what the item adds over what you wear for the spec you're playing. An option shows
+  the other lines only while Shift is held. Green upgrade arrows show on tooltips and in your bags
+  (the game's bags and Baganator).
+- **Setups**: an equipment set tied to a spec and stat weights, with its own slot picks, consumable
+  picks and Custom weights. A setup's **AoE** box counts area damage on a pack (ranked by stat
+  weights until there's an AoE sim); a Holy or Discipline Priest's **Tank** box ranks gear for
+  healing the tank.
+- **Tier 0.5 hand-ins**, every class and both factions: a tier 0.5 piece names the quest that gives
+  it, and its to-do lists the dungeon set pieces you still need to hand in. BiS takes one reward pack
+  per quest. The hand-in items get a tooltip line so they don't get vendored.
 - **A consumable plan** sized to your raid night length (3 hours by default). Buffs of the same stat
-  don't stack, so you choose one per stat. Flask, food and weapon buffs are one choice each. You can
-  switch consumables off in the options: the score is then gear and enchants only, with no
-  consumable to-dos and no buff bar.
+  don't stack, so you choose one per stat. Flask, food and weapon buffs are one choice each; a
+  dual-wielder gets the weapon buff on both hands, Rogues get Instant and Deadly Poison. Winterspring
+  Jujus are left out until you tick **Include Winterspring Jujus**. You can switch consumables off:
+  the score is then gear and enchants only, with no consumable to-dos and no buff bar.
+- **Buff reminders**: a bar of missing consumable buffs, hidden in combat. A stone, oil or poison
+  button applies it to the right weapon in one click. Show it never, in dungeons and raids (the
+  default) or everywhere.
 - **Attunement blockers**: a `Blocked:` line for Onyxia while you lack the Drakefire Amulet, with
   progress through the quest chain for your faction.
-- **Buff reminders**: a bar of missing consumable buffs, hidden in combat. Show it never, in instances
-  only (raids and 5-player dungeons, the default) or always.
-- **Stat weights per spec**: SimGear's simmed weights by default, a preset, or your own.
+- **Stat weights per spec**: the sim rankings where a sim exists, else SimGear's simmed weights; the
+  MythicSim or Sixtysim preset (Feral); or your own. Choosing other weights sets the sim aside for
+  that spec or setup.
 - **Spec detection** from talents for each talent group, with a manual override.
+- **Below level 60** Prepped plans your pre-raid BiS instead of scoring readiness (see "Below level
+  60").
 
 ## Install
 
 1. Install **SimGear Forever** (CurseForge). Prepped reads its per-class data addons
    (`SimGearForever_<Class>`) and loads the one for your class when needed.
-2. Install Prepped from CurseForge or Wago, or copy the `Prepped` folder from a release zip into
+2. Install Prepped from CurseForge, or copy the `Prepped` folder from a release zip into
    `World of Warcraft/_forever_/Interface/AddOns/`.
-3. Log in. The tracker appears and `/prep` toggles it. The minimap addon menu works too:
-   left-click toggles the tracker and right-click opens the options.
+3. Log in. The tracker appears, and the first login on an account prints one line saying where
+   things are. `/prep` toggles the tracker. The minimap addon menu works too: left-click toggles the
+   tracker and right-click opens the options.
 
 The release zip also holds nine small data addons, `PreppedBackup_<Class>`: a snapshot of
 SimGear's level-60 gear data for each class. Prepped loads yours only when SimGear's own data is
-missing or not in the shape it expects, and the tracker badge then reads "Snapshot <date>" instead
-of "SimGear live". Keep them installed; they cost nothing while SimGear works.
+missing or not in the shape it expects, and the tracker badge then reads "Snapshot" instead
+of "SimGear live" (the snapshot's date and the reason are in the badge's hover). Keep them
+installed; they cost nothing while SimGear works.
+
+## Options
+
+`/prep options`, the gear icon on the tracker, or a right-click in the minimap addon menu. Three
+tabs; the window opens on the one you used last.
+
+- **Gear** (this character): **Spec and stat weights**, one row per setup (`Equipment set`, spec,
+  stat weights, the AoE or Tank box) and a `Your gear` / `Other gear` row for the talent group's
+  spec, chosen or detected; `+ Add equipment set` adds a setup. Setting a row's weights to Custom
+  opens the `Custom weights · <setup>` panel beside the window. Then **Leave out of BiS**:
+  Reputation items, Darkmoon Faire items, Profession BoP items, PvP rank items and Nexus Crystal
+  enchants.
+- **Consumables** (this character): **Count consumables**, then **Raid night** in hours, **Include
+  Winterspring Jujus**, and **Picks for <setup>**, the one stat at a time choice of buff (closed by
+  default; it shows how many are your own picks).
+- **Display** (all characters): **Tracker** (Show tracker, Lock position, Size, Reset positions),
+  **Buff bar** (Off, Dungeons and raids, Everywhere), **Item tooltips** (Prepped lines on item
+  tooltips, and Other specs and setups only while Shift is held), **Alerts** (Chat alert when a BiS item
+  drops), then About and **Restore defaults**.
 
 ## Commands
 
@@ -58,24 +102,65 @@ of "SimGear live". Keep them installed; they cost nothing while SimGear works.
 | `/prep spec <name>` or `/prep spec auto` | Pick the spec for your current talent group, or go back to detecting it |
 | `/prep weights` | Show the stat weights in use |
 | `/prep weights <stat> <value>` | Set one weight in your Custom set and switch to it (`/prep weights simgear` switches back) |
-| `/prep setup` | List your setups: equipment sets that each score as a spec with its own weights and picks. The options window's Character table does the same |
+| `/prep setup` | List your setups: equipment sets that each score as a spec with its own weights and picks. A setup with AoE ticked reads `AoE (weights, no sim yet)` while its spec has no AoE sim. The options window's Gear tab does the same |
 | `/prep setup <equipment set> <spec> [weights]` | Add or change a setup, e.g. `/prep setup RAWRTHREAT bear mythicsim`. While that set is worn, Prepped scores that spec and weights with that setup's own slot and consumable picks. The set you last equipped from the equipment manager (or `/equipset`) is the one scored, even with a piece swapped by hand; before you've equipped one, the set with the most pieces on counts; item tooltips show your other setups too, each against its own equipment set. A new setup starts from a copy of the spec's weights and picks. `/prep setup remove <equipment set>` removes one |
 | `/prep pick` | List your picks: slots where you chose your own target instead of Prepped's BiS |
 | `/prep pick <slot> <item link>` or `/prep pick <slot> auto` | Make an item your target for a slot (say a cheaper BoE), or go back to Prepped's BiS. Slots: head neck shoulder back chest wrist hands waist legs feet ring1 ring2 trinket1 trinket2 mainhand offhand ranged. Right-clicking a row in the slot panel does the same from a menu |
-| `/prep equip` | Put on the best gear in your bags for the spec Prepped is scoring (the Equip best button under the slot panel does the same). Bind-on-equip items stay in your bags; out of combat only |
-| `/prep buffs never`, `instances` or `always` | When the buff reminder bar shows |
+| `/prep equip` | Put on the best gear in your bags for the spec Prepped is scoring (the Equip best button under the slot panel does the same). Bind-on-equip items stay in your bags; out of combat and from level 60 only |
+| `/prep buffs never`, `instances` or `always` | When the buff reminder bar shows (Off, Dungeons and raids, Everywhere in the options) |
 | `/prep reset` | Put the tracker and buff bar back where they started |
-| `/prep debug` | Print what Prepped sees: data status, spec, the score parts, the BiS per slot |
+| `/prep debug` | Open a window with what Prepped sees (versions, client, data, spec, the BiS per slot, the first error with its stack), selected so Ctrl+C copies it for a bug report |
 
 If another addon already uses `/prep`, Prepped says so and you can use `/prepped` instead.
 
+## Reporting a bug
+
+Open an issue on [GitHub](https://github.com/JustinWhittecar/prepped/issues/new/choose) and pick
+**Bug report** or **Wrong BiS or score**. The form asks for:
+
+- your Prepped version (next to the title in `/prep options`) and SimGear Forever version (in the
+  game's AddOns list),
+- your class, spec and client language,
+- what `/prep debug` shows (it opens a window you can copy from),
+- any Lua error, from BugSack or the game's error window.
+
+SimGear Forever's own bugs go to its Discord, linked from its CurseForge page.
+
+## Versions
+
+From 1.0, Prepped follows semantic versioning. A major version (2.0) may reset saved settings or
+rename a slash command, and the CHANGELOG says what to redo. A minor version (1.1) adds features
+or changes BiS picks; a patch (1.0.1) fixes bugs. Betas are tagged `-beta` and go to CurseForge's
+beta channel.
+
 ## How the score works
 
-Everything is scored in SimGear's points for your spec: an item's stats times SimGear's stat weights,
+**Which item is BiS.** For every DPS spec except Smite, Feral bear and Holy and Discipline Priests,
+BiS comes from sim rankings: prepped-sim runs wowsims/forever on each slot's real gear options, one
+slot at a time with the rest of the best set on, and ships the results in `Prepped/data/sim/`. DPS
+specs are simmed against a level-63 boss with full raid buffs and no world buffs. Bears are ranked by
+damage taken from a boss built from UBRS kills, among sets that hold enough threat. Holy and
+Discipline Priests are ranked by how much they heal against healing demand measured from UBRS boss
+kills (a model, not a full healing sim). An item within 0.5% of the best set reads `≈ BiS`, and if a
+set that close keeps gear you wear, BiS keeps your pieces. Items the sim hasn't ranked are estimated
+from weights and marked `~`; an estimate never ranks above the sim's own BiS. The other specs, an AoE
+setup, and any spec where you chose other weights take the item SimGear's scoring puts highest.
+
+**% of BiS.** Tooltips and the slot panel show every item as a share of its slot's BiS: how much of
+that best item it's worth, so 100% is BiS and higher is always better, for every spec. For a spec
+without a sim that's the item's points over the BiS's points. For a sim spec the sim's difference
+(in DPS, healing or damage taken) is put on the same footing by valuing the slot's BiS at its weight
+points times the sim's own figure per point, so an item the sim didn't rank reads exactly its weights
+share. Only BiS itself reads 100% (a near miss shows a decimal, `99.6%`), and nothing reads below 0%.
+The difference itself is in the slot's detail line (`Worn: X (80% of BiS, -12 DPS vs BiS)`), and the
+legend's hover says what the figure means for your spec.
+
+**Prep %.** Everything is scored in SimGear's points for your spec, including when BiS comes from
+the sim, so the tracker and the slot panel agree. An item's points are its stats times SimGear's stat weights,
 using SimGear's own scoring code, including its hit cap handling. Your gear score is the points of
 what you wear. Enchants and consumables are scored the same way, from the stats they give. Prepped adds up those three
-parts and divides them by the same three at Pre-raid BiS: the best item SimGear scores for each slot
-among what your filters allow, the best enchant for it, and a full consumable plan. 100% means
+parts and divides them by the same three at Pre-raid BiS: each slot's BiS (above) among what your
+filters allow, the best enchant for it, and a full consumable plan. 100% means
 nothing on the list can raise your score further. Each to-do shows its own gain on the same scale.
 When two items score exactly the same (to a millionth of a point), ties go to the lower item ID, so the
 pick never changes from one load to the next; the same goes for enchants (lower spell ID) and
@@ -83,6 +168,24 @@ consumables. Equip best still keeps what you wear on a tie.
 When you choose other stat weights, they're scaled to SimGear's worth of one attack power and used in
 place of SimGear's. Item effects SimGear doesn't value, such as some bear trinkets, get hand-set
 values from `Prepped/data/Overrides.lua`.
+
+## Below level 60
+
+Many players start collecting pre-raid gear well before 60, so Prepped plans for it from level 50:
+
+- **1-49:** the tracker reads `Prepped · pre-raid planning from level 50`, with nothing to open.
+- **50-59:** the header reads `Pre-raid BiS 4/16 · Lv 55`: the targets you own (worn, in your bags or
+  in the bank) out of your Pre-raid BiS. The open list shows the Onyxia blocker, then up to eight
+  missing targets you can use now (`Name · where`, biggest level-60 gain first), and one line for the
+  rest (`+6 more at 56-60`).
+- **Tooltips** (any level below 60) get a line only on a target, saying when you can use it:
+  `Prepped (Cat): pre-raid BiS · usable now`, `usable at 58` or `from a level-60 quest`. Hand-in
+  and source lines are as at 60.
+- **Loot alert:** `[Item] dropped: pre-raid BiS for Cat (usable at 58), keep it`.
+- **Slot panel:** the same rows, with a status column (`✓ worn`, `✓ bags`, `✓ bank`, `now`,
+  `Lv58`, `quest Lv60`) in place of % and gain.
+- No readiness %, gains, bag arrows, buff bar or Equip best until 60. At 60 one chat line, once per
+  character, says scoring is on: `Prepped: level 60. Readiness scoring is on: Prep 47%.`
 
 ## Credits and licences
 
@@ -108,7 +211,9 @@ or with the SimGear Forever authors.
 
 ## Translations
 
-The interface is English only for now. `Prepped/Locales/enUS.lua` defines `ns.L`, which returns the
+The interface is English only for now. Game text Prepped reads (the Well Fed buff, an item's
+`Classes:` and `Set:` lines) is matched in the client's own language, so German, French and other
+clients work. `Prepped/Locales/enUS.lua` defines `ns.L`, which returns the
 key itself for any string without a translation. It loads first in the `.toc`. Strings will move
 there module by module once the UI settles: `print("tracker shown")` becomes
 `print(L["tracker shown"])`, which still prints the same English until a locale file sets the key.
@@ -153,6 +258,9 @@ SimGear before a release.
    then runs `BigWigsMods/packager@v2`. The packager builds the zip, uploads it to CurseForge and Wago
    and attaches it to a GitHub release. A tag containing `beta` or `alpha` uploads as that release
    type.
+4. Check that `docs/curseforge-description.md` and the screenshots match this version, and update its
+   "What's new" block. The packager uploads the zip and the changelog, not the description: paste the
+   page into the CurseForge project's description by hand.
 
 The `.toc` version is `@project-version@`, which the packager replaces with the tag. In a git
 checkout loaded straight into the game, the options title shows the literal `@project-version@`.
@@ -216,7 +324,7 @@ When that version isn't `tools/simgear-pin.txt`'s, the workflow:
    changes, check in game, CHANGELOG, release. Anything red: opens one issue for that version with
    the failing output, or updates it while it's open, and the run fails.
 
-Then prepped-sim's `simgear-follow.yml` (hourly) sees the open `simgear/<version>` pull request and
+Then prepped-sim's `simgear-follow.yml` (every 15 minutes) sees the open `simgear/<version>` pull request and
 reruns every spec's sim on that branch, two at a time; each spec's sim PR goes into the
 `simgear/<version>` branch and is merged there, and once all are in it comments on the SimGear pull
 request. So that one pull request ends up with the new SimGear data and the sim rankings made from it.

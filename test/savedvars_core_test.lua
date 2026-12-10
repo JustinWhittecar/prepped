@@ -42,6 +42,7 @@ T.eq("raid hours kept", ns.cdb.raidHours, 4)
 -- Repaired: the broken values back to their defaults, said once in chat.
 T.eq("filters a table", type(ns.cdb.filters), "table")
 T.eq("Jujus left out", ns.cdb.filters.juju, true)
+T.eq("an existing character's PvP filter stays off", ns.cdb.filters.pvp, false)
 T.eq("bad pick dropped", ns.cdb.picks.FERAL_CAT, nil)
 T.eq("setup without spec dropped", #ns.cdb.setups, 1)
 T.eq("bad position dropped", ns.db.trackerPos, nil)
@@ -64,6 +65,14 @@ T.eq("said once", n, 1)
 T.eq("stale setup not active", ns.Core.activeSetup(), nil)
 T.eq("stale choice kept", ns.cdb.groupSpec[1], "FERAL")
 T.eq("known spec", ns.Core.knownSpec("FERAL_BEAR"), true)
+
+-- The welcome line (#96): this account had no mark, so it's said once and the account marked.
+n = 0
+for _, l in ipairs(said) do if l:find("click the tracker's title for your to-do list.", 1, true) then n = n + 1 end end
+T.eq("welcomed once", n, 1)
+T.eq("account marked welcomed", ns.db.welcomed, true)
+-- The badge's hover names this class's backup addon as the AddOns list does.
+T.eq("data note: backup title", ns.Core.view.state.dataNote.backupTitle, "Prepped Backup - Druid")
 
 arg = { [0] = testName }
 T.done()

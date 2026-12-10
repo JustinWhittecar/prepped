@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Sim.lua", "SlotPanel.lua")
+local ns = T.load({}, "Sim.lua", "Leveling.lua", "SlotPanel.lua")
 local SP = ns.SlotPanel
 
 local function item(name, sources, slot) return { name = name, sources = sources or {}, slot = slot } end
@@ -76,6 +76,21 @@ T.eq("ring 2 is bis", rows[12].isBis, true)
 T.eq("ring 1 gets B", rows[11].bisName, "Ring B")
 T.eq("ring 1 pct", rows[11].pctText, "50%")
 T.eq("ring 1 gain", rows[11].gainText, "+5%")
+-- Prepped's own BiS for a ring or trinket (the pick menu's "Prepped's BiS", a pin's "Prepped's BiS:" line) pairs the
+-- same way, so it names the item the row does. The sim puts A in ring 1; you wear A in ring 2.
+local auto = { [11] = bis[11], [12] = bis[12] }
+T.eq("paired: ring 2 is A, where you wear it", SP.pairedFor(auto, worn, 12).id, 201)
+T.eq("paired: ring 1 is B", SP.pairedFor(auto, worn, 11).id, 202)
+T.eq("paired: nothing worn keeps the list's order", SP.pairedFor(auto, {}, 11).id, 201)
+T.eq("paired: other slots as listed", SP.pairedFor({ [1] = bis[11] }, worn, 1).id, 201)
+-- Pinned trinket 2: the "Prepped's BiS:" line names the BiS the row would show, not the list's slot 14 item.
+local tBis = { [13] = b(301, "Hand", 20), [14] = b(302, "Breadth", 18) }
+local tWorn = { [13] = { id = 302, name = "Breadth", points = 18 }, [14] = { id = 303, name = "Heart", points = 15 } }
+local tPick = b(304, "Pick", 16)
+tPick.locked = true
+local tRows = byInv(SP.build({ state = {}, slotData = { bis = { [13] = tBis[14], [14] = tPick },
+  auto = tBis, worn = tWorn, total = 100 } }).rows)
+T.eq("pinned trinket 2: Prepped's BiS is the pair's other item", tRows[14].autoName, "Hand")
 
 -- A two-hander as BiS: the main hand row weighs both hands' worn points, the off hand row says why it's empty.
 bis = { [16] = b(300, "Big Staff", 50, nil, "INVTYPE_2HWEAPON") }
@@ -107,15 +122,23 @@ T.eq("world", SP.sourceText({ type = "world", note = "World drop from level 50-6
 T.eq("prepped text", SP.sourceText({ kind = "vendor", text = "Pix, Booty Bay · 100 Reals" }), "Pix, Booty Bay · 100 Reals")
 T.eq("many", SP.sourcesText({ sources = { { text = "A" }, { text = "B" }, { text = "C" } } }), "A; B; +1 more")
 T.eq("none", SP.sourcesText({ sources = {} }), "Source unknown")
+-- A PvP rank item (#72) names the rank it needs, after its sources.
+local captain = { type = "vendor", name = "Captain O'Neal", zone = "Alliance PVP Barracks" }
+T.eq("pvp rank", SP.sourcesText({ pvpRank = 14, sources = { captain } }), "Vendor: Captain O'Neal (Alliance PVP Barracks) · needs PvP Rank 14")
+T.eq("pvp rank, no source", SP.sourcesText({ pvpRank = 8, sources = {} }), "Source unknown · needs PvP Rank 8")
+T.eq("pvp rank after more", SP.sourcesText({ pvpRank = 12, sources = { { text = "A" }, { text = "B" }, { text = "C" } } }), "A; B; +1 more · needs PvP Rank 12")
+T.eq("pvp without a rank: as before", SP.sourcesText({ pvp = true, sources = { captain } }), "Vendor: Captain O'Neal (Alliance PVP Barracks)")
 -- A record with neither text nor type (a Forever item with no source note) never prints "nil: ...".
 T.eq("empty record", SP.sourceText({ kind = "forever" }), "Source unknown")
 T.eq("only empty records", SP.sourcesText({ sources = { { kind = "forever" } } }), "Source unknown")
 T.eq("empty record skipped", SP.sourcesText({ sources = { { kind = "forever" }, { text = "A" } } }), "A")
 
 -- No data at all: the badge says why and there are no rows to draw.
-panel = SP.build({ state = { badge = "SimGear not installed" } })
+local note = { backupTitle = "Prepped Backup - Druid" }
+panel = SP.build({ state = { badge = "No gear data", dataNote = note } })
 T.eq("no data rows", #panel.rows, 0)
-T.eq("no data badge", panel.badge, "SimGear not installed")
+T.eq("no data badge", panel.badge, "No gear data")
+T.eq("data note passed on, for the badge's hover", panel.dataNote, note)
 
 -- The selected slot's detail lines: worn, BiS, gain, source.
 bis = { [1] = b(100, "Helm of Bis", 40, { { kind = "reputation", text = "Argent Dawn, Revered" } }) }
@@ -137,12 +160,51 @@ texts = {}
 for i, l in ipairs(SP.detail(head)) do texts[i] = l.text end
 T.eq("detail unread", texts[2], "Worn: item 9 (Not scored by Prepped)")
 
--- Below 60, like the tracker: a note, no rows. No data: the badge's own explanation.
-panel = SP.build({ state = { level = 52, badge = "SimGear live" }, slotData = { bis = {}, worn = {}, total = 1 } })
-T.eq("below 60 rows", #panel.rows, 0)
-T.eq("below 60 note", panel.note, "Prepped activates at 60")
-panel = SP.build({ state = { level = 60, badge = "SimGear not installed" } })
-T.eq("no data note", panel.note, "Install SimGear Forever: Prepped scores gear with its data.")
+-- Below 60 (#73): the same rows, a status cell (where you have it, else when you can use it) in place of % of BiS
+-- and gain, and no gain or % anywhere in the detail.
+do
+  local quest = { { type = "quest", level = 60, zone = "Ironforge", name = "Saving the Best for Last" } }
+  local lbis = {
+    [1] = { id = 201, item = { name = "Feralheart Cap", req = 0, sources = quest }, points = 50 },
+    [2] = { id = 202, item = { name = "Amulet", req = 60, sources = {} }, points = 30 },
+    [8] = { id = 208, item = { name = "Swiftwalker Boots", req = 54, sources = {} }, points = 30 },
+    [15] = { id = 215, item = { name = "Cape of the Black Baron", req = 58, sources = {} }, points = 30 },
+    [18] = { id = 218, item = { name = "Idol of Ferocity", req = 0, sources = {} }, points = 10 },
+    [5] = { id = 205, item = { name = "Tunic", req = 56, sources = {} }, points = 40 },
+    [7] = { id = 207, item = { name = "Woolies", req = 52, sources = {} }, points = 40 },
+  }
+  local lworn = { [5] = { id = 205, points = 40 }, [8] = { id = 9, points = 5 } }
+  for _, level in ipairs({ 30, 55, 59 }) do
+    local lp = SP.build({ state = { level = level, badge = "SimGear live" },
+      slotData = { bis = lbis, worn = lworn, total = 300, places = { [205] = "worn", [208] = "bags", [207] = "bank" }, level = level } })
+    local rows = byInv(lp.rows)
+    T.eq("lv" .. level .. " rows", #lp.rows, 17)
+    T.eq("lv" .. level .. " legend", lp.legend, "★ BiS · ⚑ your pick · status")
+    T.eq("lv" .. level .. " provenance", lp.provenance, "Rankings: estimated from weights · Pre-raid targets (Lv " .. level .. ")")
+    T.eq("lv" .. level .. " worn", rows[5].pctText, "✓ worn")
+    T.eq("lv" .. level .. " bags", rows[8].pctText, "✓ bags")
+    T.eq("lv" .. level .. " bank", rows[7].pctText, "✓ bank")
+    T.eq("lv" .. level .. " quest", rows[1].pctText, "quest Lv60")
+    T.eq("lv" .. level .. " neck", rows[2].pctText, "Lv60")
+    T.eq("lv" .. level .. " idol", rows[18].pctText, "now")
+    T.eq("lv" .. level .. " back", rows[15].pctText, level >= 58 and "now" or "Lv58")
+    T.eq("lv" .. level .. " no gain", rows[8].gainText, "")
+    T.eq("lv" .. level .. " no pct", rows[8].pct, nil)
+    T.eq("lv" .. level .. " source kept", rows[1].source, "Quest: Saving the Best for Last (Ironforge, Lv60)")
+    T.eq("lv" .. level .. " no target", rows[3].pctText, "No target")
+    T.eq("lv" .. level .. " is BiS", rows[5].isBis, true)
+    local detail = {}
+    for i, l in ipairs(SP.detail(rows[8])) do detail[i] = l.text end
+    T.eq("lv" .. level .. " detail no %", table.concat(detail, " | "), "Feet | Worn: item 9 | BiS: Swiftwalker Boots | Source: Source unknown")
+    T.eq("lv" .. level .. " preraid flag", lp.preraid, true)
+  end
+  -- At 60 the panel is the readiness one again.
+  local at60 = SP.build({ state = { level = 60, badge = "SimGear live" }, slotData = { bis = lbis, worn = lworn, total = 300, level = 60 } })
+  T.eq("lv60 pct back", byInv(at60.rows)[8].pctText, "17%")
+  T.eq("lv60 not preraid", at60.preraid, nil)
+end
+panel = SP.build({ state = { level = 60, badge = "No gear data", dataNote = { backupTitle = "Prepped Backup - Druid" } } })
+T.eq("no data note", panel.note, 'No gear data. Install SimGear Forever from CurseForge, or turn on "Prepped Backup - Druid" in the AddOns list.')
 
 -- The slot shown before any hover: the one with the biggest gain, else the first.
 bis = { [1] = b(100, "Helm", 40), [5] = b(101, "Chest", 60) }
@@ -152,11 +214,34 @@ T.eq("default biggest gain", SP.defaultSlot(panel.rows), 5)
 T.eq("default first when none", SP.defaultSlot(SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).rows), 1)
 T.eq("default none without rows", SP.defaultSlot({}), nil)
 
--- Badge help: what each status means, for the hover.
+-- Badge help: what each status means, for the hover (the tracker header's and the slot panel badge's). note: Core's
+-- state.dataNote: whether SimGear is installed, the snapshot's SimGear version and date, the class's backup title.
+local EST = "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
+local snap = { notInstalled = true, simgear = "0.19.2-rc1", date = "6 Dec", backupTitle = "Prepped Backup - Warrior" }
 T.eq("help live", SP.badgeHelp("SimGear live"), "Scores use SimGear Forever's data, read live.")
-T.eq("help snapshot", SP.badgeHelp("Snapshot 19 Nov"), "SimGear isn't loaded: scores use Prepped's saved copy of its data (19 Nov).")
-T.eq("help estimated", SP.badgeHelp("Estimated weights"),
-  "SimGear's weights for this spec are placeholders, not sims: treat the score as rough.")
+T.eq("help estimated", SP.badgeHelp("Est. weights"), EST)
+T.eq("help snapshot, not installed", SP.badgeHelp("Snapshot", snap),
+  "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with (SimGear 0.19.2-rc1, 6 Dec). "
+  .. "Install SimGear Forever from CurseForge to keep scores up to date.")
+local unread = { notInstalled = false, simgear = "0.19.2-rc1", date = "6 Dec" }
+T.eq("help snapshot, unreadable", SP.badgeHelp("Snapshot", unread),
+  "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with (SimGear 0.19.2-rc1, 6 Dec). "
+  .. "Updating Prepped or SimGear Forever may fix this.")
+T.eq("help snapshot + estimated: both", SP.badgeHelp("Snapshot · Est. weights", unread),
+  "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with (SimGear 0.19.2-rc1, 6 Dec). "
+  .. "Updating Prepped or SimGear Forever may fix this.\n" .. EST)
+T.eq("help snapshot without a stamp", SP.badgeHelp("Snapshot", { notInstalled = false }),
+  "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with. Updating Prepped or SimGear Forever may fix this.")
+T.eq("help snapshot, version only", SP.badgeHelp("Snapshot", { notInstalled = true, simgear = "0.19.2-rc1" }),
+  "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with (SimGear 0.19.2-rc1). "
+  .. "Install SimGear Forever from CurseForge to keep scores up to date.")
+T.eq("help no data", SP.badgeHelp("No gear data", snap),
+  'No gear data. Install SimGear Forever from CurseForge, or turn on "Prepped Backup - Warrior" in the AddOns list.')
+T.eq("help no weights", SP.badgeHelp("No weights for this spec"),
+  "SimGear Forever has no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it in /prep options.")
+T.eq("help error", SP.badgeHelp("Error: /prep debug"),
+  "Something went wrong. Type /prep debug and include what it shows in a bug report.")
+T.eq("help: the raw load reason never shows", SP.badgeHelp("Snapshot", { notInstalled = true, problem = "SimGearForever_Warrior: MISSING" }):find("MISSING"), nil)
 
 -- Your pick: the row marks it (⚑, never colour alone) and the detail names Prepped's own BiS
 -- (slotData.auto: Bis.pick without your picks) so you can see what the pick gives up.
@@ -183,9 +268,10 @@ T.eq("detail wearing pick, BiS line", texts[3], "Prepped's BiS: Stormshroud Pant
 legs = byInv(SP.build({ state = {}, slotData = { bis = { [7] = pick }, auto = { [7] = pick }, worn = {}, total = 200 } }).rows)[7]
 T.eq("pick = auto: no BiS name", legs.autoName, nil)
 
--- Sim rankings (slotData.sim = { run, perPoint }): each row shows the worn item's DPS difference from the slot's
--- BiS as % of the best set's DPS (fixture: 600 DPS), "≈ BiS" for a tie, "~N%" estimated from weights for an item
--- the sim didn't rank. The readiness gain stays in weight points.
+-- Sim rankings (slotData.sim = { run, perPoint }): each row shows the worn item's share of the slot's BiS, as the
+-- tooltip does (owner 2026-12-09): (ref + diff) / ref, ref the BiS's points at perPoint DPS each (Sim.slotRef; the
+-- head's 40 points: 60 DPS). "≈ BiS" for a tie, "~N%" estimated from weights for an item the sim didn't rank; the DPS
+-- difference in the detail. The readiness gain stays in weight points.
 assert(loadfile("test/fixtures/FERAL_CAT.lua"))("Prepped", ns)
 local sim = { run = ns.Sim.run(ns.SimRankings, "FERAL_CAT"), perPoint = 1.5 }
 local function simRow(inv, bisTable, wornTable)
@@ -198,25 +284,25 @@ local function detailText(r)
 end
 local simBis = { [1] = b(101, "Helm of Bis", 40) }
 local h = simRow(1, simBis, { [1] = { id = 104, name = "Old Helm", points = 30 } })
-T.eq("sim: % of best set DPS", h.pctText, "-2%")
+T.eq("sim: % of the slot's BiS", h.pctText, "80%")
 T.eq("sim: diff kept", h.simDiff, -12)
 T.eq("sim: readiness gain stays in points", h.gainText, "+5%")
-T.eq("sim: detail adds the DPS", detailText(h), "Head | Worn: Old Helm (-2% vs BiS, -12 DPS) | BiS: Helm of Bis | Upgrade: +5% readiness | Source: Source unknown")
+T.eq("sim: detail adds the DPS", detailText(h), "Head | Worn: Old Helm (80% of BiS, -12 DPS vs BiS) | BiS: Helm of Bis | Upgrade: +5% readiness | Source: Source unknown")
 h = simRow(1, simBis, { [1] = { id = 103, name = "Near Helm", points = 39 } })
 T.eq("sim: tie", h.pctText, "≈ BiS")
 T.eq("sim: tie detail", detailText(h):match("Worn: [^|]*"), "Worn: Near Helm (≈ BiS, -0.6 DPS) ")
 h = simRow(1, simBis, { [1] = { id = 999, name = "Odd Helm", points = 30 } })
-T.eq("sim: estimated", h.pctText, "~-3%")
-T.eq("sim: estimated detail", detailText(h):match("Worn: [^|]*"), "Worn: Odd Helm (~-3% vs BiS, estimated from weights) ")
+T.eq("sim: estimated", h.pctText, "~75%")
+T.eq("sim: estimated detail", detailText(h):match("Worn: [^|]*"), "Worn: Odd Helm (~75% of BiS, estimated from weights) ")
 h = simRow(1, simBis, { [1] = { id = 101, name = "Helm of Bis", points = 40 } })
 T.eq("sim: wearing BiS", h.pctText, "BiS")
 T.eq("sim: wearing BiS detail", detailText(h):match("Worn: [^|]*"), "Worn: ★ Helm of Bis (BiS) ")
 h = simRow(1, simBis, {})
-T.eq("sim: empty slot estimated", h.pctText, "~-10%")
+T.eq("sim: empty slot estimated", h.pctText, "~0%")
 local ringRow = simRow(12, { [11] = b(301, "Ring A", 20), [12] = b(302, "Ring B", 20) }, { [12] = { id = 304, name = "Ring X", points = 14 } })
-T.eq("sim: ring 2 reads the ring list", ringRow.pctText, "-1.5%")
+T.eq("sim: ring 2 reads the ring list", ringRow.pctText, "70%")
 local mainRow = simRow(16, { [16] = b(501, "Best Sword", 50, nil, "INVTYPE_WEAPON") }, { [16] = { id = 502, name = "Old Sword", points = 30 } })
-T.eq("sim: main hand", mainRow.pctText, "-5%")
+T.eq("sim: main hand", mainRow.pctText, "60%")
 -- A tie that rounds to 0 DPS: the detail says ≈ BiS without ", 0 DPS".
 do
   local saved = sim
@@ -238,23 +324,48 @@ do
 end
 -- A BiS worth nothing in weights (Wolfshead Helm's effect) still has its sim difference.
 h = simRow(1, { [1] = b(101, "Wolfshead", 0) }, { [1] = { id = 104, name = "Old Helm", points = 30 } })
-T.eq("sim: zero-point BiS still compared", h.pctText, "-2%")
+T.eq("sim: zero-point BiS still compared", h.pctText, "below BiS")
+T.eq("sim: zero-point BiS detail", h.simHow, "below BiS, -12 DPS vs BiS")
+-- Against your pick: the detail says so.
+do
+  local pinned = b(101, "Helm of Bis", 40)
+  pinned.locked = true
+  h = simRow(1, { [1] = pinned }, { [1] = { id = 104, name = "Old Helm", points = 30 } })
+  T.eq("sim: against your pick", h.simHow, "80% of your pick, -12 DPS vs your pick")
+end
+
+-- Row colours (SlotPanel.tier) on the one scale: gold BiS, purple from 85% of BiS (or ≈ BiS), blue from 50%, grey
+-- under it, under the threat floor, or unscored.
+T.eq("tier: BiS", SP.tier({ isBis = true }), "gold")
+T.eq("tier: tie", SP.tier({ simTie = true, simShare = 0.2 }), "purple")
+T.eq("tier: sim 90%", SP.tier({ simShare = 0.9 }), "purple")
+T.eq("tier: sim 80%", SP.tier({ simShare = 0.8 }), "blue")
+T.eq("tier: sim 40%", SP.tier({ simShare = 0.4 }), "grey")
+T.eq("tier: weights 87%", SP.tier({ pct = 0.87 }), "purple")
+T.eq("tier: weights 60%", SP.tier({ pct = 0.6 }), "blue")
+T.eq("tier: low threat", SP.tier({ simBelowFloor = true, pct = 0.9 }), "grey")
+T.eq("tier: no figure", SP.tier({}), "grey")
+T.eq("tier: a sim row's share wins over its points", SP.tier({ pct = 0.95, simShare = 0.4 }), "grey")
+T.eq("sim row share", simRow(1, simBis, { [1] = { id = 104, name = "Old Helm", points = 30 } }).simShare, 0.8)
 
 -- The legend says what the numbers are: % of BiS by weights, or the sim's DPS difference, ties and estimates.
 T.eq("legend: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legend,
   "★ BiS · ⚑ your pick · % of BiS · gain")
 local simPanel = SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, sim = sim } })
-T.eq("legend: sim", simPanel.legend, "★ BiS · ⚑ your pick · % DPS vs BiS · gain")
+T.eq("legend: sim", simPanel.legend, "★ BiS · ⚑ your pick · % of BiS · gain")
 -- Its hover explains the sim's marks: the unit, ≈ and the estimated ~.
 T.eq("legend help: sim", simPanel.legendHelp,
-  "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, with the rest of the best set equipped. "
-  .. "≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. "
-  .. "Readiness gain (green) is in weight points, as Prep % is.")
+  "% of BiS: how much of the slot's BiS the worn item is worth, in DPS from the sim with the rest of the best set "
+  .. "equipped, where the BiS counts as its weight points at the sim's DPS per point; the slot's details give the DPS "
+  .. "difference. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from "
+  .. "SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.")
 T.eq("provenance: sim, short in the header", simPanel.provenance, "wowsims v1.0.25 · 2026-12-06 · Pre-raid")
 T.eq("provenance: sim, full in the legend hover", simPanel.provenanceFull, "Rankings: wowsims/forever v1.0.25, run 2026-12-06, Pre-raid, single target")
 T.eq("provenance: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).provenance, "Rankings: estimated from weights")
 T.eq("provenance: sim set aside", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simSetAside = "Custom" } }).provenance,
   "Rankings: estimated from Custom weights (sim set aside)")
+T.eq("provenance: no aoe sim", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1, simMissing = "aoe" } }).provenance,
+  "Rankings: estimated from weights (no AoE sim yet)")
 T.eq("legend help: weights", SP.build({ state = {}, slotData = { bis = {}, worn = {}, total = 1 } }).legendHelp, nil)
 
 T.done()

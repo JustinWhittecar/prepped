@@ -16,7 +16,9 @@ local PICK = "⚑" -- your pick (SlotPanelUI draws it as a lock)
 local NOT_SCORED = "Not scored by Prepped"
 -- Kept short so it fits the panel's width (owner 2026-12-08); the hover has the words in full.
 local LEGEND = "★ BiS · ⚑ your pick · % of BiS · gain"
--- With sim rankings, the legend names the run's metric (Sim.METRICS: "% DPS vs BiS", a healer's "HPS vs BiS").
+-- With sim rankings, the legend item is the run's metric's (Sim.METRICS: "% of BiS" for every metric now).
+-- Below 60 (#73): a status cell in place of % of BiS and gain.
+local PRERAID_LEGEND = "★ BiS · ⚑ your pick · status"
 local function simLegend(m) return "★ BiS · ⚑ your pick · " .. (m.short or m.legend) .. " · gain" end
 
 local function pct(x) return math.floor(x * 100 + 0.5) .. "%" end
@@ -52,17 +54,22 @@ function SlotPanel.sourceText(src, tradable)
   return text
 end
 
--- An item's first two sources, then "+n more".
+-- A PvP rank item's rank (SimGear's pvpRank, #72), after its sources.
+local function rankText(item)
+  return type(item.pvpRank) == "number" and (" · needs PvP Rank " .. item.pvpRank) or ""
+end
+
+-- An item's first two sources, then "+n more"; a PvP rank item's rank last.
 function SlotPanel.sourcesText(item, tradable)
   local srcs = {}
   for _, src in ipairs(type(item.sources) == "table" and item.sources or {}) do
     if src.text or src.type then srcs[#srcs + 1] = src end  -- skip records that say nothing
   end
-  if #srcs == 0 then return "Source unknown" end
+  if #srcs == 0 then return "Source unknown" .. rankText(item) end
   local parts = {}
   for i = 1, math.min(2, #srcs) do parts[i] = SlotPanel.sourceText(srcs[i], tradable) end
   if #srcs > 2 then parts[#parts + 1] = "+" .. (#srcs - 2) .. " more" end
-  return table.concat(parts, "; ")
+  return table.concat(parts, "; ") .. rankText(item)
 end
 
 -- Rows ------------------------------------------------------------------------------------------------
@@ -83,32 +90,56 @@ local function pairTargets(a, c, bis, worn)
   return out
 end
 
--- With sim rankings (sim = { run, perPoint }): the worn item's difference from the target in the run's metric: DPS
--- as % of the best set's DPS, a healer's HPS as it is (Sim.text). Sets r.simDiff, r.simTie, r.simEstimated,
--- r.pctText and r.simHow (the detail's words).
+local PAIR = { [11] = { 11, 12 }, [12] = { 11, 12 }, [13] = { 13, 14 }, [14] = { 13, 14 } }
+
+-- A slot's entry of a BiS list as the panel shows it: a ring or trinket paired with what you wear (pairTargets), so
+-- the pick menu's "Prepped's BiS" names the item the panel's row does. Any other slot: list[inv].
+function SlotPanel.pairedFor(list, worn, inv)
+  local p = PAIR[inv]
+  if not p then return list[inv] end
+  return pairTargets(p[1], p[2], list, worn or {})[inv]
+end
+
+-- With sim rankings (sim = { run, perPoint }): the worn item's share of the target, as the tooltip words it (owner
+-- 2026-12-09): Sim.cellText on the slot BiS's worth (Sim.slotRef), for every metric. The detail adds the difference in
+-- the run's unit ("-12 DPS vs BiS"), a tank's in words ("more damage taken": TMI is for the legend hover, #79). Sets
+-- r.simDiff, r.simTie, r.simEstimated, r.simShare (the share as a fraction, nil without a worth), r.pctText and r.simHow
+-- (the detail's words).
 local function simCompare(r, sim, inv, target, w, wornPts)
   local v = ns.Sim.versus(sim, inv, { id = w and w.id, points = wornPts }, { id = target.id, points = target.points })
   -- Wearing the BiS: "BiS", or ≈ BiS when it is a near tie's item (Sim.versus says how far behind the best set).
   if r.isBis and not (v and v.tie) then r.simDiff, r.pctText = 0, "BiS"; return end
   if not v then return end
-  local run = sim.run
+  local S, run = ns.Sim, sim.run
   -- A tank's item under the threat floor: flagged, not ranked.
   if v.belowFloor then
-    r.simBelowFloor, r.pctText = true, ns.Sim.text(nil, nil, false, false, run, true)
-    r.simHow = "below the " .. math.floor((run.floor or 0) + 0.5) .. " TPS threat floor: not ranked"
+    r.simBelowFloor, r.pctText = true, S.cellText(nil, false, false, run, true)
+    r.simHow = "too little threat to rank: needs " .. math.floor((run.floor or 0) + 0.5) .. " threat per second"
     return
   end
+  local ref = S.slotRef(sim, target.points)
   r.simDiff, r.simTie, r.simEstimated = v.diff, v.tie, v.estimated
-  r.pctText = ns.Sim.text(v.diff, ns.Sim.best(run), v.tie, v.estimated, run)
-  local vs = r.pinned and " vs your pick" or " vs BiS"
-  local diff = ns.Sim.diffText(v.diff, run)
-  -- A metric read as it is (HPS) already says the figure: no second one after it.
-  local relative = ns.Sim.metric(run).relative
-  if v.tie and ns.Sim.diffText(0, run) == diff then r.simHow = r.pctText
-  elseif v.tie then r.simHow = r.pctText .. ", " .. diff
-  elseif v.estimated then r.simHow = r.pctText .. vs .. ", estimated from weights"
-  elseif relative then r.simHow = r.pctText .. vs .. ", " .. diff
-  else r.simHow = r.pctText .. vs end
+  if ref then r.simShare = math.max((ref + v.diff) / ref, 0) end
+  r.pctText = S.cellText(v.diff, v.tie, v.estimated, run, false, ref)
+  local m, diff = S.metric(run), S.diffText(v.diff, run)
+  if v.tie then
+    -- ≈ BiS, with the difference when it is one (a tank's stays in the legend hover).
+    r.simHow = (m.share or diff == S.diffText(0, run)) and r.pctText or (r.pctText .. ", " .. diff)
+    return
+  end
+  local target = r.pinned and "your pick" or "BiS"
+  local how = { r.pctText .. (r.pctText:find("BiS", 1, true) and "" or (" of " .. target)) }
+  if v.estimated then
+    local words = m.share and ((v.diff < 0 and m.worse) or (v.diff > 0 and m.better)) or nil
+    if words then how[#how + 1] = words end
+    how[#how + 1] = "estimated from weights"
+  elseif m.share then
+    local words = (v.diff < 0 and m.worse) or (v.diff > 0 and m.better) or nil
+    if words then how[#how + 1] = words end
+  else
+    how[#how + 1] = diff .. " vs " .. target
+  end
+  r.simHow = table.concat(how, ", ")
 end
 
 -- bop: { [id] = true } for crafts bound on pickup, or nil when unknown.
@@ -146,20 +177,25 @@ local function row(inv, target, wornPts, w, total, auto, bop, sim)
 end
 
 -- view: Core.view. Its slotData = { bis = Bis.pick's result, worn = { [inv] = { id, name, points,
--- unread } }, total = readiness points at full BiS }. Returns { badge, spec, rows = { row per slot,
+-- unread } }, total = readiness points at full BiS }. Returns { badge, dataNote, spec, rows = { row per slot,
 -- paper-doll order } }; no rows when there's no data to score with.
 function SlotPanel.build(view)
   local state = view.state or {}
-  local out = { badge = state.badge, spec = view.spec, rows = {} }
-  -- Like the tracker: nothing to score against below 60.
-  if state.level and state.level < LEVEL then out.note = "Prepped activates at 60"; return out end
+  local out = { badge = state.badge, dataNote = state.dataNote, spec = view.spec, rows = {} }
   local sd = view.slotData
-  if not sd then out.note = SlotPanel.badgeHelp(state.badge); return out end
+  if not sd then out.note = SlotPanel.badgeHelp(state.badge, state.dataNote); return out end
   local bis, worn, total, auto = sd.bis or {}, sd.worn or {}, sd.total, sd.auto or {}
+  -- Below 60 (#73): the level-60 targets, each with where you have it or when you can use it, and no % or gain.
+  local level = state.level or sd.level
+  local preraid = level and level < LEVEL
   -- The header's short line; the legend's hover has the full one (Sim.provenance, as About shows it).
-  out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside)
-  out.provenanceFull = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction)
-  if sd.sim then
+  out.provenance = ns.Sim.provenanceShort(sd.sim and sd.sim.run, sd.simSetAside, sd.simMissing)
+  out.provenanceFull = ns.Sim.provenance(sd.sim and sd.sim.run, sd.simSetAside, state.faction, sd.simMissing)
+  if preraid then
+    out.preraid = true
+    out.provenance = out.provenance .. " · Pre-raid targets (Lv " .. level .. ")"
+    out.legend = PRERAID_LEGEND
+  elseif sd.sim then
     local m = ns.Sim.metric(sd.sim.run)
     -- simBest: the best set's figure in the run's metric (simDps, its older name, for the row colours).
     out.legend, out.legendHelp = simLegend(m), m.legendHelp
@@ -168,6 +204,9 @@ function SlotPanel.build(view)
   else
     out.legend = LEGEND
   end
+  -- Below 60 no sim and no total: no ranking and no gain, a status cell instead.
+  local sim, rowTotal = not preraid and sd.sim or nil, not preraid and total or nil
+  local places, faction = sd.places or {}, sd.faction or state.faction
   local function pts(inv) return worn[inv] and worn[inv].points or 0 end
   local targets = {}
   for _, inv in ipairs({ 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18 }) do targets[inv] = bis[inv] end
@@ -179,17 +218,47 @@ function SlotPanel.build(view)
     local r
     if inv == 16 and twoHand then
       -- Against a two-hander, both worn hands count (as the gear score counts them).
-      r = row(inv, targets[16], pts(16) + pts(17), worn[16], total, auto[16], sd.bop, sd.sim)
+      r = row(inv, targets[16], pts(16) + pts(17), worn[16], rowTotal, auto[16], sd.bop, sim)
       if worn[17] and worn[17].unread then r.unread, r.pct, r.pctText, r.gain, r.gainText = true, nil, NOT_SCORED, nil, "" end
     elseif inv == 17 and twoHand then
-      r = row(inv, nil, 0, worn[17], total)
+      r = row(inv, nil, 0, worn[17], rowTotal)
       r.pctText, r.bisText = "", "Two-hander: see main hand"
     else
-      r = row(inv, targets[inv], pts(inv), worn[inv], total, auto[inv], sd.bop, sd.sim)
+      r = row(inv, targets[inv], pts(inv), worn[inv], rowTotal, SlotPanel.pairedFor(auto, worn, inv), sd.bop, sim)
     end
     out.rows[#out.rows + 1] = r
   end
+  if preraid then
+    local items = {}
+    for inv, b in pairs(bis) do if type(inv) == "number" and b then items[b.id] = b.item end end
+    for _, r in ipairs(out.rows) do
+      local item = r.bisID and items[r.bisID]
+      if item then
+        r.pct, r.gain, r.gainText, r.unread = nil, nil, "", nil
+        r.pctText = ns.Leveling.status(places[r.bisID], item, level, faction)
+      end
+    end
+  end
   return out
+end
+
+-- A row's colour band on the one "% of BiS" scale: "gold" (BiS), "purple" (85% of BiS or more, or ≈ BiS), "blue" (50%
+-- or more), "grey" (less, under the threat floor, or nothing to tell). A sim row reads its share (r.simShare); one
+-- without a worth to measure against, its difference as a share of the best set's figure (simBest) as before.
+function SlotPanel.tier(r, simBest)
+  if r.isBis then return "gold" end
+  if r.simBelowFloor then return "grey" end
+  if r.simTie then return "purple" end
+  local share = r.simShare
+  if share == nil and r.simDiff and simBest and simBest ~= 0 then
+    local d = r.simDiff / simBest
+    return d >= -0.01 and "purple" or d >= -0.03 and "blue" or "grey"
+  end
+  if share == nil then share = r.pct end
+  if not share then return "grey" end
+  if share >= 0.85 then return "purple" end
+  if share >= 0.5 then return "blue" end
+  return "grey"
 end
 
 -- The slot to show before any hover: the biggest gain, else the first row.
@@ -226,16 +295,37 @@ function SlotPanel.detail(r)
   return lines
 end
 
--- What a data status badge means, for its hover.
-function SlotPanel.badgeHelp(badge)
-  if badge == "SimGear live" then return "Scores use SimGear Forever's data, read live." end
-  if badge == "Estimated weights" then
-    return "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
+-- What a data status badge means, for its hover: the tracker header's and the slot panel badge's, the same words.
+-- note: Core's state.dataNote ({ notInstalled, simgear = snapshot's SimGear version, date, backupTitle }). The raw
+-- LoadAddOn reason is for /prep debug only. "Snapshot · Est. weights" gets both explanations, one per line.
+local ESTIMATED = "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
+local function snapshotHelp(note)
+  local stamp = {}
+  if note.simgear then stamp[#stamp + 1] = "SimGear " .. note.simgear end
+  if note.date then stamp[#stamp + 1] = note.date end
+  local what = #stamp > 0 and (" (" .. table.concat(stamp, ", ") .. ")") or ""
+  if note.notInstalled then
+    return "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with" .. what
+      .. ". Install SimGear Forever from CurseForge to keep scores up to date."
   end
-  local date = badge and badge:match("^Snapshot (.+)$")
-  if date then return "SimGear isn't loaded: scores use Prepped's saved copy of its data (" .. date .. ")." end
-  if badge == "SimGear not installed" then return "Install SimGear Forever: Prepped scores gear with its data." end
-  if badge == "No weights for this spec" then return "SimGear has no stat weights for this spec, so nothing is scored." end
-  return "Something went wrong: /prep debug shows the error."
+  return "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with" .. what
+    .. ". Updating Prepped or SimGear Forever may fix this."
+end
+
+function SlotPanel.badgeHelp(badge, note)
+  note = note or {}
+  if badge == "SimGear live" then return "Scores use SimGear Forever's data, read live." end
+  if badge == "Est. weights" then return ESTIMATED end
+  if badge == "Snapshot" then return snapshotHelp(note) end
+  if badge == "Snapshot · Est. weights" then return snapshotHelp(note) .. "\n" .. ESTIMATED end
+  if badge == "No gear data" then
+    return "No gear data. Install SimGear Forever from CurseForge, or turn on \"" .. (note.backupTitle or "Prepped Backup")
+      .. "\" in the AddOns list."
+  end
+  if badge == "No weights for this spec" then
+    return "SimGear Forever has no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it"
+      .. " in /prep options."
+  end
+  return "Something went wrong. Type /prep debug and include what it shows in a bug report."
 end
 

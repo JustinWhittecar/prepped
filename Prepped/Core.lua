@@ -19,11 +19,11 @@ end
 
 -- Every options-window setting back to its default (the Restore defaults button): display options,
 -- filters, consumables, raid night length, weights choice and spec choice. Slot picks, Custom weight
--- values, positions and Forever harvests are kept.
+-- values, positions, Forever harvests and the options window's own state (last tab, picks open) are kept.
 function Core.restoreDefaults()
-  for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "lootAlert", "locked" }) do ns.db[k] = nil end
+  for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "tooltipShift", "lootAlert", "locked" }) do ns.db[k] = nil end
   for _, k in ipairs({ "raidHours", "trackConsumables" }) do ns.cdb[k] = nil end
-  ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = { juju = true }, {}, {}, {}
+  ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = ns.SavedVars.defaultFilters(), {}, {}, {}
   defaults(ns.db, DB_DEFAULTS)
   defaults(ns.cdb, CHAR_DEFAULTS)
   Core.settingsChanged()
@@ -37,6 +37,8 @@ local function initDB()
   ns.db, ns.cdb = PreppedDB, PreppedCharDB
   local text = ns.SavedVars.noteText(notes)
   if text then Core.print(text) end
+  local welcome = ns.SavedVars.welcome(ns.db)
+  if welcome then Core.print(welcome) end
 end
 
 -- Class data --------------------------------------------------------------------------------------
@@ -156,6 +158,16 @@ local function loadFor(addon, globalName, token)
     if ok and not loaded and reason then why = addon .. ": " .. tostring(reason) end
   end
   return _G[globalName], why
+end
+
+-- The class's backup addon as the AddOns list names it ("Prepped Backup - Warrior"), for the No gear data hover.
+local function backupTitle()
+  local token = classToken()
+  local addon = "PreppedBackup_" .. token:sub(1, 1) .. token:sub(2):lower()
+  local meta = C_AddOns and C_AddOns.GetAddOnMetadata
+  local ok, title = pcall(function() return meta and meta(addon, "Title") end)
+  if ok and type(title) == "string" and title ~= "" then return title end
+  return "Prepped Backup - " .. token:sub(1, 1) .. token:sub(2):lower()
 end
 
 function Core.data()
@@ -478,7 +490,10 @@ local function weightSet(spec, choice, pkey)
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   local sim = choice == "simgear" and run or nil
   local setAside = run and not sim and chosen and chosen.name or nil
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside }
+  -- No AoE run yet (#88): the default weights choice falls back to weights, and the provenance says why.
+  local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe" or nil
+  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside,
+    simMissing = missing }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -766,6 +781,9 @@ function Core.pickChoices(spec, inv, n)
   local set = d and spec and weightSet(spec)
   if not set then return nil end
   local auto = bisFor(spec, set, true)[inv]
+  -- A ring or trinket: the one of the pair the slot panel's row names, paired with what you wear.
+  local sd = Core.view and Core.view.spec == spec and Core.view.slotData
+  if sd and sd.auto and ns.SlotPanel and ns.SlotPanel.pairedFor then auto = ns.SlotPanel.pairedFor(sd.auto, sd.worn, inv) or auto end
   local top = auto and auto.points or 0
   local out = {}
   local opts = bisOpts(spec, set)
@@ -780,7 +798,10 @@ function Core.pickChoices(spec, inv, n)
     if sim and auto then
       local off = inv == 17
       local v = ns.Sim.versus(sim, inv, { id = c.id, points = weigh(c.id, c.item, off) }, { id = auto.id, points = weigh(auto.id, nil, off) })
-      if v then out[i].simText = c.id == auto.id and "BiS" or ns.Sim.text(v.diff, ns.Sim.best(sim.run), v.tie, v.estimated, sim.run, v.belowFloor) end
+      if v then
+        out[i].simText = c.id == auto.id and "BiS" or ns.Sim.cellText(v.diff, v.tie, v.estimated, sim.run, v.belowFloor,
+          ns.Sim.slotRef(sim, weigh(auto.id, nil, off)))
+      end
     end
   end
   return out, auto and auto.id, auto and auto.item and auto.item.name
@@ -1354,10 +1375,15 @@ local function consumablePlan(spec, set, inRaid)
     critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs,
     score = function(stats) return ns.Score.value(stats, set.ws) end,
   })
-  -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too).
+  -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too, and
+  -- anything the player picked: a flask picked on purpose at 0 points).
+  local picked = {}
+  for _, v in pairs(ns.cdb.consumables[set.pkey] or {}) do picked[v] = true end
   local shown = {}
   for _, r in ipairs(plan.rows) do
-    if r.max > 0 or r.slot == "potion" or r.unknown or (r.item and r.item.always) then shown[#shown + 1] = r end
+    if r.max > 0 or r.slot == "potion" or r.unknown or (r.item and (r.item.always or picked[r.item.id])) then
+      shown[#shown + 1] = r
+    end
   end
   return plan, shown, stock
 end
@@ -1436,8 +1462,29 @@ local function blockers()
 end
 
 -- Everything the tracker, buff bar and /prep commands show. Rebuilt on every change.
+-- Your level: the game's, or the one PLAYER_LEVEL_UP just announced if the game hasn't caught up yet.
+function Core.level()
+  return math.max(UnitLevel("player") or 0, Core.dingLevel or 0)
+end
+
+-- Below 60 (#73): the pre-raid plan for the tracker (50-59) and where you have each target, for the slot panel.
+local function preraidPart(view, state, gearTodos, faction)
+  local sd = view.slotData
+  local places = {}
+  for inv, b in pairs(sd.bis) do
+    if type(inv) == "number" and b then places[b.id] = Core.itemPlace(b.id) end
+  end
+  sd.places, sd.level, sd.faction = places, state.level, faction
+  if ns.Leveling.band(state.level) ~= "preraid" then return end
+  local gains = {}
+  for _, t in ipairs(gearTodos) do if t.id then gains[t.id] = math.max(gains[t.id] or 0, t.gain or 0) end end
+  state.preraid = ns.Leveling.plan({ bis = sd.bis, level = state.level, faction = faction, gains = gains,
+    place = function(id) return places[id] end,
+    tradable = function(id) return sd.bop ~= nil and not sd.bop[id] end })
+end
+
 function Core.compute()
-  local level = UnitLevel("player")
+  local level = Core.level()
   local inInstance, kind = IsInInstance()
   local inRaid = inInstance and kind == "raid"
   local inDungeon = inInstance and kind == "party"
@@ -1445,24 +1492,38 @@ function Core.compute()
     faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
   local view = { state = state, instance = inInstance and kind or "none" }
   local spec, choices = Core.spec()
-  state.specChoices = (level >= LEVEL) and choices or nil
+  state.specChoices = (level >= ns.Leveling.BAND) and choices or nil
   view.spec = spec
   view.profile = Core.profile()
   local d, problem = Core.data()
   local set = d and spec and weightSet(spec)
+  -- What the badge's hover says (SlotPanel.badgeHelp); the raw load reasons stay in /prep debug.
+  state.dataNote = { backupTitle = backupTitle() }
+  if d and d.snapshot then
+    state.dataNote.notInstalled = ns.Backup.notInstalled(d.liveProblem)
+    state.dataNote.simgear, state.dataNote.date = d.snapshot.simgearVersion, ns.Backup.date(d.snapshot)
+  end
   if not set then
     state.badge = d and "No weights for this spec" or "No gear data" -- neither SimGear nor the backup loaded
     view.problem = problem
     return view
   end
   -- Backup data says so even when the weights are estimates: both are worth knowing.
-  local estimated = ns.Score.isPlaceholder(set.ws) and "Estimated weights"
+  local estimated = ns.Score.isPlaceholder(set.ws) and "Est. weights"
   if d.snapshot then
-    state.badge = ns.Backup.badge(d.snapshot) .. (estimated and (" · " .. estimated) or "")
+    state.badge = "Snapshot" .. (estimated and (" · " .. estimated) or "")
   else
     state.badge = estimated or "SimGear live"
   end
   local gear, gearTodos, rows, worn, scored = gearPart(spec, set)
+  -- Below 60: the level-60 targets to collect, with no readiness, gains or buff bar (#73).
+  if level < LEVEL then
+    view.rows, view.set = rows, set
+    view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, bop = d.profTagged,
+      simSetAside = set.simSetAside, simMissing = set.simMissing }
+    preraidPart(view, state, gearTodos, state.faction)
+    return view
+  end
   local ench, enchTodos = enchantPart(spec, set, worn)
   local plan, shown = consumablePlan(spec, set, false)
   local steps = {}
@@ -1473,7 +1534,7 @@ function Core.compute()
   view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
   view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged,
-    sim = simFor(spec, set), simSetAside = set.simSetAside }
+    sim = simFor(spec, set), simSetAside = set.simSetAside, simMissing = set.simMissing }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.
   if inRaid or inDungeon or ns.db.buffBar == "always" then
     local raidPlan, raidShown = consumablePlan(spec, set, true)
@@ -1601,6 +1662,14 @@ function Core.changed(full)
     local ok, view = Core.try(Core.compute)
     if not ok then view = { state = { level = UnitLevel("player"), badge = "Error: /prep debug" } } end
     Core.view = view
+    -- Dinged 60 (#73): one chat line, once per character, with the readiness that just switched on.
+    if Core.dinged and view.state and (view.state.level or 0) >= LEVEL then
+      Core.dinged = nil
+      if not ns.cdb.ding60 then
+        ns.cdb.ding60 = true
+        Core.print(ns.Leveling.dingText(view.state.prep))
+      end
+    end
     for _, fn in ipairs(Core.listeners) do Core.try(fn, view) end
   end)
 end
@@ -1626,6 +1695,11 @@ ev:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(self.RegisterUnitEvent, self, "UNIT_INVENTORY_CHANGED", "player")
     if ns.UI and ns.UI.onLoad then ns.UI.onLoad() end
     return
+  end
+  -- UnitLevel may lag the event: its own level counts until the game catches up.
+  if event == "PLAYER_LEVEL_UP" then
+    Core.dingLevel = tonumber(arg1)
+    if (Core.dingLevel or 0) >= LEVEL then Core.dinged = true end
   end
   -- New talents or spells can change the weight set (dual wield, cat form).
   Core.changed(event == "TRAIT_CONFIG_UPDATED" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "SPELLS_CHANGED"

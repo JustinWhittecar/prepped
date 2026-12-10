@@ -1,21 +1,67 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "Tracker.lua")
+local ns = T.load({}, "Leveling.lua", "Tracker.lua")
 local Tr = ns.Tracker
 
 local function texts(view) local o = {} for i, l in ipairs(view.lines) do o[i] = l.text end return table.concat(o, " | ") end
 
--- Below 60: nothing but the activation note.
-local v = Tr.lines({ level = 52 })
-T.eq("below 60 header", v.header, "Prepped: activates at 60")
-T.eq("below 60 no lines", #v.lines, 0)
+-- Below 50 (#73): quiet, the header only, whatever else the state holds.
+local v = Tr.lines({ level = 30, badge = "SimGear live", blockers = { { text = "x" } } })
+T.eq("level 30 header", v.header, "Prepped · pre-raid planning from level 50")
+T.eq("level 30 no lines", #v.lines, 0)
+v = Tr.lines({ level = 49 })
+T.eq("level 49 quiet", v.header, "Prepped · pre-raid planning from level 50")
+v = Tr.lines({ level = 10, specChoices = { { label = "Cat", spec = "FERAL_CAT" } } })
+T.eq("level 10 no spec question", #v.lines, 0)
+
+-- 50-59: pre-raid BiS owned out of the targets, the level and the badge; blockers, then targets usable now, then the rest summed up.
+local pre = { owned = 4, total = 16, now = {
+  { id = 12553, name = "Swiftwalker Boots", where = "Blackrock Depths", inv = 8 },
+  { id = 19044, name = "Might of the Timbermaw", where = "Leatherworking or Auction House", inv = 5 },
+  { id = 99, name = "No Source" } }, later = { count = 6, min = 56, max = 60 } }
+local drake = { text = "Blocked: Drakefire Amulet missing for Onyxia", done = 3, total = 16, next = "The True Masters" }
+v = Tr.lines({ level = 55, badge = "SimGear live", preraid = pre, blockers = { drake } })
+T.eq("level 55 header", v.header, "Pre-raid BiS 4/16 · Lv 55 · SimGear live")
+T.eq("level 55 lines", texts(v), "Blocked: Drakefire Amulet missing for Onyxia (3/16, next: The True Masters) | "
+  .. "Swiftwalker Boots · Blackrock Depths | Might of the Timbermaw · Leatherworking or Auction House | No Source | +6 more at 56-60")
+T.eq("level 55 target kind", v.lines[2].kind, "gear")
+T.eq("level 55 target item", v.lines[2].itemID, 12553)
+T.eq("level 55 more kind", v.lines[5].kind, "more")
+T.eq("level 55 no %", (v.header .. texts(v)):find("%%") == nil, true)
+v = Tr.lines({ level = 50, badge = "Snapshot", preraid = { owned = 0, total = 16, now = {}, later = { count = 16, min = 52, max = 60 } } })
+T.eq("level 50 header", v.header, "Pre-raid BiS 0/16 · Lv 50 · Snapshot")
+T.eq("level 50 lines", texts(v), "+16 more at 52-60")
+v = Tr.lines({ level = 59, preraid = { owned = 16, total = 16, now = {}, later = { count = 0 } } })
+T.eq("level 59 all owned", v.header, "Pre-raid BiS 16/16 · Lv 59")
+T.eq("level 59 nothing to list", #v.lines, 0)
+-- No more than 8 target lines; the rest go into the summary.
+local many = {}
+for i = 1, 11 do many[i] = { id = i, name = "Item " .. i, where = "Zone" } end
+v = Tr.lines({ level = 58, preraid = { owned = 0, total = 14, now = many, later = { count = 3, min = 59, max = 60 } } })
+T.eq("level 58 capped", #v.lines, 9)
+T.eq("level 58 overflow summed", v.lines[9].text, "+6 more")
+-- Collapsed: header only. No data or spec: the header still says where you are.
+v = Tr.lines({ level = 55, preraid = pre, collapsed = true })
+T.eq("collapsed 55: header only", #v.lines, 0)
+v = Tr.lines({ level = 55, badge = "No gear data" })
+T.eq("no data at 55", v.header, "Pre-raid BiS · Lv 55 · No gear data")
+-- A spec to choose from 50: the list needs one.
+v = Tr.lines({ level = 52, specChoices = { { label = "Cat", spec = "FERAL_CAT" } }, collapsed = true })
+T.eq("choose spec at 52", v.lines[1] and v.lines[1].text, "Choose spec:")
 
 -- At 60 the header carries the readiness % (rounded) and the data status badge.
 v = Tr.lines({ level = 60, prep = 0.874, badge = "SimGear live" })
 T.eq("header", v.header, "Prep 87% · SimGear live")
-v = Tr.lines({ level = 60, prep = 0.875, badge = "Snapshot 19 Nov" })
-T.eq("rounds half up", v.header, "Prep 88% · Snapshot 19 Nov")
-v = Tr.lines({ level = 60, prep = nil, badge = "Estimated weights" })
-T.eq("no score -> no number", v.header, "Prep: not scored · Estimated weights")
+v = Tr.lines({ level = 60, prep = 0.875, badge = "Snapshot" })
+T.eq("rounds half up", v.header, "Prep 88% · Snapshot")
+v = Tr.lines({ level = 60, prep = nil, badge = "Est. weights" })
+T.eq("no score -> no number", v.header, "Prep: not scored · Est. weights")
+v = Tr.lines({ level = 60, prep = 1, badge = "Snapshot · Est. weights" })
+T.eq("longest header", v.header, "Prep 100% · Snapshot · Est. weights")
+-- In a raid the badge stays in the hover only (P5b): the header is the two scores.
+v = Tr.lines({ level = 60, prep = 0.85, raidNow = 0.72, inRaid = true, badge = "Snapshot · Est. weights" })
+T.eq("raid: no badge", v.header, "Raid now 72% · Prep 85%")
+v = Tr.lines({ level = 60, prep = nil, inRaid = true, badge = "No gear data" })
+T.eq("raid, not scored: no badge", v.header, "Prep: not scored")
 
 -- Blockers first, as Attune gives them, with chain progress; at most 3, then "+n more".
 local ony = { text = "Blocked: Drakefire Amulet missing for Onyxia", done = 3, total = 16, next = "Marshal Windsor" }
@@ -63,7 +109,7 @@ T.eq("gear keeps order", v.lines[8].text, "Item 8 (+1%)")
 
 -- In a raid: "Raid now" beside "Prep" in the header, and the tracker collapses to it.
 v = Tr.lines({ level = 60, prep = 0.91, raidNow = 0.82, inRaid = true, badge = "SimGear live", consumables = cons, todos = todos })
-T.eq("raid header", v.header, "Raid now 82% · Prep 91% · SimGear live")
+T.eq("raid header", v.header, "Raid now 82% · Prep 91%")
 T.eq("raid collapses", #v.lines, 0)
 -- Collapsed by the player (and on first run): header only.
 v = Tr.lines({ level = 60, prep = 0.5, collapsed = true, todos = todos })

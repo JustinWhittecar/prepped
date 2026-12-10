@@ -86,7 +86,10 @@ _G.C_TooltipInfo = { GetItemByID = function(id)
 end }
 Core.resetClassTokens()
 
--- The cat's best head, nothing worn: an upgrade.
+-- The cat's best head, nothing worn: an upgrade. With PvP rank items in (a new character leaves them out, #72),
+-- that's a PvP rank helm: an item only the tooltip can class, where Forever's T0.5 head is classed by its records.
+ns.cdb.filters.pvp = false
+Core.changed(true)
 local head = Core.pickChoices(SPEC, 1, 1)[1].id
 local link = "item:" .. head .. "::::::::60"
 Core.view.spec = SPEC

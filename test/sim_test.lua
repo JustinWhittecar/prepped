@@ -33,6 +33,27 @@ T.eq("text tie", S.text(-0.6, 600, true), "≈ BiS")
 T.eq("text estimated", S.text(-17, 600, false, true), "~-3%")
 T.eq("text estimated zero", S.text(-1, 600, false, true), "~0%")
 
+-- The tooltip's scale (#81, owner 2026-12-09): the item as a share of its slot BiS's worth (ref), (ref + diff) / ref,
+-- in whole percent; one decimal where whole would read 100% for an item that isn't BiS, never 100% itself.
+T.eq("share", S.shareText(-12, 600), "98%")
+T.eq("share decimal near BiS", S.shareText(-1.2, 600), "99.8%")
+T.eq("share never 100% below BiS", S.shareText(-0.1, 600), "99.9%")
+T.eq("share BiS", S.shareText(0, 600), "100%")
+T.eq("share above BiS (against a pick)", S.shareText(6, 600), "101%")
+T.eq("share just above BiS", S.shareText(0.1, 600), "100.1%")
+T.eq("share estimated", S.shareText(-18, 600, true), "~97%")
+T.eq("share estimated near BiS", S.shareText(-3, 600, true), "~99.5%")
+T.eq("share never below 0%", S.shareText(-700, 600), "0%")
+T.eq("share without a worth", S.shareText(-12, nil), nil)
+-- A slot panel cell (and the pick menu's note) on that scale, every metric: Sim.cellText.
+T.eq("cell dps", S.cellText(-12, false, false, nil, false, 60), "80%")
+T.eq("cell estimated", S.cellText(-15, false, true, nil, false, 60), "~75%")
+T.eq("cell tie", S.cellText(-0.6, true, false, nil, false, 60), "≈ BiS")
+-- The slot BiS's worth: its weight points at the run's DPS per point; nil without either.
+T.eq("slot ref", S.slotRef({ perPoint = 1.5 }, 40), 60)
+T.eq("slot ref: no per point", S.slotRef({}, 40), nil)
+T.eq("slot ref: no points", S.slotRef({ perPoint = 1.5 }, 0), nil)
+
 -- Filter cases: the case whose filter combinations hold the ticked filters (sorted, joined by "+"), else the
 -- reference case (cases[1]).
 T.eq("key", S.filterKey({ pvp = true, profession = true, reputation = false }), "profession+pvp")
@@ -72,6 +93,17 @@ T.eq("estimated", r.estimated, true)
 r = vs(1, 101, 40, 101, 40)
 T.eq("itself", r.diff, 0)
 T.eq("itself not estimated", r.estimated, nil)
+-- An unraced item never reads better than a raced target: SimGear's weights can move on from the ones the run raced
+-- by, and a trinket the sim never saw sorted above its BiS. Capped at 0 (still estimated); against an unraced target
+-- (or none raced) the estimate stands.
+r = vs(1, 999, 50, 101, 40)
+T.eq("unraced above a raced target: capped at 0", r.diff, 0)
+T.eq("capped: still estimated", r.estimated, true)
+T.eq("capped: says so", r.capped, true)
+r = vs(1, 999, 50, 998, 40)
+T.eq("unraced against unraced: not capped", r.diff, 15)
+T.eq("unraced against unraced: no cap flag", r.capped, nil)
+T.eq("below a raced target: not capped", vs(1, 999, 30, 101, 40).capped, nil)
 T.eq("no slope: nothing for an unranked item", S.versus({ run = run }, 1, { id = 999, points = 30 }, { id = 101, points = 40 }), nil)
 
 -- BiS from the sim: the case's best set takes its slots as Bis.pick's locked items, your picks over it. Returns the
@@ -127,6 +159,9 @@ local HEAD, RING, TWO = { slot = "INVTYPE_HEAD" }, { slot = "INVTYPE_FINGER" }, 
 T.eq("score ranked", score(104, HEAD), 588)
 T.eq("score tie", score(103, HEAD), 600)
 T.eq("score estimated", score(999, HEAD), 585)
+weights[997] = 55
+T.near("score capped estimate: just under the raced ties", score(997, HEAD), 599.99)
+T.eq("score capped estimate: below a raced tie", score(997, HEAD) < score(103, HEAD), true)
 T.eq("score ring tie", score(303, RING), 600)
 T.eq("score ring", score(304, RING), 591)
 T.eq("score two-hander", score(502, TWO), 1170)
@@ -203,6 +238,10 @@ T.eq("provenance", S.provenance(run), "Rankings: wowsims/forever v1.0.25, run 20
 T.eq("provenance without a run", S.provenance(nil), "Rankings: estimated from weights")
 T.eq("short provenance", S.provenanceShort(run), "wowsims v1.0.25 · 2026-12-06 · Pre-raid")
 T.eq("short provenance without a run", S.provenanceShort(nil), "Rankings: estimated from weights")
+-- An AoE setup with no AoE run falls back to weights and says why (#88), in the header too.
+T.eq("provenance: no aoe run", S.provenance(nil, nil, nil, "aoe"), "Rankings: estimated from weights (no AoE sim yet)")
+T.eq("short provenance: no aoe run", S.provenanceShort(nil, nil, "aoe"), "Rankings: estimated from weights (no AoE sim yet)")
+T.eq("set aside wins over no aoe run", S.provenance(nil, "Custom", nil, "aoe"), "Rankings: estimated from Custom weights (sim set aside)")
 -- prepped-sim#26: a run names the prepped-sim commit that made it (pipeline). The reader goes by field name, so the
 -- new field changes nothing a player sees.
 local stamped = {}

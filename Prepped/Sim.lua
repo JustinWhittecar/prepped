@@ -97,9 +97,11 @@ function Sim.switch(all, spec, class)
 end
 
 -- A setup's switch in words, for /prep setup: ", tank healer" or ", group healer" (default by spec), ", AoE", or "".
-function Sim.switchText(spec, setup, switch)
+-- aoeRun: the spec has an AoE run; without one an AoE setup ranks by weights, and says so (#88).
+function Sim.switchText(spec, setup, switch, aoeRun)
   if switch == "tank" then return ", " .. Sim.healerProfile(spec, setup and setup.healProfile) .. " healer" end
-  return (setup and setup.aoe) and ", AoE" or ""
+  if not (setup and setup.aoe) then return "" end
+  return aoeRun and ", AoE" or ", AoE (weights, no sim yet)"
 end
 
 -- A signed figure in a unit: one decimal, none when it's whole: "-12 DPS", "-0.6 DPS", "+6 HPS".
@@ -120,37 +122,43 @@ local function whole(x) return math.floor(math.abs(x) + 0.5) * (x < 0 and -1 or 
 --   short     the legend item in the slot panel's header, where legend is too long to fit; nil: legend
 --   provenance(run)   About's and the legend hover's words after the tier; nil: DPS's
 --   gainWords an upgrade's gain in words after its share ("2% less damage taken"); nil: the share and the unit
+--   share     the enchant rows read as a share of the best set's figure ("+1.6%"), the TMI kept to the legend hover
+--             (#79); nil: in the unit
+--   worse, better   the tooltip's and the detail's words for an item below or above its target ("more damage taken")
 -- A tank's run (milestone 4, "tmi"): lower TMI is better, so prepped-sim's differences are the best set's TMI minus
--- the item's (negative takes more damage) and read as a share of the best set's TMI: "% less damage taken".
+-- the item's (negative takes more damage).
 Sim.METRICS = {
   dps = {
-    unit = "DPS", field = "dps", relative = true, legend = "% DPS vs BiS",
-    legendHelp = "% DPS vs BiS: the worn item's DPS difference from the slot's BiS, as a share of the best set's DPS, "
-      .. "with the rest of the best set equipped. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim "
-      .. "didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
+    unit = "DPS", field = "dps", relative = true, legend = "% of BiS",
+    legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in DPS from the sim with the rest of the "
+      .. "best set equipped, where the BiS counts as its weight points at the sim's DPS per point; the slot's details "
+      .. "give the DPS difference. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, "
+      .. "estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
   },
   hps = {
-    unit = "HPS", field = "hps", relative = false, legend = "HPS vs BiS",
-    legendHelp = "HPS vs BiS: the worn item's effective healing per second (overhealing excluded) against the slot's "
-      .. "BiS, with the rest of the best set equipped, healing the demand measured from UBRS boss kills: a model of "
-      .. "healing against measured demand, not a full healing sim. Sets that last the fight on mana and heal the "
-      .. "whole demand rank by how much more they could heal. ≈ BiS: within the sim's noise of the best item. ~N HPS: "
-      .. "an item the sim didn't rank, estimated from SimGear's weights. Readiness gain (green) is in weight points, as "
-      .. "Prep % is.",
+    unit = "HPS", field = "hps", relative = false, legend = "% of BiS",
+    legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in effective healing per second "
+      .. "(overhealing excluded) from the sim with the rest of the best set equipped, where the BiS counts as its weight "
+      .. "points at the sim's HPS per point; the slot's details give the HPS difference. The sim heals the demand "
+      .. "measured from UBRS boss kills: a model of healing against measured demand, not a full healing sim. Sets that "
+      .. "last the fight on mana and heal the whole demand rank by how much more they could heal. ≈ BiS: within the "
+      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness "
+      .. "gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       return tostring(run.encounter) .. " vs " .. tostring(run.demand) .. ". Model: healing against measured demand, "
         .. "not a full healing sim"
     end,
   },
   tmi = {
-    unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken",
-    legend = "% less damage taken vs BiS", short = "% less dmg taken",
-    legendHelp = "% less damage taken vs BiS: the worn item's difference in TMI (a measure of the damage spikes a tank "
-      .. "takes, net of healing; lower is better) from the slot's BiS, as a share of the best set's TMI, with the rest of "
-      .. "the best set equipped, tanking a boss model built from UBRS boss kills. Sets under the threat floor (the threat "
-      .. "needed to stay ahead of the top DPS in those kills) are never ranked: \"Below floor\". ≈ BiS: within the "
-      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness "
-      .. "gain (green) is in weight points, as Prep % is.",
+    unit = "TMI", field = "tmi", relative = true, gainWords = "less damage taken", share = true,
+    worse = "more damage taken", better = "less damage taken",
+    legend = "% of BiS",
+    legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in TMI from the sim with the rest of the "
+      .. "best set on, tanking a boss built from UBRS boss kills, where the BiS counts as its weight points at the sim's "
+      .. "TMI per point (TMI: a measure of the damage spikes a tank takes, net of healing; lower is better). 70% means "
+      .. "30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS in those kills isn't "
+      .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from "
+      .. "SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (UBRS boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
@@ -172,12 +180,46 @@ function Sim.best(run)
   return run and run[Sim.metric(run).field]
 end
 
--- A difference against BiS. In a relative metric (DPS, a tank's TMI) a share of the best set's figure (best):
--- "-1.5%", "~-3%" (whole percent) estimated from weights. Otherwise in its unit: "-4.2 HPS", "~-6 HPS" (whole)
--- estimated. "≈ BiS" for a tie either way. run: whose metric (none: DPS). belowFloor: a tank's item under the threat
--- floor (Sim.versus), never ranked: "Below floor".
+-- "% of BiS" on one basis for every tooltip line (#81, owner 2026-12-09): an item's share of its slot's BiS, as a weights
+-- line's points over the BiS's points. A sim figure (diff: the item against the slot's BiS in the run's metric, with
+-- the rest of the best set on) is put on that basis through the slot BiS's worth, ref (Sim.slotRef): the BiS's weight
+-- points at the run's figure per point (Sim.perPoint, fitted to the sim's own rows), i.e. what the sim's slope says the
+-- BiS adds over an empty slot. The share is (ref + diff) / ref. An item the sim didn't rank (diff from weight points at
+-- that slope) so reads exactly its weights share; a ranked one its raced difference on the same scale. The run holds
+-- no empty-slot row and only each slot's top 15, so neither can serve as the zero.
+function Sim.slotRef(sim, points)
+  local per = sim and sim.perPoint
+  if not (per and points and points > 0) then return nil end
+  return points * per
+end
+
+-- The share as text: "70%", "~95%" estimated from weights. Whole percent; one decimal where whole would read 100% for
+-- an item that isn't its BiS ("99.8%"), and never 100% itself ("99.9%", "100.1%"). Never below 0%. nil without a ref.
+function Sim.shareText(diff, ref, estimated)
+  if not (ref and ref > 0) then return nil end
+  local x = math.max((ref + diff) / ref * 100, 0)
+  local s = tostring(math.floor(x + 0.5))
+  if s == "100" and diff ~= 0 then
+    s = string.format("%.1f", diff < 0 and math.min(x, 99.9) or math.max(x, 100.1))
+  end
+  return (estimated and "~" or "") .. s .. "%"
+end
+
+-- An item's slot panel cell (and the pick menu's note), on the tooltip's scale for every metric: its share of the
+-- slot's BiS (Sim.shareText on ref, the slot BiS's worth from Sim.slotRef; "below BiS" or "above BiS" without one),
+-- "≈ BiS" for a tie. belowFloor: a tank's item under the threat floor (Sim.versus), never ranked: "Low threat".
+function Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
+  if belowFloor then return "Low threat" end
+  if tie then return "≈ BiS" end
+  return Sim.shareText(diff, ref, estimated) or (diff < 0 and "below BiS" or "above BiS")
+end
+
+-- A difference against BiS, the figure an upgrade's gain is worded in. In a relative metric (DPS, a tank's TMI) a
+-- share of the best set's figure (best): "-1.5%", "~-3%" (whole percent) estimated from weights. Otherwise in its
+-- unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS" for a tie either way. run: whose metric (none: DPS).
+-- belowFloor: "Low threat" (Sim.cellText).
 function Sim.text(diff, best, tie, estimated, run, belowFloor)
-  if belowFloor then return "Below floor" end
+  if belowFloor then return "Low threat" end
   if tie then return "≈ BiS" end
   local m = Sim.metric(run)
   if not m.relative then return estimated and ("~" .. signed(whole(diff), m.unit)) or signed(diff, m.unit) end
@@ -312,7 +354,11 @@ function Sim.versus(sim, inv, item, target)
     return { diff = a.delta - b.delta, tie = (a.tie and (b.delta == 0 or b.tie)) or nil }
   end
   if not (sim.perPoint and item.points and target.points) then return nil end
-  return { diff = (item.points - target.points) * sim.perPoint, estimated = true }
+  local diff = (item.points - target.points) * sim.perPoint
+  -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
+  -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS). capped: it was.
+  if b and not a and diff > 0 then return { diff = 0, estimated = true, capped = true } end
+  return { diff = diff, estimated = true }
 end
 
 -- Whether a tank run left the item out for falling under its threat floor (its belowFloor list).
@@ -347,9 +393,16 @@ function Sim.enchants(run, inv)
 end
 
 -- An enchant's gain as the Enchants rows word it: "+6.2 DPS", "≈ 0 DPS" for a tie, "~+6 DPS" (whole) estimated; in
--- the run's unit (a tank's "+31 TMI": TMI taken off). run: whose metric (none: DPS).
+-- the run's unit. A share metric's (a tank's) as a share of the best set's figure, like its cells: "+1.6%", "≈ 0%",
+-- "~+3%" (TMI taken off). run: whose metric (none: DPS).
 function Sim.enchantText(gain, tie, estimated, run)
-  local unit = Sim.metric(run).unit
+  local m = Sim.metric(run)
+  if m.share then
+    if tie then return "≈ 0%" end
+    local x = gain / Sim.best(run) * 100
+    return estimated and ("~" .. pct(whole(x))) or pct(x)
+  end
+  local unit = m.unit
   if tie then return "≈ 0 " .. unit end
   if estimated then
     local whole = math.floor(math.abs(gain) + 0.5) * (gain < 0 and -1 or 1)
@@ -449,6 +502,9 @@ local SLOT = {
 -- hands, so it weighs against a main hand plus an off hand). An off hand beside a best two-hander, or any item
 -- for a slot the case leaves empty, is estimated against an empty slot. 0 when it can't be told. weigh(id, item, offHand):
 -- weight points (item may be nil), for items the sim didn't rank.
+-- How far under a raced item a capped estimate scores (DPS): below the run's 0.1 rounding, so it changes no text.
+local CAPPED_BELOW = 0.01
+
 function Sim.score(sim, best, weigh)
   local dps = Sim.best(sim.run)
   return function(id, item, offHand)
@@ -460,16 +516,18 @@ function Sim.score(sim, best, weigh)
     local v = Sim.versus(sim, inv, { id = id, points = weigh(id, item, offHand) }, target)
     if not v or v.belowFloor then return 0 end
     local base = (not offHand and item.slot == "INVTYPE_2HWEAPON") and 2 * dps or dps
-    return base + (v.tie and 0 or v.diff)
+    -- A capped estimate sits just under the raced items it ties, so the sim's own ranking comes first.
+    return base + (v.tie and 0 or v.diff) - (v.capped and CAPPED_BELOW or 0)
   end
 end
 
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
 -- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
-function Sim.provenance(run, setAsideBy, side)
+-- missing: "aoe" when an AoE setup found no AoE run to read (#88), so it says why it's on weights.
+function Sim.provenance(run, setAsideBy, side, missing)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
-  if not run then return "Rankings: estimated from weights" end
+  if not run then return "Rankings: estimated from weights" .. (missing == "aoe" and " (no AoE sim yet)" or "") end
   local m = Sim.metric(run)
   local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))
@@ -481,7 +539,7 @@ end
 
 -- The slot panel header's short provenance, one line that fits the panel (owner 2026-12-08): the engine, the run's
 -- date and tier. The legend's hover and About have the full line (Sim.provenance).
-function Sim.provenanceShort(run, setAsideBy)
-  if setAsideBy or not run then return Sim.provenance(run, setAsideBy) end
+function Sim.provenanceShort(run, setAsideBy, missing)
+  if setAsideBy or not run then return Sim.provenance(run, setAsideBy, nil, missing) end
   return "wowsims " .. tostring(run.upstream) .. " · " .. tostring(run.run) .. " · " .. tostring(run.tier)
 end

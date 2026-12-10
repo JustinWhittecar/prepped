@@ -41,10 +41,18 @@ T.eq("backup without the class", problem, "SimGearForeverData missing (SimGear n
 d = B.choose("DRUID", function() return nil end, function() return fixture() end, ns.SimGear.load)
 T.eq("unstamped backup still a snapshot", d and type(d.snapshot), "table")
 
--- The badge: "Snapshot 23 Nov" from the build date.
-T.eq("badge date", B.badge({ built = "2026-11-23" }), "Snapshot 23 Nov")
-T.eq("badge single-digit day", B.badge({ built = "2026-12-04" }), "Snapshot 4 Dec")
-T.eq("badge without a date", B.badge({}), "Snapshot")
+-- The snapshot's date, for the hover ("23 Nov" from the build date; the badge is just "Snapshot").
+T.eq("date", B.date({ built = "2026-11-23" }), "23 Nov")
+T.eq("date single-digit day", B.date({ built = "2026-12-04" }), "4 Dec")
+T.eq("no date", B.date({}), nil)
+T.eq("no stamp", B.date(nil), nil)
+-- SimGear not installed (the class addon's LoadAddOn says MISSING, or SimGear's global is absent) against
+-- installed but unreadable (disabled, reshaped...).
+T.eq("missing addon", B.notInstalled("SimGearForever_Warrior: MISSING"), true)
+T.eq("missing global", B.notInstalled("SimGearForeverData missing (SimGear not installed)"), true)
+T.eq("disabled", B.notInstalled("SimGearForever_Warrior: DISABLED"), false)
+T.eq("reshaped", B.notInstalled("FERAL_CAT weights not a list"), false)
+T.eq("no reason", B.notInstalled(nil), false)
 
 -- The level-60 candidate floor: equippable in a slot BiS fills, required level 60 or less, item level 50+.
 T.eq("raid-ready head", L.keepItem({ slot = "INVTYPE_HEAD", req = 58, ilvl = 63 }), true)

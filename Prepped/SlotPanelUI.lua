@@ -34,21 +34,10 @@ end
 local PICK_ICON = "|TInterface\\Buttons\\LockButton-Locked-Up:14:14|t"
 local function star(s) return (s:gsub("★", STAR_ICON):gsub("⚑", PICK_ICON)) end
 
+-- The row's colour: SlotPanel.tier's band on the "% of BiS" scale.
+local TIERS = { gold = GOLD, purple = PURPLE, blue = BLUE, grey = GREY }
 local function tier(r)
-  if r.isBis then return GOLD end
-  if r.simBelowFloor then return GREY end -- a tank's item under the threat floor
-  -- Sim rankings: by the DPS difference (a tie is as good as BiS).
-  if r.simDiff and built and built.simDps then
-    if r.simTie then return PURPLE end
-    local share = r.simDiff / built.simDps
-    if share >= -0.01 then return PURPLE end
-    if share >= -0.03 then return BLUE end
-    return GREY
-  end
-  if not r.pct then return GREY end
-  if r.pct >= 0.85 then return PURPLE end
-  if r.pct >= 0.5 then return BLUE end
-  return GREY
+  return TIERS[ns.SlotPanel.tier(r, built and built.simDps)] or GREY
 end
 
 local function itemName(id, fallback)
@@ -79,10 +68,15 @@ local function showDetail()
     fs:Show()
     y = y - math.max(ROW_H, (fs:GetStringHeight() or 0) + 4)
   end
-  panel.equip:ClearAllPoints()
-  panel.equip:SetPoint("TOPLEFT", PAD, y - 4)
-  panel.equip:Show()
-  y = y - 4 - panel.equip:GetHeight()
+  -- Below 60 no Equip best (#73): it scores with level-60 weights; /prep equip says why.
+  if built.preraid then
+    panel.equip:Hide()
+  else
+    panel.equip:ClearAllPoints()
+    panel.equip:SetPoint("TOPLEFT", PAD, y - 4)
+    panel.equip:Show()
+    y = y - 4 - panel.equip:GetHeight()
+  end
   panel:SetHeight(-y + PAD)
 end
 
@@ -99,7 +93,7 @@ SlotPanelUI.select = selectSlot
 local function badgeTooltip(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:AddLine(built and built.badge or "Prepped")
-  GameTooltip:AddLine(SP.badgeHelp(built and built.badge), 1, 1, 1, true)
+  GameTooltip:AddLine(SP.badgeHelp(built and built.badge, built and built.dataNote), 1, 1, 1, true)
   GameTooltip:AddLine("Click: About", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
@@ -149,7 +143,7 @@ local function build()
   badge:SetScript("OnEnter", badgeTooltip)
   badge:SetScript("OnLeave", GameTooltip_Hide)
   badge:SetScript("OnClick", function()
-    if not (PreppedOptions and PreppedOptions:IsShown()) then UI.toggleOptions() end
+    UI.showOptions("gear") -- spec and weights
   end)
   panel.badge = badge
 

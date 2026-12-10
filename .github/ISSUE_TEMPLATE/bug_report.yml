@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in Prepped doesn't work or shows an error
+labels: [bug]
+body:
+  - type: input
+    id: prepped
+    attributes: { label: Prepped version, description: "Shown next to the title in /prep options, and first in /prep debug" }
+    validations: { required: true }
+  - type: input
+    id: simgear
+    attributes: { label: SimGear Forever version, description: "First line of /prep debug, or the game's AddOns list, or \"not installed\"" }
+    validations: { required: true }
+  - type: input
+    id: who
+    attributes: { label: "Class, spec and faction", placeholder: "Druid, Feral cat, Alliance" }
+    validations: { required: true }
+  - type: input
+    id: locale
+    attributes: { label: Client language, description: "Also in /prep debug: the client line ends with it (enUS, deDE...)", placeholder: English }
+  - type: textarea
+    id: what
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: textarea
+    id: debug
+    attributes: { label: "/prep debug", description: "/prep debug opens a window with the report already selected: press Ctrl+C there and paste it here", render: text }
+  - type: textarea
+    id: error
+    attributes: { label: Lua error, description: "From BugSack, if there was one", render: text }

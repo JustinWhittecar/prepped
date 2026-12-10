@@ -80,3 +80,92 @@ function Report.lines(info)
   end
   return out
 end
+
+-- Report a bug (#149) -------------------------------------------------------------------------------
+-- The game can't open a browser, so the player copies a link to GitHub's Bug report form
+-- (.github/ISSUE_TEMPLATE/bug_report.yml) with its fields pre-filled: GitHub reads one query
+-- parameter per field id. Only what /prep debug already shows goes in, never a character name or realm.
+
+local ISSUE_URL = "https://github.com/JustinWhittecar/prepped/issues/new"
+local URL_LIMIT = 7000 -- GitHub answers 414 somewhere above 8k; this leaves room
+local TITLE_MAX = 100
+
+-- Percent-encodes every byte but A-Z a-z 0-9 - _ . ~ (RFC 3986 unreserved); a space is %20.
+function Report.urlEncode(s)
+  if s == nil then return "" end
+  return (tostring(s):gsub("[^%w%-_%.~]", function(c) return ("%%%02X"):format(c:byte()) end))
+end
+
+-- s in at most max bytes: cut with "..." at a character boundary (UTF-8), or s itself when it fits.
+function Report.cut(s, max)
+  s = s == nil and "" or tostring(s)
+  if #s <= max then return s end
+  local n = math.max(max - 3, 0)
+  while n > 0 and s:byte(n + 1) and s:byte(n + 1) >= 0x80 and s:byte(n + 1) < 0xC0 do n = n - 1 end
+  return s:sub(1, n) .. "..."
+end
+
+-- The new-issue link for `info` (Report.lines' table) at most `limit` bytes long (default 7000).
+-- `note` (localized by the caller) ends the /prep debug field: the full report stays in the window.
+-- Fields: prepped, simgear, who, locale; debug = the report's versions, client, data, spec, readiness
+-- and errors lines (slot rows left out); error = the first error, its stack and the last error; the
+-- title is the first error. "what" is left to the player. Over the limit, the stack loses lines
+-- first, then long lines are cut shorter, then the error and debug fields go.
+function Report.issueURL(info, note, limit)
+  limit = limit or URL_LIMIT
+  local lines = Report.lines(info)
+  local keep = {}
+  for _, l in ipairs(lines) do
+    if l:match("^Prepped ") or l:match("^client ") or l:match("^data: ") or l:match("^spec ")
+        or l:match("^readiness ") or l:match("^errors: ") then
+      keep[#keep + 1] = l
+    end
+  end
+  local e = info.errors
+  local first = e and e.first
+  local stack = first and Report.stackLines(first.stack) or {}
+  if stack[#stack] == "..." then stack[#stack] = nil end
+  local c = info.client or {}
+  local who = { tostring(info.class or "?") }
+  if info.spec ~= nil then who[#who + 1] = tostring(info.spec) end
+  who[#who + 1] = tostring(info.faction or "?")
+  who[#who + 1] = "level " .. tostring(info.level or "?")
+
+  local function build(stackN, lineMax, withFields)
+    local q = {
+      { "template", "bug_report.yml" },
+      first and { "title", Report.cut(first.msg, TITLE_MAX) } or false,
+      { "prepped", Report.cut(info.prepped or "?", 40) },
+      { "simgear", Report.cut(info.simgear or "not installed", 40) },
+      { "who", Report.cut(table.concat(who, ", "), TITLE_MAX) },
+      { "locale", Report.cut(c.locale or "?", 20) },
+    }
+    local dbg = {}
+    if withFields then
+      for _, l in ipairs(keep) do dbg[#dbg + 1] = Report.cut(l, lineMax) end
+      dbg[#dbg + 1] = ""
+    end
+    dbg[#dbg + 1] = note
+    q[#q + 1] = { "debug", table.concat(dbg, "\n") }
+    if first and withFields then
+      local err = { Report.cut(first.msg, lineMax) }
+      for i = 1, stackN do err[#err + 1] = Report.cut(stack[i], lineMax) end
+      if e.last and e.last ~= first.msg then err[#err + 1] = Report.cut("last error: " .. tostring(e.last), lineMax) end
+      q[#q + 1] = { "error", table.concat(err, "\n") }
+    end
+    local parts = {}
+    for _, p in ipairs(q) do
+      if p then parts[#parts + 1] = p[1] .. "=" .. Report.urlEncode(p[2]) end
+    end
+    return ISSUE_URL .. "?" .. table.concat(parts, "&")
+  end
+
+  local url
+  for _, lineMax in ipairs({ 1000, 300, 120 }) do
+    for n = #stack, 0, -1 do
+      url = build(n, lineMax, true)
+      if #url <= limit then return url end
+    end
+  end
+  return build(0, 0, false)
+end

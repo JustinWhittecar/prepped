@@ -127,9 +127,29 @@ end
 function IT.isUpgrade(link)
   local spec = Core.view and Core.view.spec
   if not (spec and link) then return false end
+  -- Below 60 SimGear's arrows say what's better for your level; Prepped's would mean something else (#73).
+  if IT.belowMax() then return false end
   local id = C_Item.GetItemInfoInstant(link)
   if not id then return false end
   return TT.isUpgrade(result(spec, id, link, nil))
+end
+
+-- Below 60 (#73): only targets and hand-ins get a line, with no % or gain.
+function IT.belowMax()
+  local level = Core.view and Core.view.state and Core.view.state.level
+  return level ~= nil and level < ns.Leveling.MAX
+end
+
+-- A profile's line below 60 when the item is one of its targets: "Prepped (Cat): pre-raid BiS · usable at 58". nil otherwise.
+function IT.preraidLine(spec, id, label, choice, pkey)
+  local ctx = context(spec, choice, pkey)
+  if not ctx then return nil end
+  local target = false
+  for _, bisID in pairs(ctx.bisIDs) do if bisID == id then target = true end end
+  local d = target and Core.data()
+  local item = d and d.items[id]
+  if not item then return nil end
+  return ns.Leveling.tooltipLine(label, item, Core.view.state.level, Core.view.state.faction)
 end
 
 -- The other talent group's spec, when the player has set one and it differs.
@@ -205,6 +225,18 @@ local function addLines(tooltip, data)
   -- The class's specs no line covers yet: plain spec lines, left out where unscored.
   local extra = ns.Setups.uncoveredSpecs(ns.Spec.specsOf(select(2, UnitClass("player"))), spec, others)
   local shown = not ns.db.tooltipShift or (IsShiftKeyDown and IsShiftKeyDown())
+  if IT.belowMax() then
+    -- Below 60: each line names whose target it is; the others follow the same rule (Shift, as at 60).
+    add(IT.preraidLine(spec, id, activeName or ns.Spec.SHORT[spec] or spec))
+    if shown then
+      for _, o in ipairs(others) do add(IT.preraidLine(o.spec, id, o.label, o.choice, o.key)) end
+      for _, s in ipairs(extra) do add(IT.preraidLine(s, id, ns.Spec.SHORT[s] or s)) end
+    end
+    add(IT.handInLine(id))
+    local src = IT.sourceLine(id)
+    if src then tooltip:AddLine(src, 0.8, 0.8, 0.8, true) end
+    return
+  end
   -- With the others shown every line carries its setup's (or spec's) name, so they can't be mixed up.
   local labelled = shown and (#others > 0 or #extra > 0)
   local text, unscored = IT.lineFor(spec, id, link, labelled and (activeName or ns.Spec.SHORT[spec] or spec) or nil, lines)

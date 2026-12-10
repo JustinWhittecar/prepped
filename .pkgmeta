@@ -1,5 +1,6 @@
 # BigWigs packager (https://github.com/BigWigsMods/packager): one zip holding Prepped and the
-# per-class SimGear backup data addons, uploaded to CurseForge and Wago by .github/workflows/release.yml.
+# per-class SimGear backup data addons, uploaded to CurseForge (and Wago, once its ID is in the .toc)
+# by .github/workflows/release.yml.
 #
 # The repo is the "Prepped" package folder; the addons live in subfolders and move to the zip root.
 # A move-folders source that doesn't exist is skipped, so the backup lines are safe before the
