@@ -356,6 +356,25 @@ T.eq("candidates by score: weights' best last", list[3] and list[3].id, 951)
 T.eq("hiddenBy pvp", B.hiddenBy(1, { pvp = true }, { pvp = true }), "pvp")
 T.eq("hiddenBy reputation", B.hiddenBy(2, {}, { reputation = true }, { reputation = { [2] = true } }), "reputation")
 T.eq("hiddenBy none", B.hiddenBy(2, {}, { reputation = false }, { reputation = { [2] = true } }), nil)
+-- Raid loot (owner 2026-12-10): the other way round, its raid's filter ticked counts it; unticked, it's hidden by that
+-- raid's name, like a filtered item. Not in the game at all still wins.
+T.eq("hiddenBy raid unticked", B.hiddenBy(3, { raid = "hyjal" }, { pvp = true }), "hyjal")
+T.eq("hiddenBy raid, no filters at all", B.hiddenBy(3, { raid = "onyxia" }, nil), "onyxia")
+T.eq("hiddenBy raid ticked", B.hiddenBy(3, { raid = "hyjal" }, { hyjal = true }), nil)
+T.eq("hiddenBy another raid ticked", B.hiddenBy(3, { raid = "barrow" }, { hyjal = true }), "barrow")
+T.eq("hiddenBy raid, unavailable wins", B.hiddenBy(3, { raid = "hyjal" }, { hyjal = true }, { unavailable = { [3] = true } }),
+  "unavailable")
+T.eq("hiddenBy raid ticked, pvp still hides", B.hiddenBy(3, { raid = "hyjal", pvp = true }, { hyjal = true, pvp = true }), "pvp")
+local raidItems = {
+  [971] = item("INVTYPE_HEAD", { Agility = 50 }, { raid = "hyjal" }), -- 100
+  [972] = item("INVTYPE_HEAD", { Agility = 20 }),                   -- 40
+}
+bis = B.pick({ items = raidItems, weightSet = CAT, filters = {} })
+T.eq("raid unticked: not BiS", bis[1] and bis[1].id, 972)
+bis = B.pick({ items = raidItems, weightSet = CAT, filters = { hyjal = true } })
+T.eq("raid ticked: BiS", bis[1] and bis[1].id, 971)
+list = B.candidates({ items = raidItems, weightSet = CAT, filters = {}, showFiltered = true }, 1)
+T.eq("raid unticked: in the pick menu, named by its raid", line(list), "971:hyjal,972")
 
 -- An off-hand-only weapon (Left-Handed Claw) needs Dual Wield: without it (a Druid, a Paladin) the off hand is a
 -- held item or a shield, in BiS, the pick menu and a typed pick alike; a Rogue still gets the claw.

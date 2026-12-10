@@ -786,10 +786,28 @@ local function buildGearPage(page, add)
     page.controls[f[2]] = add(check(box, f[2], function() return ns.cdb.filters[f[1]] == true end,
       function(on) ns.cdb.filters[f[1]] = on == true; Core.settingsChanged() end, f[3], -22 - (f[4] - 1) * 24, f[5]))
   end
+  local FILTERS_H = 22 + 3 * 24 + 8
+  -- Raid loot (owner 2026-12-10), under the filters: the other way round, a ticked raid's drops count (filters.<raid>
+  -- = true), and each raid is its own choice. Off by default.
+  local raids = CreateFrame("Frame", nil, page)
+  raids:SetSize(420, 1)
+  local rh = heading(raids, L["Raid loot"], 0)
+  page.controls["Raid loot"] = helpButton(raids, rh, L["Raid loot"], L["Ticked raids' loot counts toward BiS."])
+  local RAIDS = {
+    { "onyxia", L["Onyxia's Lair"], 16, 1 },
+    { "hyjal", L["Hyjal Summit"], 210, 1 },
+    { "barrow", L["Barrow Deeps"], 16, 2 },
+  }
+  for _, r in ipairs(RAIDS) do
+    page.controls[r[2]] = add(check(raids, r[2], function() return ns.cdb.filters[r[1]] == true end,
+      function(on) ns.cdb.filters[r[1]] = on == true; Core.settingsChanged() end, r[3], -22 - (r[4] - 1) * 24))
+  end
   add({ refresh = function()
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", page, "TOPLEFT", 0, t.bottom - 10)
-    page.need = -(t.bottom - 10) + 22 + 3 * 24 + 8
+    raids:ClearAllPoints()
+    raids:SetPoint("TOPLEFT", page, "TOPLEFT", 0, t.bottom - 10 - FILTERS_H)
+    page.need = -(t.bottom - 10) + FILTERS_H + 22 + 2 * 24 + 8
   end })
 end
 

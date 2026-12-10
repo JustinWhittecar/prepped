@@ -3,10 +3,15 @@
 --   luajit tools/sim_export.lua Druid FERAL_CAT > feral_cat.json
 --   luajit tools/sim_export.lua Druid FERAL_CAT consumables > feral_cat_consumables.json   (spec §4: the consumable plan)
 --   luajit tools/sim_export.lua Druid FERAL_CAT enchants > feral_cat_enchants.json   (spec §5 step 4: the enchant pass)
+--   luajit tools/sim_export.lua Druid FERAL_CAT raids > feral_cat_raids.json   (the raid case: every raid ticked)
+-- The raids mode (owner 2026-12-10) ticks Onyxia's Lair, Hyjal Summit and the Barrow Deeps, so their drops are
+-- candidates too, each tagged `raid` with its raid's filter (X.candidates); otherwise the same list as the default mode,
+-- which leaves raid loot out.
 -- Loads Prepped through tools/smoke.lua's stubs and real SimGear data, as tools/bis_audit.lua does.
 local class, spec, what = arg[1], arg[2], arg[3]
-assert(class and spec, "usage: luajit tools/sim_export.lua <Class> <SPEC>")
+assert(class and spec, "usage: luajit tools/sim_export.lua <Class> <SPEC> [consumables|enchants|raids]")
 local X = dofile("tools/simexport_lib.lua")
+local raids = X.raids(what == "raids" and "all" or nil)
 local realPrint = print
 print = function() end
 arg = { [0] = "tools/smoke.lua", class, "-" }
@@ -15,6 +20,7 @@ print = realPrint
 if not ok then io.stderr:write(class .. ": " .. tostring(err) .. "\n") os.exit(1) end
 local ns = _G.PREPPED_NS
 ns.cdb.weights = {} -- SimGear's own weights: the seed ranking (spec §5 step 1), whatever a saved choice says
+for r in pairs(raids) do ns.cdb.filters[r] = true end
 ns.Core.changed(true)
 local opts = ns.Core.bisOptions(spec)
 if not opts then io.stderr:write("no weights for " .. spec .. "\n") os.exit(1) end
@@ -49,11 +55,16 @@ if what == "enchants" then
   io.stderr:write(string.format("%s %s: %d enchants (main hand BiS %s)\n", class, spec, #rows, main and main.name or "none"))
   os.exit(0)
 end
-local cands = X.candidates(ns.Bis, opts)
+local cands = X.candidates(ns.Bis, opts, raids)
 io.write(X.json(cands))
-local n = 0
+local n, nRaid = 0, 0
 for _ in pairs(ns.Core.data().items) do n = n + 1 end
+for _, c in ipairs(cands) do if c.raid then nRaid = nRaid + 1 end end
+local ticked = {}
+for r in pairs(raids) do ticked[#ticked + 1] = r end
+table.sort(ticked)
 -- One faction (prepped-sim SPEC §4's reference profile: Alliance, the owner's): smoke.lua's UnitFactionGroup, so the
 -- other side's items (Core.data's wrongSide: PvP vendors, reputation factions) are left out like any unavailable item.
-io.stderr:write(string.format("%s %s: %d candidates from %d items (SimGear class data + Forever harvest), faction %s\n",
-  class, spec, #cands, n, UnitFactionGroup("player")))
+io.stderr:write(string.format("%s %s: %d candidates from %d items (SimGear class data + Forever harvest + raid loot), "
+  .. "faction %s, raids %s (%d raid loot candidates)\n", class, spec, #cands, n, UnitFactionGroup("player"),
+  #ticked > 0 and table.concat(ticked, "+") or "none", nRaid))

@@ -10,6 +10,9 @@ ns.SimRankings.FERAL_CAT = {
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp" }, best = { [1] = 101, [11] = 301, [12] = 302, [13] = 401, [14] = 402, [16] = 501, [18] = 601, } },
           { filters = { "", "pvp" }, best = { [1] = 102, [11] = 301, [12] = 302, [13] = 401, [14] = 402, [16] = 501, [18] = 601, } },
+          -- The raid cases: a case's filter states plus every raid ticked, the reference's first.
+          { filters = { "barrow+darkmoon+hyjal+onyxia+profession+pvp", "barrow+hyjal+onyxia+profession+pvp" }, best = { [1] = 106, [11] = 301, [12] = 302, [13] = 401, [14] = 402, [16] = 501, [18] = 601, } },
+          { filters = { "barrow+hyjal+onyxia", "barrow+hyjal+onyxia+pvp" }, best = { [1] = 107, [11] = 301, [12] = 302, [13] = 401, [14] = 402, [16] = 501, [18] = 601, } },
         },
         slots = {
           [1] = { { 101, 0 }, { 103, -0.6, true }, { 104, -12 }, },

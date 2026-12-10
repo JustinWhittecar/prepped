@@ -228,8 +228,11 @@ function Sim.text(diff, best, tie, estimated, run, belowFloor)
   return pct(x)
 end
 
+-- The raid filters (owner 2026-12-10): each raid's loot counts toward BiS only while its filter is ticked (Bis.hiddenBy).
+Sim.RAIDS = { "barrow", "hyjal", "onyxia" }
+
 -- The gear filters prepped-sim's cases are keyed by; the saved filters also hold consumable ones (juju).
-local GEAR_FILTERS = { "darkmoon", "profession", "pvp", "reputation" }
+local GEAR_FILTERS = { "barrow", "darkmoon", "hyjal", "onyxia", "profession", "pvp", "reputation" }
 
 -- The ticked gear filters ({ pvp = true, ... }) as a case's filter combination: names sorted, joined by "+".
 function Sim.filterKey(filters)
@@ -239,13 +242,40 @@ function Sim.filterKey(filters)
   return table.concat(on, "+")
 end
 
--- The filter case for the ticked filters: the one listing their combination, else the reference (cases[1]).
-function Sim.case(run, filters)
-  local key = Sim.filterKey(filters)
+-- Whether any raid filter is ticked.
+function Sim.anyRaid(filters)
+  for _, name in ipairs(Sim.RAIDS) do if filters and filters[name] then return true end end
+  return false
+end
+
+-- A filter combination ("profession+pvp") with every raid added, sorted as filterKey sorts.
+local function withRaids(key)
+  local on = {}
+  for name in tostring(key):gmatch("[^+]+") do on[name] = true end
+  for _, name in ipairs(Sim.RAIDS) do on[name] = true end
+  return Sim.filterKey(on)
+end
+
+-- The case listing a filter combination, or nil.
+local function caseFor(run, key)
   for _, c in ipairs(run.cases or {}) do
     for _, f in ipairs(c.filters or {}) do if f == key then return c end end
   end
-  return run.cases and run.cases[1]
+end
+
+-- The filter case for the ticked filters: the one listing their combination, else the reference (cases[1]). With a
+-- raid ticked, a raid case (owner 2026-12-10: prepped-sim sims the gear with every raid ticked): the one for the
+-- other ticked filters plus every raid, else the reference's filters plus every raid. The unticked raids' pieces of
+-- its best set are hidden by their filters (Sim.locked's hidden), so weights fill those slots. nil for a run with no
+-- raid case (data from before them): the gear ranks by stat weights alone, as for a spec with no sim run.
+function Sim.case(run, filters)
+  if not Sim.anyRaid(filters) then
+    return caseFor(run, Sim.filterKey(filters)) or (run.cases and run.cases[1])
+  end
+  local c = caseFor(run, withRaids(Sim.filterKey(filters)))
+  if c then return c end
+  local ref = run.cases and run.cases[1] and run.cases[1].filters
+  return ref and ref[1] and caseFor(run, withRaids(ref[1])) or nil
 end
 
 -- How far a near tie can be behind the best set: this share of the best set's figure, for every role (owner,
@@ -274,13 +304,21 @@ end
 -- The near tie in force for a case (its near list: { diff, swap }, within its run's near window of its best set,
 -- Sim.nearWindow), given what you wear ({ [inv] = id }): like a tie, a near tie goes to the
 -- gear you wear. The alternative whose swap you wear in full, the highest diff among several; nil when none applies.
-function Sim.near(case, worn, run)
+-- hidden(id) (optional): an item the filters hide, such as an unticked raid's loot in the raid case; a swap holding
+-- one never applies.
+local function anyHidden(swap, hidden)
+  if not hidden then return false end
+  for _, id in pairs(swap) do if id ~= 0 and hidden(id) then return true end end
+  return false
+end
+
+function Sim.near(case, worn, run, hidden)
   local pick
   local window = Sim.nearWindow(run)
   for _, alt in ipairs(case and case.near or {}) do
     local d = alt.diff
     if type(d) == "number" and d <= 0 and d >= -window and type(alt.swap) == "table" and wearsAll(alt.swap, worn or {})
-      and (not pick or d > pick.diff) then
+      and not anyHidden(alt.swap, hidden) and (not pick or d > pick.diff) then
       pick = alt
     end
   end
@@ -524,10 +562,13 @@ end
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
 -- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
--- missing: "aoe" when an AoE setup found no AoE run to read (#88), so it says why it's on weights.
+-- missing: "aoe" when an AoE setup found no AoE run to read (#88), "raid" when a raid is ticked and the run has no
+-- raid case (Sim.case: data from before them), so it says why it's on weights.
+local MISSING = { aoe = " (no AoE sim yet)" }
 function Sim.provenance(run, setAsideBy, side, missing)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
-  if not run then return "Rankings: estimated from weights" .. (missing == "aoe" and " (no AoE sim yet)" or "") end
+  if not run and missing == "raid" then return "Rankings: weights (no raid sim yet)" end
+  if not run then return "Rankings: estimated from weights" .. (MISSING[missing] or "") end
   local m = Sim.metric(run)
   local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))

@@ -126,6 +126,38 @@ do
   T.eq("pvp filter", table.concat(pvp[1].filters or {}, ","), "pvp")
 end
 
+-- Raid loot (owner 2026-12-10): exported only for the raids ticked for the export (X.raids: sim_export.lua's raids mode ticks all), each
+-- tagged `raid` with its raid's filter: the other way round from `filters`, it's a candidate only in a case that has
+-- its raid ticked. Without raids the export is what it was.
+do
+  local function raidItem(name, raid, stats)
+    local i = item(name, "INVTYPE_HEAD", stats)
+    i.raid = raid
+    return i
+  end
+  local raidItems = {
+    [701] = raidItem("Hyjal Helm", "hyjal", { Agility = 30 }),
+    [702] = raidItem("Ony Helm", "onyxia", { Agility = 20 }),
+    [703] = item("Plain Helm", "INVTYPE_HEAD", { Agility = 10 }),
+  }
+  local function ids(list)
+    local out = {}
+    for _, c in ipairs(list) do out[#out + 1] = c.id .. (c.raid and (":" .. c.raid) or "") .. (c.filters and ("[" .. table.concat(c.filters, ",") .. "]") or "") end
+    return table.concat(out, " ")
+  end
+  T.eq("no raids: no raid loot", ids(X.candidates(ns.Bis, { items = raidItems, weightSet = CAT })), "703")
+  T.eq("hyjal: its loot, tagged", ids(X.candidates(ns.Bis, { items = raidItems, weightSet = CAT }, { hyjal = true })),
+    "701:hyjal 703")
+  T.eq("every raid", ids(X.candidates(ns.Bis, { items = raidItems, weightSet = CAT }, X.raids("all"))),
+    "701:hyjal 702:onyxia 703")
+  T.eq("raids: all", table.concat((function() local o = {} for k in pairs(X.raids("all")) do o[#o + 1] = k end table.sort(o) return o end)(), ","),
+    "barrow,hyjal,onyxia")
+  T.eq("raids: a list", X.raids("onyxia, hyjal").hyjal and X.raids("onyxia,hyjal").onyxia, true)
+  T.eq("raids: unset", next(X.raids(nil)), nil)
+  T.eq("raids: empty", next(X.raids("")), nil)
+  T.eq("raids: an unknown name fails", pcall(X.raids, "naxx"), false)
+end
+
 -- Dual Wield for the export: the spec at level 60 seen from no character (Spec.canDualWield's baseline view), so the
 -- trainer classes have it and a Shaman (who needs the spell known) and a Druid don't.
 do

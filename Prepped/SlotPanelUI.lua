@@ -8,6 +8,8 @@ local Core, UI, SP = ns.Core, ns.UI, ns.SlotPanel
 
 local FONT = "Fonts\\FRIZQT__.TTF"
 local WIDTH, ROW_H, PAD = 340, 18, 8
+-- A raid filter's name in the pick menu's "filtered:" note (owner 2026-12-10); other filters show as they are.
+local RAID_NAME = { hyjal = "Hyjal", barrow = "Barrow Deeps", onyxia = "Onyxia" }
 local DETAIL_LINES = 6
 -- The game font may lack ★, so it's drawn as the raid-target star, which every client has.
 local STAR_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12:12|t"
@@ -278,7 +280,7 @@ function SlotPanelUI.pickMenu(owner, inv)
         local notes = {}
         if c.simText then notes[#notes + 1] = c.simText
         elseif c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
-        if c.filtered then notes[#notes + 1] = "filtered: " .. c.filtered end
+        if c.filtered then notes[#notes + 1] = "filtered: " .. (RAID_NAME[c.filtered] or c.filtered) end
         local share = #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
         withTooltip(root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id)), c.id)
       end

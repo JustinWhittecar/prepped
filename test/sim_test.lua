@@ -66,6 +66,28 @@ T.eq("no filters: its own case", S.case(run, {}).best[1], 102)
 T.eq("pvp only", S.case(run, { pvp = true }).best[1], 102)
 T.eq("three filters", S.case(run, { pvp = true, profession = true, darkmoon = true }).best[1], 101)
 T.eq("no case for it: the reference", S.case(run, { reputation = true }).best[1], 101)
+-- Raid loot (owner 2026-12-10): each raid is its own filter, ticked to count its drops. The key holds them like any
+-- gear filter. With any raid ticked the raid case ranks (prepped-sim sims every raid ticked): the one for the ticked
+-- filters plus every raid, else the reference's filters plus every raid. The unticked raids' pieces of its best set are
+-- hidden by their filters (Sim.locked), and weights fill those slots. A run with no raid case: none, weights.
+T.eq("key with raids", S.filterKey({ pvp = true, hyjal = true, onyxia = true, barrow = true }), "barrow+hyjal+onyxia+pvp")
+T.eq("raid case: picked up when its filters are ticked", S.case(run, { darkmoon = true, profession = true, pvp = true,
+  onyxia = true, hyjal = true, barrow = true }).best[1], 106)
+T.eq("raid case: each of the reference's filter states, plus every raid", S.case(run, { profession = true, pvp = true,
+  onyxia = true, hyjal = true, barrow = true }).best[1], 106)
+T.eq("raid case: another filter state's own", S.case(run, { pvp = true, onyxia = true, hyjal = true, barrow = true }).best[1], 107)
+T.eq("one raid ticked: the raid case for its other filters", S.case(run, { pvp = true, hyjal = true }).best[1], 107)
+T.eq("two raids ticked: the same", S.case(run, { pvp = true, hyjal = true, onyxia = true }).best[1], 107)
+T.eq("raid ticked, no raid case for its other filters: the reference's", S.case(run, { darkmoon = true, profession = true,
+  pvp = true, hyjal = true }).best[1], 106)
+T.eq("raid ticked alone: the raid case with no other filters", S.case(run, { onyxia = true }).best[1], 107)
+T.eq("raid ticked, reputation: the reference's raid case", S.case(run, { reputation = true, barrow = true }).best[1], 106)
+T.eq("raid unticked (false): the reference again", S.case(run, { reputation = true, onyxia = false }).best[1], 101)
+T.eq("no raid ticked never reads a raid case", S.case(run, { pvp = true }).best[1], 102)
+local oldRun = { cases = { run.cases[1], run.cases[2] } }
+T.eq("a run with no raid case, raid ticked: none", S.case(oldRun, { pvp = true, hyjal = true }), nil)
+T.eq("a run with no raid case, no raid: as before", S.case(oldRun, { pvp = true }).best[1], 102)
+T.eq("no cases at all, raid ticked: none", S.case({}, { hyjal = true }), nil)
 
 -- DPS per weight point, to turn a weight score into the sim's unit: the slope (through 0) of each ranked row's
 -- DPS difference on its weight points less its slot's best item's. Head only here: x = 0, -1, -8; y = 0, -0.6, -12.
@@ -274,6 +296,11 @@ T.eq("near window: of a healer's HPS", S.nearWindow({ metric = "hps", hps = 466 
 T.eq("near window: of a tank's TMI", S.nearWindow({ metric = "tmi", tmi = 1405 }), 7.025)
 T.eq("near window: no run, none", S.nearWindow(nil), 0)
 local near0 = S.near
+-- hidden(id): an item the filters hide (an unticked raid's loot in the raid case): a swap holding one never applies.
+T.eq("near: a swap with a hidden item doesn't apply", near0(nearCase, { [3] = 161, [8] = 162, [9] = 163 }, run400,
+  function(id) return id == 162 end).diff, -1.9)
+T.eq("near: nothing hidden, as before", near0(nearCase, { [3] = 161, [8] = 162, [9] = 163 }, run400,
+  function() return false end).diff, -1.8)
 S = setmetatable({ near = function(c, w) return near0(c, w, run400) end }, { __index = S })
 local alt = S.near(nearCase, { [3] = 161, [8] = 162, [9] = 163 })
 T.eq("near: wearing the whole swap", alt and alt.diff, -1.8)
