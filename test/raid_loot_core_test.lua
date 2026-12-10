@@ -50,7 +50,7 @@ T.eq("hyjal: counted", c and c.filtered, nil)
 T.eq("hyjal: no sim text", c and c.simText, nil)
 Core.view = Core.compute()
 T.eq("hyjal: the view computes", Core.view.state ~= nil, true)
-T.eq("hyjal: panel header", ns.SlotPanel.build(Core.view).provenance, "Rankings: estimated from weights (no sim for this raid mix)")
+T.eq("hyjal: panel header", ns.SlotPanel.build(Core.view).provenance, "Rankings: weights (no raid sim yet)")
 local report = Core.bisReport(SPEC)
 T.eq("hyjal: BiS still has every slot", report.slots[1] ~= nil and report.slots[16] ~= nil, true)
 
@@ -128,6 +128,9 @@ for _, s in pairs(after.slots) do if items[s.id] and items[s.id].raid then raidP
 T.eq("raids ticked: raid loot in BiS without a refresh", raidPick, true)
 ns.cdb.weights[SPEC] = nil
 f.hyjal, f.onyxia, f.barrow = nil, nil, nil
+
+-- Approved wording (owner 2026-12-10): a trash drop reads "Trash, <raid>".
+T.eq("trash source text", ns.SlotPanel.sourceText(ns.RaidLootData[278992].sources[1]), "Trash, Barrow Deeps")
 
 arg = { [0] = testName }
 T.done()

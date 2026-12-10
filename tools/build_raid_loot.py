@@ -139,8 +139,10 @@ def record(item, raid, sources):
     parts.append("stats = { " + ", ".join("%s = %s" % (k, num(st[k])) for k in sorted(st)) + " }")
     srcs = []
     for s in sources:
-        srcs.append("{ type = %s, origin = \"wowhead\", name = %s, zone = %s, instance = \"raid\" }"
-                    % (lua_str(s[0]), lua_str(s[1]), lua_str(s[2])))
+        # A trash drop reads "Trash, <raid>" (owner 2026-12-10), not "Drop: trash (<raid>)".
+        text = (", text = " + lua_str("Trash, " + s[2].removeprefix("The "))) if s[1] == "trash" else ""
+        srcs.append("{ type = %s, origin = \"wowhead\", name = %s, zone = %s, instance = \"raid\"%s }"
+                    % (lua_str(s[0]), lua_str(s[1]), lua_str(s[2]), text))
     parts.append("sources = { " + ", ".join(srcs) + " }")
     return "  [%d] = { %s }," % (item["id"], ", ".join(parts))
 

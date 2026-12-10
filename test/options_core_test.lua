@@ -70,8 +70,7 @@ do
   gear["Raid loot"].scripts.OnEnter(gear["Raid loot"])
   GameTooltip.AddLine, GameTooltip.SetText = add, setText
   T.eq("Raid loot help: title", lines[1], "Raid loot")
-  T.eq("Raid loot help", lines[2], "Ticked raids' drops count toward BiS. The sims rank the set with every raid ticked; "
-    .. "with fewer ticked, slots that held an unticked raid's drop are filled by stat weights.")
+  T.eq("Raid loot help", lines[2], "Ticked raids' loot counts toward BiS.")
   -- The page is tall enough for it: the setups table, the filters (three rows) and the raid box (two rows).
   O.refresh()
   T.eq("gear page holds the Raid loot box", O.pages.gear.need, -(O.setups.bottom - 10) + (22 + 3 * 24 + 8) + (22 + 2 * 24 + 8))

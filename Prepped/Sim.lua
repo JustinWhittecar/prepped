@@ -564,9 +564,10 @@ end
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
 -- missing: "aoe" when an AoE setup found no AoE run to read (#88), "raid" when a raid is ticked and the run has no
 -- raid case (Sim.case: data from before them), so it says why it's on weights.
-local MISSING = { aoe = " (no AoE sim yet)", raid = " (no sim for this raid mix)" }
+local MISSING = { aoe = " (no AoE sim yet)" }
 function Sim.provenance(run, setAsideBy, side, missing)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
+  if not run and missing == "raid" then return "Rankings: weights (no raid sim yet)" end
   if not run then return "Rankings: estimated from weights" .. (MISSING[missing] or "") end
   local m = Sim.metric(run)
   local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
