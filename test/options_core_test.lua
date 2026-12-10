@@ -36,7 +36,7 @@ end
 -- Which controls live on which tab.
 local where = {
   gear = { "setups", "Reputation items", "Profession BoP items", "PvP rank items", "Darkmoon Faire items",
-    "Nexus Crystal enchants" },
+    "Nexus Crystal enchants", "Raid loot", "Onyxia's Lair", "Hyjal Summit", "Barrow Deeps" },
   consumables = { "Count consumables", "Raid night", "Include Winterspring Jujus", "picks" },
   display = { "Show tracker", "Lock position", "Size", "Reset positions", "Buff bar", "Prepped lines on item tooltips",
     "Other specs and setups only while Shift is held", "Chat alert when a BiS item drops", "Restore defaults" },
@@ -49,6 +49,32 @@ for tab, names in pairs(where) do
       if other ~= tab then T.eq(other .. " lacks " .. name, O.pages[other].controls[name], nil) end
     end
   end
+end
+
+-- Raid loot (owner 2026-12-10): a box of its own under the filters, one tick per raid, off by default. Unlike the
+-- filters above it, a tick counts the raid's drops (filters.<raid> = true).
+do
+  local gear = O.pages.gear.controls
+  for _, r in ipairs({ { "Onyxia's Lair", "onyxia" }, { "Hyjal Summit", "hyjal" }, { "Barrow Deeps", "barrow" } }) do
+    local c = gear[r[1]]
+    T.eq(r[1] .. ": unticked by default", c.get(), false)
+    c.set(true)
+    T.eq(r[1] .. ": ticked counts it", ns.cdb.filters[r[2]], true)
+    c.set(false)
+    T.eq(r[1] .. ": unticked again", ns.cdb.filters[r[2]], false)
+  end
+  local lines = {}
+  local add, setText = GameTooltip.AddLine, GameTooltip.SetText
+  GameTooltip.SetText = function(_, s) lines[#lines + 1] = s end
+  GameTooltip.AddLine = function(_, s) lines[#lines + 1] = s end
+  gear["Raid loot"].scripts.OnEnter(gear["Raid loot"])
+  GameTooltip.AddLine, GameTooltip.SetText = add, setText
+  T.eq("Raid loot help: title", lines[1], "Raid loot")
+  T.eq("Raid loot help", lines[2], "Ticked raids' drops count toward BiS. The sims rank the set with every raid ticked; "
+    .. "other mixes use stat weights.")
+  -- The page is tall enough for it: the setups table, the filters (three rows) and the raid box (two rows).
+  O.refresh()
+  T.eq("gear page holds the Raid loot box", O.pages.gear.need, -(O.setups.bottom - 10) + (22 + 3 * 24 + 8) + (22 + 2 * 24 + 8))
 end
 
 -- First open: Gear, nothing saved until a tab is chosen.

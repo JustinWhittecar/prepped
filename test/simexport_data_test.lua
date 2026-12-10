@@ -39,5 +39,30 @@ for _, class in ipairs(CLASSES) do
     T.eq(class .. " " .. spec .. ": sim_export writes candidates", (cands or 0) > 100, true)
   end
 end
+
+-- 3. The raids mode (prepped-sim's raid case, owner 2026-12-10): every raid ticked, so their drops are candidates, each
+-- tagged `raid`; the default mode keeps them out. prepped-sim's run.yml finds the mode by the literal "raids" in the file.
+local function export(mode)
+  local out = os.tmpname()
+  local status = os.execute(string.format("luajit tools/sim_export.lua Druid FERAL_CAT %s >%s 2>%s", mode, out, tmp))
+  local f = io.open(out)
+  local json = f and f:read("*a") or ""
+  if f then f:close() end
+  os.remove(out)
+  local _, n = json:gsub('"raid":"', "")
+  return status == 0 or status == true, json, n
+end
+local okDefault, _, nDefault = export("")
+T.eq("default export: exits 0", okDefault, true)
+T.eq("default export: no raid loot", nDefault, 0)
+local okRaids, json, nRaids = export("raids")
+T.eq("raids export: exits 0", okRaids, true)
+T.eq("raids export: raid loot in it", nRaids > 10, true)
+T.eq("raids export: every raid", json:find('"raid":"hyjal"') ~= nil and json:find('"raid":"onyxia"') ~= nil
+  and json:find('"raid":"barrow"') ~= nil, true)
+T.eq("raids export: the hammer", json:find('"id":280206,') ~= nil, true)
+T.eq("raids export: a JSON list", json:match("^%[\n") ~= nil and json:match("\n%]\n$") ~= nil, true)
+local src = io.open("tools/sim_export.lua"):read("*a")
+T.eq("run.yml's guard finds the mode", src:find('"raids"', 1, true) ~= nil, true)
 os.remove(tmp)
 T.done()

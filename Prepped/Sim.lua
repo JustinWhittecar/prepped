@@ -228,8 +228,11 @@ function Sim.text(diff, best, tie, estimated, run, belowFloor)
   return pct(x)
 end
 
+-- The raid filters (owner 2026-12-10): each raid's loot counts toward BiS only while its filter is ticked (Bis.hiddenBy).
+Sim.RAIDS = { "barrow", "hyjal", "onyxia" }
+
 -- The gear filters prepped-sim's cases are keyed by; the saved filters also hold consumable ones (juju).
-local GEAR_FILTERS = { "darkmoon", "profession", "pvp", "reputation" }
+local GEAR_FILTERS = { "barrow", "darkmoon", "hyjal", "onyxia", "profession", "pvp", "reputation" }
 
 -- The ticked gear filters ({ pvp = true, ... }) as a case's filter combination: names sorted, joined by "+".
 function Sim.filterKey(filters)
@@ -239,12 +242,21 @@ function Sim.filterKey(filters)
   return table.concat(on, "+")
 end
 
--- The filter case for the ticked filters: the one listing their combination, else the reference (cases[1]).
+-- Whether any raid filter is ticked.
+function Sim.anyRaid(filters)
+  for _, name in ipairs(Sim.RAIDS) do if filters and filters[name] then return true end end
+  return false
+end
+
+-- The filter case for the ticked filters: the one listing their combination, else the reference (cases[1]). With a
+-- raid ticked only the exact combination will do (the sim ranks one raid mix, every raid ticked): nil without it,
+-- and the gear ranks by stat weights alone, as for a spec with no sim run.
 function Sim.case(run, filters)
   local key = Sim.filterKey(filters)
   for _, c in ipairs(run.cases or {}) do
     for _, f in ipairs(c.filters or {}) do if f == key then return c end end
   end
+  if Sim.anyRaid(filters) then return nil end
   return run.cases and run.cases[1]
 end
 
@@ -524,10 +536,12 @@ end
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
 -- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
--- missing: "aoe" when an AoE setup found no AoE run to read (#88), so it says why it's on weights.
+-- missing: "aoe" when an AoE setup found no AoE run to read (#88), "raid" when the ticked raids are a mix the sim
+-- didn't run (Sim.case), so it says why it's on weights.
+local MISSING = { aoe = " (no AoE sim yet)", raid = " (no sim for this raid mix)" }
 function Sim.provenance(run, setAsideBy, side, missing)
   if setAsideBy then return "Rankings: estimated from " .. setAsideBy .. " weights (sim set aside)" end
-  if not run then return "Rankings: estimated from weights" .. (missing == "aoe" and " (no AoE sim yet)" or "") end
+  if not run then return "Rankings: estimated from weights" .. (MISSING[missing] or "") end
   local m = Sim.metric(run)
   local s = "Rankings: wowsims/forever " .. tostring(run.upstream) .. ", run " .. tostring(run.run) .. ", "
     .. tostring(run.tier) .. ", " .. (m.provenance and m.provenance(run) or tostring(run.encounter))

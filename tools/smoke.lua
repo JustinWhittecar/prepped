@@ -77,6 +77,11 @@ local function stub()
   local o = { scripts = {}, shown = false }
   return setmetatable(o, { __index = function(t, k)
     if k == "SetScript" then return function(self, name, fn) self.scripts[name] = fn end end
+    -- Hooked after any script already set, as the game does: the options' hovers (UI.lua's hover) are hooked.
+    if k == "HookScript" then return function(self, name, fn)
+      local old = self.scripts[name]
+      self.scripts[name] = old and function(...) old(...); fn(...) end or fn
+    end end
     if k == "GetStringWidth" or k == "GetWidth" or k == "GetStringHeight" then return function() return 40 end end
     if k == "GetFontString" then return function(self) local fs = rawget(self, "fs") or stub(); rawset(self, "fs", fs); return fs end end
     if k == "CreateFontString" or k == "CreateTexture" then return function() return stub() end end

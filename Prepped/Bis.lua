@@ -31,8 +31,11 @@ local LEVEL = 60
 -- is always excluded.
 -- Why an item is left out: "unavailable" (not obtainable before raids on Forever, whatever the filters:
 -- data/Excluded.lua), else the filter that hides it ("pvp", "reputation", "profession", "darkmoon"), or nil.
+-- Raid loot (item.raid: data/RaidLoot.lua) the other way round: counted only while its raid's filter ("onyxia",
+-- "hyjal", "barrow") is ticked, else hidden by that name.
 local function excluded(id, item, filters, tagged)
   if tagged and tagged.unavailable and tagged.unavailable[id] then return "unavailable" end
+  if item.raid and not (filters and filters[item.raid]) then return item.raid end
   if not filters then return nil end
   if filters.pvp and (item.pvp or item.pvpRank) then return "pvp" end
   for _, kind in ipairs({ "reputation", "profession", "darkmoon" }) do
@@ -405,7 +408,8 @@ function Bis.candidates(opts, inv)
   return out
 end
 
--- opts: items ({[id] = SimGear item}), weightSet, filters ({pvp, reputation, profession, darkmoon}), tagged,
+-- opts: items ({[id] = SimGear item}), weightSet, filters ({pvp, reputation, profession, darkmoon}; the raids, onyxia,
+-- hyjal and barrow, count their loot when ticked), tagged,
 -- dualWield (the class can use a weapon in the off hand), unique ({[id] = group}: one per group),
 -- locked ({[inv] = id}: your picks, which take the slot), owned (the items are what you have: no source
 -- or filter checks), prefer ({[id] = true}: wins a tie, e.g. what you wear), sets ({[setID] = {items = {[id] = true},

@@ -180,7 +180,8 @@ function Core.data()
     ns.SimGear.load)
   if d then
     data, dataProblem = d, nil
-    data.items = Core.withForeverItems(d.items, token)
+    -- Raid loot the class can use (data/RaidLoot.lua), counted only while its raid's filter is ticked (Bis.hiddenBy).
+    data.items = ns.RaidLoot.withLoot(Core.withForeverItems(d.items, token), ns.RaidLootData, token)
     -- Reputation items: SimGear's reps give the faction and standing (a source where it has none),
     -- the other side's factions and quests are never targets, and crafts from reputation recipes that bind
     -- on pickup join the reputation filter.
@@ -206,19 +207,21 @@ function Core.data()
 end
 
 -- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list, crafts
--- from a raid reagent (data/Excluded.lua's RaidReagents) and the hand-kept exclusions.
+-- from a raid reagent (data/Excluded.lua's RaidReagents) and the hand-kept exclusions. The raids' own drops
+-- (data/RaidLoot.lua) aren't raid-only here: their raid filters decide.
 local unavailable
 local function unavailableItems()
   if unavailable then return unavailable end
   unavailable = {}
-  for id in pairs(ns.Lists.raidOnly or {}) do unavailable[id] = true end
+  local raidLoot = ns.RaidLootData or {}
+  for id in pairs(ns.Lists.raidOnly or {}) do if not raidLoot[id] then unavailable[id] = true end end
   for id in pairs(ns.Excluded or {}) do unavailable[id] = true end
   local d = Core.data()
   for id in pairs(d and d.wrongSide or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.WorldBosses or {}) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.AbyssalCouncil or {}) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.cmangosQuestOnly(d.items) or {}) do unavailable[id] = true end
-  for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do if not raidLoot[id] then unavailable[id] = true end end
   for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do unavailable[id] = true end
   return unavailable
 end
@@ -467,7 +470,9 @@ local function weightSet(spec, choice, pkey)
   local st = sid and ns.Setups.byId(ns.cdb.setups, sid)
   local aoe = st and st.aoe == true or false
   local encounter = ns.Sim.encounter(ns.SimRankings, spec, token, st)
+  -- The ticked filters pick the sim's case, and with a raid ticked there may be none (Sim.case).
   local id = key .. ":" .. choice .. ":" .. pkey .. (aoe and ":aoe" or "") .. ":" .. encounter
+    .. ":" .. ns.Sim.filterKey(ns.cdb.filters)
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
   if not raw then setCache[id] = false; return nil end
@@ -488,10 +493,14 @@ local function weightSet(spec, choice, pkey)
   -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; a preset or Custom
   -- sets them aside. An AoE setup reads the AoE run, a healer its profile's; a run naming another class, none.
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
-  local sim = choice == "simgear" and run or nil
+  -- A raid mix the sim didn't run (Sim.case: none for it) ranks by weights, as a spec with no run does.
+  local noCase = run and not ns.Sim.case(run, ns.cdb.filters)
+  local sim = choice == "simgear" and not noCase and run or nil
   local setAside = run and not sim and chosen and chosen.name or nil
-  -- No AoE run yet (#88): the default weights choice falls back to weights, and the provenance says why.
-  local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe" or nil
+  -- No AoE run yet (#88), or no case for the raid mix: the default weights choice falls back to weights, and the
+  -- provenance says why.
+  local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe"
+    or (noCase and choice == "simgear") and "raid" or nil
   setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside,
     simMissing = missing }
   return setCache[id]
@@ -672,6 +681,7 @@ end
 local function nearFor(set)
   if not set.sim then return nil end
   local case = ns.Sim.case(set.sim, ns.cdb.filters)
+  if not case then return nil end
   return ns.Sim.near(case, wornIDs(), set.sim), case
 end
 
@@ -682,7 +692,7 @@ local function bisFor(spec, set, auto)
   local f = ns.cdb.filters
   local picks = not auto and ns.cdb.picks[set.pkey] or {}
   local near, case = nearFor(set)
-  local key = set.id .. ":" .. tostring(f.reputation) .. tostring(f.profession) .. tostring(f.pvp) .. tostring(f.darkmoon)
+  local key = set.id .. ":" .. ns.Sim.filterKey(f) -- the gear filters, raids included
     .. ":" .. tostring(mainDagger(spec)) -- learning Mutilate changes the main hand
   for inv = 1, 18 do if picks[inv] then key = key .. ":" .. inv .. "=" .. picks[inv] end end
   -- What you wear decides the near tie, so the one in force is part of the key.
@@ -693,7 +703,7 @@ local function bisFor(spec, set, auto)
   local opts = bisOpts(spec, set)
   opts.locked = picks
   local fromSim
-  if set.sim then
+  if set.sim and case then
     local function hidden(id) local item = opts.items[id]; return item and ns.Bis.hiddenBy(id, item, f, opts.tagged) ~= nil end
     opts.locked, fromSim = ns.Sim.locked(ns.Sim.withNear(case.best, near, opts.items), picks, opts.items, hidden, opts.unique)
     opts.simLocked = fromSim -- the sim knows nothing of tier 0.5 packs: Bis.pick may repair a mix
@@ -744,8 +754,9 @@ end
 -- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.
 local function simScore(spec, set)
   local sim = simFor(spec, set)
-  if not sim then return nil end
-  local best = ns.Sim.case(sim.run, ns.cdb.filters).best
+  local case = sim and ns.Sim.case(sim.run, ns.cdb.filters)
+  if not case then return nil end
+  local best = case.best
   return ns.Sim.score(sim, best, weigher(spec, set)), best
 end
 

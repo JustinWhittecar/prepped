@@ -49,6 +49,23 @@ local GROUPS = {
   { 16, "main hand" }, { 17, "off hand" }, { 18, "ranged" },
 }
 local FILTERS = { pvp = true, reputation = true, profession = true, darkmoon = true }
+-- The raid filters (Prepped's Sim.RAIDS): a ticked raid's drops count, the other way round from FILTERS.
+local RAIDS = { barrow = true, hyjal = true, onyxia = true }
+
+-- The raids an export ticks, { [raid] = true }: "all" (sim_export.lua's raids mode), or a comma-separated list of raid filters
+-- ("onyxia,hyjal"); none when unset or empty. An unknown name fails: a typo would quietly export no raid loot.
+function X.raids(s)
+  local out = {}
+  if s == "all" then
+    for r in pairs(RAIDS) do out[r] = true end
+    return out
+  end
+  for r in tostring(s or ""):gmatch("[^,%s]+") do
+    if not RAIDS[r] then error("unknown raid " .. r .. " (barrow, hyjal, onyxia or all)", 2) end
+    out[r] = true
+  end
+  return out
+end
 
 -- Every filter that would hide the item (Bis names only the first), sorted; nil for none.
 local function filtersOf(id, item, tagged)
@@ -76,13 +93,16 @@ end
 
 -- Every candidate for a spec: Bis's own ranking (opts as Core's bisOpts: items, weightSet, tagged, dualWield),
 -- with every filter on and showFiltered, so what a filter hides is kept, tagged `filters` with every filter's name.
+-- raids ({ [raid] = true }, X.raids): the raids ticked, whose drops are candidates too; any other raid's are left out.
 -- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filters, stats (upstream's),
 -- setID (opts.sets: the item set it is in), twoHand, unique (opts.unique: its unique-equipped group, so the search
--- wears at most one of it) }.
-function X.candidates(Bis, opts)
+-- wears at most one of it), raid (raid loot: its raid's filter; a candidate only where that raid is ticked) }.
+function X.candidates(Bis, opts, raids)
   local o = {}
   for k, v in pairs(opts) do o[k] = v end
-  o.filters, o.showFiltered = FILTERS, true
+  o.filters, o.showFiltered = {}, true
+  for k in pairs(FILTERS) do o.filters[k] = true end
+  for k in pairs(raids or {}) do o.filters[k] = true end
   local setOf = {}
   for setID, set in pairs(opts.sets or {}) do
     for id in pairs(set.items or {}) do setOf[id] = setID end
@@ -93,11 +113,14 @@ function X.candidates(Bis, opts)
     for _, c in ipairs(Bis.candidates(o, g[1])) do
       -- An off-hand-only weapon needs Dual Wield (opts.dualWield): without it the off hand is a held item or a shield.
       -- Bis.fits lets one in for anyone, so the pick menu offers it too; here it's a candidate the class can't equip.
-      if not (g[1] == 17 and c.item.slot == "INVTYPE_WEAPONOFFHAND" and not opts.dualWield) then
+      -- Raid loot of a raid not ticked: showFiltered keeps it (the pick menu lists it), but it isn't a candidate.
+      local otherRaid = c.item.raid and not (raids and raids[c.item.raid])
+      if not otherRaid and not (g[1] == 17 and c.item.slot == "INVTYPE_WEAPONOFFHAND" and not opts.dualWield) then
         rank = rank + 1
         out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filters = filtersOf(c.id, c.item, opts.tagged),
           stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
-          twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil, unique = opts.unique and opts.unique[c.id] or nil }
+          twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil, unique = opts.unique and opts.unique[c.id] or nil,
+          raid = c.item.raid }
       end
     end
   end

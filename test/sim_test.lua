@@ -66,6 +66,18 @@ T.eq("no filters: its own case", S.case(run, {}).best[1], 102)
 T.eq("pvp only", S.case(run, { pvp = true }).best[1], 102)
 T.eq("three filters", S.case(run, { pvp = true, profession = true, darkmoon = true }).best[1], 101)
 T.eq("no case for it: the reference", S.case(run, { reputation = true }).best[1], 101)
+-- Raid loot (owner 2026-12-10): each raid is its own filter, ticked to count its drops. The key holds them like any
+-- gear filter. With a raid ticked only a case for exactly that mix will do: none, and the gear ranks by stat weights.
+T.eq("key with raids", S.filterKey({ pvp = true, hyjal = true, onyxia = true, barrow = true }), "barrow+hyjal+onyxia+pvp")
+T.eq("raid case: picked up when its filters are ticked", S.case(run, { darkmoon = true, profession = true, pvp = true,
+  onyxia = true, hyjal = true, barrow = true }).best[1], 106)
+T.eq("raid case: each of the reference's filter states, plus every raid", S.case(run, { profession = true, pvp = true,
+  onyxia = true, hyjal = true, barrow = true }).best[1], 106)
+T.eq("raid ticked, no case for the mix: none", S.case(run, { darkmoon = true, profession = true, pvp = true,
+  hyjal = true }), nil)
+T.eq("raid ticked alone: none", S.case(run, { onyxia = true }), nil)
+T.eq("raid unticked (false): the reference again", S.case(run, { reputation = true, onyxia = false }).best[1], 101)
+T.eq("no cases at all, raid ticked: none", S.case({}, { hyjal = true }), nil)
 
 -- DPS per weight point, to turn a weight score into the sim's unit: the slope (through 0) of each ranked row's
 -- DPS difference on its weight points less its slot's best item's. Head only here: x = 0, -1, -8; y = 0, -0.6, -12.
