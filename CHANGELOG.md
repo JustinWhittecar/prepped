@@ -4,6 +4,17 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.15.0-beta] - 2026-12-10
+
+Raid loot.
+
+### Added
+
+- **Raid loot** (Options → Gear): tick Onyxia, Hyjal or Barrow Deeps to count that raid's drops toward BiS. All off
+  by default.
+- Raid items show their boss as the source.
+- Ranked by stat weights for now; sim rankings for raids come in the next update.
+
 ## [0.14.2-beta] - 2026-12-10
 
 Item data from SimGear Forever 0.19.3, and sim rankings for every spec rerun against it.

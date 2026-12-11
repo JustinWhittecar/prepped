@@ -15,8 +15,16 @@ local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 -- by its healing-demand profile ("tank", "group") in place of the encounter, and has hps in place of dps. class (the
 -- player's class token): a run that names a class is that class's only, since HOLY and RESTORATION are two classes'
 -- spec keys (a Holy Paladin never reads a Holy Priest's run).
+-- A spec two classes share (PROTECTION) is filed under <CLASS>_<SPEC> (WARRIOR_PROTECTION; prepped-sim #39): the
+-- class's own key first, then the spec's.
+local function specData(all, spec, class)
+  if type(all) ~= "table" then return nil end
+  return class and all[class .. "_" .. spec] or all[spec]
+end
+
 function Sim.run(all, spec, tier, encounter, class)
-  local t = type(all) == "table" and all[spec] and all[spec][tier or "preraid"]
+  local d = specData(all, spec, class)
+  local t = d and d[tier or "preraid"]
   local run = t and t[encounter or "single"] or nil
   if run and class and run.class and run.class ~= class then return nil end
   return run
@@ -24,7 +32,8 @@ end
 
 -- Whether the spec has any Pre-raid run the class may read: its default weights choice is then the sim.
 function Sim.has(all, spec, class)
-  local t = type(all) == "table" and all[spec] and all[spec].preraid
+  local d = specData(all, spec, class)
+  local t = d and d.preraid
   for encounter in pairs(type(t) == "table" and t or {}) do
     if Sim.run(all, spec, "preraid", encounter, class) then return true end
   end

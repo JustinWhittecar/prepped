@@ -66,6 +66,8 @@ data\sim\FURY.lua
 data\sim\HOLY.lua
 data\sim\DISCIPLINE.lua
 data\sim\FERAL_BEAR.lua
+data\sim\WARRIOR_PROTECTION.lua
+data\sim\PALADIN_PROTECTION.lua
 SimGear.lua
 Sim.lua
 Backup.lua
