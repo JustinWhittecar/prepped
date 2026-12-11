@@ -11,9 +11,9 @@ local DPS = { "BALANCE", "FERAL_CAT", "BEAST_MASTERY", "MARKSMANSHIP", "SURVIVAL
 -- The healer specs prepped-sim sims (its heal/specmap.json, milestone 5): Priest only. Their runs name their class.
 local HEALERS = { "HOLY", "DISCIPLINE" }
 for _, spec in ipairs(HEALERS) do DPS[#DPS + 1] = spec end
--- The tank specs prepped-sim ranks (its tank/specs.json, milestone 4): Feral bear only (owner, 2026-12-07); Warrior
--- and Paladin PROTECTION keep weights, with no file.
-local TANKS = { "FERAL_BEAR" }
+-- The tank specs prepped-sim ranks (its tank/specs.json, milestone 4): every tank (owner, 2026-12-10). Warrior and
+-- Paladin share the PROTECTION spec key, so their files are <CLASS>_PROTECTION (prepped-sim #39).
+local TANKS = { "FERAL_BEAR", "WARRIOR_PROTECTION", "PALADIN_PROTECTION" }
 for _, spec in ipairs(TANKS) do DPS[#DPS + 1] = spec end
 
 local listed, order, index = {}, {}, nil
@@ -34,7 +34,7 @@ for _, spec in ipairs(DPS) do T.eq(spec .. " listed in the toc", listed[spec], t
 local n = 0
 for _ in pairs(listed) do n = n + 1 end
 T.eq("the toc lists only the DPS, healer and tank specs' files", n, #DPS)
-T.eq("no PROTECTION file (Warrior and Paladin tanks keep weights)", listed.PROTECTION, nil)
+T.eq("no bare PROTECTION file (two classes share the key)", listed.PROTECTION, nil)
 
 -- Every file on disk is listed (an unlisted one would never load in the game), and each adds only its own spec.
 local p = io.popen("ls Prepped/data/sim")

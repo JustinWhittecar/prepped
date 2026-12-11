@@ -16,6 +16,15 @@ T.eq("a paladin gets no priest run", S.run(all, "HOLY", "preraid", "group", "PAL
 T.eq("no single-target healer run", S.run(all, "HOLY", "preraid", "single", "PRIEST"), nil)
 T.eq("a DPS run names no class", S.run(all, "FERAL_CAT", "preraid", "single", "DRUID").dps, 600)
 
+-- Two classes' tank specs share the PROTECTION key, so prepped-sim files them as <CLASS>_<SPEC> (WARRIOR_PROTECTION,
+-- PALADIN_PROTECTION; prepped-sim #39): the class's own key is read first, then the spec's.
+local prot = { WARRIOR_PROTECTION = { preraid = { single = { tmi = 11 } } }, PALADIN_PROTECTION = { preraid = { single = { tmi = 22 } } } }
+T.eq("warrior reads WARRIOR_PROTECTION", S.run(prot, "PROTECTION", "preraid", "single", "WARRIOR").tmi, 11)
+T.eq("paladin reads PALADIN_PROTECTION", S.run(prot, "PROTECTION", "preraid", "single", "PALADIN").tmi, 22)
+T.eq("no class: no class-keyed run", S.run(prot, "PROTECTION", "preraid", "single"), nil)
+T.eq("has: warrior protection", S.has(prot, "PROTECTION", "WARRIOR"), true)
+T.eq("has: druid protection", S.has(prot, "PROTECTION", "DRUID"), false)
+
 -- Whether a spec has sim rankings at all (any run its class may read), for the weights menu's default.
 T.eq("has: priest holy", S.has(all, "HOLY", "PRIEST"), true)
 T.eq("has: paladin holy", S.has(all, "HOLY", "PALADIN"), false)
