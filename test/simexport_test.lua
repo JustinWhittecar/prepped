@@ -317,4 +317,35 @@ do
   T.eq("enchants: Grand Crusader tagged", mh:find("main hand:7940[nexus]", 1, true) ~= nil, true)
 end
 
+-- The whole-set race (prepped-sim #40): the weights-only BiS and the sim's best set per case, in prepped-sim's set
+-- positions (search.Set), so both can be raced whole.
+do
+  local P = X.positions({ [1] = { id = 101 }, [11] = { id = 301 }, [12] = { id = 302 }, [13] = 401, [16] = { id = 501 },
+    [18] = { id = 601 } })
+  T.eq("positions: head", P.head, 101)
+  T.eq("positions: rings", P["finger 1"] .. "," .. P["finger 2"], "301,302")
+  T.eq("positions: a plain ID (a sim best set)", P["trinket 1"], 401)
+  T.eq("positions: main hand", P["main hand"], 501)
+  T.eq("positions: an empty slot stays out", P["off hand"], nil)
+  T.eq("positions: ranged", P.ranged, 601)
+
+  local F = X.filtersFor({ juju = true, pvp = false, onyxia = true, reputation = true }, "darkmoon+profession+pvp")
+  T.eq("filtersFor: the key's filters ticked", F.darkmoon and F.profession and F.pvp, true)
+  T.eq("filtersFor: other gear filters unticked", F.onyxia or F.reputation, false)
+  T.eq("filtersFor: a consumable filter kept", F.juju, true)
+  local R = X.filtersFor({}, "barrow+darkmoon+hyjal+onyxia+profession+pvp")
+  T.eq("filtersFor: raids ticked", R.barrow and R.hyjal and R.onyxia, true)
+
+  local run = { cases = {
+    { filters = { "darkmoon+profession+pvp", "profession+pvp" }, best = { [1] = 1 } },
+    { filters = { "pvp" }, best = { [1] = 2 } },
+    { filters = { "barrow+darkmoon+hyjal+onyxia+profession+pvp", "barrow+hyjal+onyxia+profession+pvp" }, best = { [1] = 3 } },
+  } }
+  local C = X.setraceCases(run)
+  T.eq("setraceCases: two", #C, 2)
+  T.eq("setraceCases: the reference first", C[1].name .. " " .. C[1].key .. " " .. C[1].best[1], "reference darkmoon+profession+pvp 1")
+  T.eq("setraceCases: the raid case", C[2].name .. " " .. C[2].key .. " " .. C[2].best[1], "raid barrow+darkmoon+hyjal+onyxia+profession+pvp 3")
+  T.eq("setraceCases: no raid case in older data", #X.setraceCases({ cases = { run.cases[1] } }), 1)
+end
+
 T.done()

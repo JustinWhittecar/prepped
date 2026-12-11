@@ -235,6 +235,51 @@ function X.enchants(opts)
   return out
 end
 
+-- The whole-set race (prepped-sim #40, sim_export.lua's setrace mode): Bis.pick's weights-only set and the sim's best
+-- set, raced whole in prepped-sim. prepped-sim's set position for each inventory slot (search.Set's keys).
+local POSITIONS = {
+  [1] = "head", [2] = "neck", [3] = "shoulder", [5] = "chest", [6] = "waist", [7] = "legs", [8] = "feet", [9] = "wrist",
+  [10] = "hands", [11] = "finger 1", [12] = "finger 2", [13] = "trinket 1", [14] = "trinket 2", [15] = "back",
+  [16] = "main hand", [17] = "off hand", [18] = "ranged",
+}
+
+-- A set by inventory slot (Bis.pick's { [inv] = { id } } or a sim case's best, { [inv] = item ID }) by position.
+function X.positions(set)
+  local out = {}
+  for inv, pos in pairs(POSITIONS) do
+    local v = set[inv]
+    local id = type(v) == "table" and v.id or v
+    if id then out[pos] = id end
+  end
+  return out
+end
+
+-- The saved filters for a case's filter combination ("darkmoon+profession+pvp"): base's, with exactly the key's gear
+-- filters ticked (the item filters hide, the raid filters let a raid's loot in) and every other gear filter unticked.
+local GEAR_FILTERS = { "barrow", "darkmoon", "hyjal", "onyxia", "profession", "pvp", "reputation" }
+function X.filtersFor(base, key)
+  local out = {}
+  for k, v in pairs(base or {}) do out[k] = v end
+  for _, k in ipairs(GEAR_FILTERS) do out[k] = false end
+  for k in tostring(key):gmatch("[^+]+") do out[k] = true end
+  return out
+end
+
+-- The cases the race compares (owner 2026-12-10, SPEC §7): the reference (cases[1]) and the raid case (the first whose
+-- filters hold hyjal), each { name, key (its first filter combination), best }. No raid case in data from before it.
+function X.setraceCases(run)
+  local out = {}
+  local ref = run.cases and run.cases[1]
+  if ref then out[1] = { name = "reference", key = ref.filters[1], best = ref.best } end
+  for _, c in ipairs(run.cases or {}) do
+    if c.filters and c.filters[1] and c.filters[1]:find("hyjal", 1, true) then
+      out[#out + 1] = { name = "raid", key = c.filters[1], best = c.best }
+      break
+    end
+  end
+  return out
+end
+
 local function encode(v)
   local t = type(v)
   if t == "number" then
@@ -262,6 +307,9 @@ local function encode(v)
   end
   error("can't encode a " .. t)
 end
+
+-- One value as JSON (tables: a list as an array, else an object, keys sorted).
+X.encode = encode
 
 -- The candidates as JSON for prepped-sim (crosscheck.Candidate): one per line, keys sorted.
 function X.json(cands)

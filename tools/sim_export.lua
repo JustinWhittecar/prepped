@@ -4,12 +4,13 @@
 --   luajit tools/sim_export.lua Druid FERAL_CAT consumables > feral_cat_consumables.json   (spec §4: the consumable plan)
 --   luajit tools/sim_export.lua Druid FERAL_CAT enchants > feral_cat_enchants.json   (spec §5 step 4: the enchant pass)
 --   luajit tools/sim_export.lua Druid FERAL_CAT raids > feral_cat_raids.json   (the raid case: every raid ticked)
+--   luajit tools/sim_export.lua Druid FERAL_CAT setrace > feral_cat_setrace.json   (prepped-sim #40: weights vs sim)
 -- The raids mode (owner 2026-12-10) ticks Onyxia's Lair, Hyjal Summit and the Barrow Deeps, so their drops are
 -- candidates too, each tagged `raid` with its raid's filter (X.candidates); otherwise the same list as the default mode,
 -- which leaves raid loot out.
 -- Loads Prepped through tools/smoke.lua's stubs and real SimGear data, as tools/bis_audit.lua does.
 local class, spec, what = arg[1], arg[2], arg[3]
-assert(class and spec, "usage: luajit tools/sim_export.lua <Class> <SPEC> [consumables|enchants|raids]")
+assert(class and spec, "usage: luajit tools/sim_export.lua <Class> <SPEC> [consumables|enchants|raids|setrace]")
 local X = dofile("tools/simexport_lib.lua")
 local raids = X.raids(what == "raids" and "all" or nil)
 local realPrint = print
@@ -53,6 +54,38 @@ if what == "enchants" then
     tagged = opts.tagged, nexus = ns.Nexus.needs, twoHandFirst = main and main.slot == "INVTYPE_2HWEAPON" })
   io.write(X.json(rows))
   io.stderr:write(string.format("%s %s: %d enchants (main hand BiS %s)\n", class, spec, #rows, main and main.name or "none"))
+  os.exit(0)
+end
+if what == "setrace" then
+  -- The whole-set race (prepped-sim #40, SPEC §7's 1% rule): per case of the spec's sim run (the reference and the raid
+  -- case), Bis.pick's weights-only set with the case's filters ticked, and the case's best set, by prepped-sim's set
+  -- positions, with every item's name and the run's estimated items. prepped-sim's setrace races the two whole.
+  local token = class:upper()
+  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", ns.Sim.encounter(ns.SimRankings, spec, token, nil), token)
+  if not run then io.stderr:write("no sim run for " .. spec .. "\n") os.exit(1) end
+  local base = ns.cdb.filters
+  local cases, names = {}, {}
+  for _, c in ipairs(X.setraceCases(run)) do
+    ns.cdb.filters = X.filtersFor(base, c.key)
+    ns.Core.changed(true)
+    local o = ns.Core.bisOptions(spec)
+    o.dualWield = X.dualWield(ns.Spec, spec, token)
+    o.mainDagger = X.mainDagger(ns.Spec, spec, token)
+    local w, s = X.positions(ns.Bis.pick(o)), X.positions(c.best)
+    for _, set in ipairs({ w, s }) do
+      for _, id in pairs(set) do
+        local it = o.items[id]
+        names[tostring(id)] = it and it.name or "?"
+      end
+    end
+    cases[#cases + 1] = { name = c.name, filters = c.key, weights = w, sim = s }
+  end
+  local estimated = {}
+  for id in pairs(run.estimated or {}) do estimated[#estimated + 1] = id end
+  table.sort(estimated)
+  io.write(X.encode({ spec = class .. " " .. spec, upstream = run.upstream, run = run.run, dps = run.dps, cases = cases,
+    names = names, estimated = estimated }), "\n")
+  io.stderr:write(string.format("%s %s: %d cases (sim run %s, %s)\n", class, spec, #cases, tostring(run.run), tostring(run.upstream)))
   os.exit(0)
 end
 local cands = X.candidates(ns.Bis, opts, raids)
