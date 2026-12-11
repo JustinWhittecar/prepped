@@ -4,6 +4,28 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.16.0-beta] - 2026-12-11
+
+Sim rankings for raid gear, and for Prot Warrior and Prot Paladin.
+
+### Added
+
+- **Raid BiS from the sims:** with any raid ticked, BiS comes from a sim of all three raids' loot. Unticked raids'
+  slots use weights.
+- Sim rankings for **Protection Warrior** and **Protection Paladin**.
+
+### Changed
+
+- Sims rerun with raid buffs from Forever raid logs: no Moonkin Aura or Blood Pact; boss armor from Sunder Armor
+  and Faerie Fire only. Feral cat example: pre-raid set unchanged.
+- Tanks are simmed against Hyjal-sized hits (2.6× UBRS, was 1.68×).
+- Bear uses wowsims' current talents and healing model.
+
+### Known gaps
+
+- Not every raid drop has been seen yet (Barrow Deeps' last bosses), so raid BiS may change as loot is found.
+- Tier sets aren't ranked yet: their stats aren't out.
+
 ## [0.15.0-beta] - 2026-12-10
 
 Raid loot.
