@@ -244,6 +244,18 @@ T.eq("Forever's client quest kept", q[2], nil)
 T.eq("another source kept", q[3], nil)
 T.eq("no sources: not this rule's call", q[4], nil)
 
+-- Rewards of given quests only (the classic tier 0.5 quests Forever replaced): gone when no other source gives them.
+local only = S.questsOnly({
+  [21994] = { name = "Belt of Heroism", sources = { { type = "quest", id = 8937 }, { type = "quest", id = 8944 } } },
+  [226864] = { name = "Belt of Heroism", sources = { { type = "quest", id = 84170 }, { type = "quest", id = 84178 } } },
+  [3] = { name = "Classic quest or a drop", sources = { { type = "quest", id = 8937 }, { type = "drop", id = 8937 } } },
+  [4] = { name = "No sources", sources = {} },
+}, { [8937] = true, [8944] = true })
+T.eq("classic quest reward", only[21994], true)
+T.eq("Forever's quest reward kept", only[226864], nil)
+T.eq("another source kept", only[3], nil)
+T.eq("no sources: not this rule's call", only[4], nil)
+
 -- Raid loot: items whose every source is in a raid (Onyxia's Eskhandar's Collar) aren't Pre-raid gear.
 local raid = S.raidOnly({
   [18205] = { name = "Eskhandar's Collar", sources = { { type = "boss", id = 10184, instance = "raid" } } },

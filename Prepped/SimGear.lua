@@ -276,3 +276,18 @@ function SimGear.cmangosQuestOnly(items)
   end
   return out
 end
+
+-- Items whose every source is one of the given quests ({ [questID] = true }), e.g. the classic tier 0.5
+-- quests Forever reissued under its own IDs (TradeIns.classicQuests). An item with no sources isn't listed.
+function SimGear.questsOnly(items, quests)
+  local out = {}
+  for id, item in pairs(items or {}) do
+    local srcs = type(item.sources) == "table" and item.sources or {}
+    local only = #srcs > 0
+    for _, src in ipairs(srcs) do
+      if not (src.type == "quest" and quests[src.id]) then only = false; break end
+    end
+    if only then out[id] = true end
+  end
+  return out
+end

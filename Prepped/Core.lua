@@ -221,6 +221,9 @@ local function unavailableItems()
   for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.WorldBosses or {}) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.AbyssalCouncil or {}) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.cmangosQuestOnly(d.items) or {}) do unavailable[id] = true end
+  -- Classic tier 0.5 pieces (21994-22113): Forever gives its own (2268xx-2270xx) from its own quests (841xx).
+  local classicTradeIns = ns.TradeIns.classicQuests(ns.TradeInData)
+  for id in pairs(d and ns.SimGear.questsOnly(d.items, classicTradeIns) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do if not raidLoot[id] then unavailable[id] = true end end
   for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do unavailable[id] = true end
   return unavailable
@@ -1595,10 +1598,10 @@ function Core.owns(id)
   return false
 end
 
--- A tier 0.5 quest is done when the game says so or you own any piece it gives (each quest gives all
--- its slots at once); after that Deliana sells the other variants.
+-- A tier 0.5 quest is done when the game says so (Forever's quest, or the classic one it reissues) or you
+-- own any piece it gives (each quest gives all its slots at once); after that Deliana sells the other variants.
 function Core.tradeInDone(q)
-  if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(q.id) then return true end
+  if ns.TradeIns.done(q, C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) then return true end
   for _, id in ipairs(Core.tradeInPieces and Core.tradeInPieces[q] or {}) do
     if Core.owns(id) then return true end
   end

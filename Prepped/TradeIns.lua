@@ -31,6 +31,24 @@ function TradeIns.usedFor(data, token, faction, id)
   return out
 end
 
+-- Whether the game has a quest done: Forever's quest (q.id), or the classic one it reissues (q.classic), in
+-- case that is ever flagged. flagged(questID) -> boolean (C_QuestLog.IsQuestFlaggedCompleted).
+function TradeIns.done(q, flagged)
+  if not flagged then return false end
+  if flagged(q.id) then return true end
+  return q.classic ~= nil and flagged(q.classic) and true or false
+end
+
+-- The classic quests Forever reissued: { [questID] = true }. Their own rewards (21994 Belt of Heroism...)
+-- aren't on Forever, which gives its own pieces instead.
+function TradeIns.classicQuests(data)
+  local out = {}
+  for _, qs in pairs(data or {}) do
+    for _, q in ipairs(qs) do if q.classic then out[q.classic] = true end end
+  end
+  return out
+end
+
 local function needText(n) return (n.n > 1 and (n.n .. " ") or "") .. n.name end
 
 function TradeIns.sourceText(q)
