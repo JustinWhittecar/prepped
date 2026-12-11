@@ -4,6 +4,9 @@
 -- (upstream tag, run date, seed, tier and encounter names), the best set's DPS and:
 --   cases  the best set per filter case; cases[1] is the reference (PvP and profession items left out)
 --     filters  the filter combinations the case holds for: the ticked filters, sorted, joined by "+" ("" for none)
+--     One case, when the run has raid loot, is the raid case: the raid filters (barrow, hyjal, onyxia) ticked, so
+--     every raid's loot let in, on top of the reference's filters ("barrow+hyjal+onyxia+profession+pvp"). It is the
+--     only raid state the sim ranks; any other falls back to weights.
 --     best  [inventory slot] = item ID (11/12 rings, 13/14 trinkets, 16/17 weapons)
 --     near  only when the case has any: up to 8 alternatives to best that swap two or more items and lose by 0.5% of
 --           its figure or less (a near tie, like a tie: 0.5% shared by every role, owner 2026-12-07), best first, each
@@ -37,16 +40,17 @@ ns.SimRankings = ns.SimRankings or {}
 ns.SimRankings.FIRE = {
     preraid = {
       single = {
-        upstream = "v1.0.30", run = "2026-12-10", seed = 20261204, tier = "Pre-raid", encounter = "single target",
+        upstream = "v1.0.37", run = "2026-12-11", seed = 20261204, tier = "Pre-raid", encounter = "single target",
         dps = 930.4,
         faction = "Alliance",
-        pipeline = "0abf055145d025ae4431e916f850bb65af2a6334",
+        pipeline = "190eba6a443bb9ae7ae6b52a841313739e0319f1",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp", }, best = { [1] = 226935, [2] = 22403, [3] = 226936, [5] = 226932, [6] = 18405, [7] = 226933, [8] = 226931, [9] = 18497, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 272438, [14] = 12930, [15] = 272411, [16] = 22383, [17] = 19311, [18] = 13938, }, near = { { diff = -4, swap = { [12] = 275982, [14] = 270276 } }, }, },
           { filters = { "darkmoon+profession+pvp+reputation", "profession+pvp+reputation", }, best = { [1] = 226935, [2] = 22403, [3] = 226936, [5] = 226932, [6] = 18405, [7] = 226933, [8] = 226931, [9] = 18497, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 272438, [14] = 12930, [15] = 272411, [16] = 22383, [17] = 22329, [18] = 13938, } },
           { filters = { "pvp", }, best = { [1] = 226935, [2] = 22403, [3] = 226936, [5] = 14152, [6] = 18405, [7] = 226933, [8] = 226931, [9] = 226929, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 272438, [14] = 12930, [15] = 272411, [16] = 22383, [17] = 19311, [18] = 13938, } },
           { filters = { "profession", }, best = { [1] = 226935, [2] = 22403, [3] = 16444, [5] = 16443, [6] = 18405, [7] = 226933, [8] = 16437, [9] = 226929, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 272438, [14] = 12930, [15] = 272411, [16] = 23451, [17] = 19311, [18] = 13938, }, near = { { diff = -1, swap = { [5] = 226932, [6] = 226934 } }, { diff = -2.5, swap = { [3] = 226936, [5] = 226932 } }, { diff = -3.5, swap = { [5] = 226932, [8] = 226931 } }, { diff = -3.5, swap = { [3] = 226936, [6] = 226934 } }, { diff = -4.4, swap = { [6] = 226934, [8] = 226931 } }, }, },
           { filters = { "", }, best = { [1] = 226935, [2] = 12103, [3] = 16444, [5] = 14152, [6] = 18405, [7] = 226933, [8] = 16437, [9] = 226929, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 272438, [14] = 12930, [15] = 272411, [16] = 23451, [17] = 19311, [18] = 13938, }, near = { { diff = -3.4, swap = { [1] = 22267, [2] = 22403, [7] = 16442, [9] = 18497 } }, { diff = -4.1, swap = { [3] = 226936, [6] = 226934 } }, { diff = -4.2, swap = { [6] = 226934, [8] = 226931 } }, { diff = -4.6, swap = { [1] = 22267, [7] = 16442, [9] = 18497 } }, }, },
+          { filters = { "barrow+darkmoon+hyjal+onyxia+profession+pvp", "barrow+darkmoon+hyjal+onyxia+profession+pvp+reputation", "barrow+hyjal+onyxia+profession+pvp", "barrow+hyjal+onyxia+profession+pvp+reputation", }, best = { [1] = 226935, [2] = 22403, [3] = 226936, [5] = 226932, [6] = 18405, [7] = 226933, [8] = 226931, [9] = 279047, [10] = 226930, [11] = 272406, [12] = 22339, [13] = 272438, [14] = 278304, [15] = 272411, [16] = 22383, [17] = 17067, [18] = 278226, }, near = { { diff = -3.6, swap = { [12] = 275982, [18] = 13938 } }, { diff = -4, swap = { [2] = 12103, [12] = 275982 } }, }, },
         },
         slots = {
           [1] = { { 226935, 0, true }, { 22267, -13.4 }, { 3075, -19.1 }, { 18727, -24.4 }, { 10041, -30.6 }, { 13390, -30.9 }, { 10033, -30.9 }, { 280072, -31.1 }, { 11839, -31.2 }, { 16698, -31.8 }, { 254135, -32.8 }, { 22225, -33.5 }, { 13866, -33.7 }, { 16686, -33.9 }, { 260212, -34.9 }, },
@@ -70,11 +74,11 @@ ns.SimRankings.FIRE = {
           [2] = { { 8218, 4.2 }, { 8219, 2.8 }, },
           [5] = { { 1893, 3.2 }, { 913, 2.6 }, { 1891, 2.5 }, { 928, 1.9 }, { 857, 1.9 }, { 246, 1, true }, { 866, 0.9, true }, { 843, 0.9, true }, { 24, 0.5, true }, { 847, 0.4, true }, { 44, 0, true }, { 63, 0, true }, { 8220, 0, true }, },
           [7] = { { 2544, 5.6 }, { 1509, 1.6 }, { 1510, 0.8, true }, { 1483, 0.1, true }, { 1503, 0, true }, { 1505, 0, true }, { 2543, 0, true }, },
-          [8] = { { 851, 0.9, true }, { 8203, 0, true }, { 911, 0, true }, },
+          [8] = { { 851, 0.9, true }, { 8203, 0, true }, { 911, 0, true }, { 8737, 0, true }, },
           [9] = { { 7665, 11.2 }, { 7655, 8.4 }, { 2566, 5.6 }, { 8209, 4.2 }, { 8208, 2.1 }, { 1901, 1.7 }, { 1883, 1.2, true }, { 1884, 1.1, true }, { 905, 1, true }, { 907, 0.8, true }, { 2565, 0.6, true }, { 246, 0.3, true }, { 8734, 0.3, true }, { 851, -0.1, true }, { 8203, -0.1, true }, { 243, -0.2, true }, },
           [10] = { { 2616, 12.2 }, { 2617, 8.4 }, { 2613, 0, true }, { 931, -1.7, true }, },
           [15] = { { 65, 0, true }, { 256, 0, true }, { 804, 0, true }, { 903, 0, true }, { 1888, 0, true }, { 2463, 0, true }, { 2619, 0, true }, { 2620, 0, true }, { 2621, 0, true }, },
-          [16] = { { 8217, 32.8 }, { 2504, 20.2 }, { 2505, 12.8 }, { 2568, 6.4 }, { 8216, 5 }, { 2567, 2.2 }, { 249, 0, true }, { 803, 0, true }, { 853, 0, true }, { 854, 0, true }, { 1894, 0, true }, { 1898, 0, true }, { 1900, 0, true }, { 8721, 0, true }, },
+          [16] = { { 8217, 32.8 }, { 2504, 20.2 }, { 2505, 12.8 }, { 2568, 6.4 }, { 8216, 5 }, { 2567, 2.2 }, { 249, 0, true }, { 803, 0, true }, { 853, 0, true }, { 854, 0, true }, { 912, 0, true }, { 1894, 0, true }, { 1898, 0, true }, { 1900, 0, true }, { 8721, 0, true }, },
           [17] = { { 7659, 1.9 }, { 7661, 1.8, true }, { 7660, 1.5, true }, },
         },
         consumables = { [3826] = 0, [5634] = 0, [6373] = 6.1, [12662] = 2.9, [13444] = 25.4, [13454] = 24.4, [13512] = 104.7, [13933] = 19.5, [20749] = 33.1, [250348] = 15, },

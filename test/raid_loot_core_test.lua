@@ -15,6 +15,25 @@ local Core, Sim = ns.Core, ns.Sim
 local SPEC = "FERAL_CAT"
 local HAMMER = 280206 -- Abysswalker Greathammer (Hyjal Summit): a two-hand mace, which Druids wear
 assert(Sim.run(ns.SimRankings, SPEC), "Feral cat ships a single-target run")
+-- The shipped runs have prepped-sim's raid case (2026-12-11 rerun). The steps below build their own, so take the real
+-- ones out first, from every spec (the panel shows the character's active spec): they start from runs without one.
+do
+  local shipped = false
+  for spec, tiers in pairs(ns.SimRankings) do
+    for _, encounters in pairs(type(tiers) == "table" and tiers or {}) do
+      for _, run in pairs(type(encounters) == "table" and encounters or {}) do
+        local cases = type(run) == "table" and run.cases or {}
+        for i = #cases, 1, -1 do
+          if cases[i].filters[1]:find("hyjal", 1, true) then
+            if spec == SPEC then shipped = true end
+            table.remove(cases, i)
+          end
+        end
+      end
+    end
+  end
+  T.eq("the shipped cat run has a raid case", shipped, true)
+end
 
 local f = ns.cdb.filters
 T.eq("raids off by default", f.onyxia or f.hyjal or f.barrow or nil, nil)
@@ -38,7 +57,7 @@ T.eq("unticked: named by its raid", c and c.filtered, "hyjal")
 T.eq("unticked: the sim ranks", Core.weightSetFor(SPEC).sim ~= nil, true)
 T.eq("unticked: nothing missing", Core.weightSetFor(SPEC).simMissing, nil)
 
--- Ticked, and the shipped run has no raid case yet: stat weights alone, and the set says why.
+-- Ticked, and the run has no raid case: stat weights alone, and the set says why.
 f.hyjal = true
 Core.settingsChanged()
 local set = Core.weightSetFor(SPEC)

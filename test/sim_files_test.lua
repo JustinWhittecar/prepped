@@ -55,9 +55,9 @@ for _, spec in ipairs(DPS) do
     if k ~= spec then T.eq(spec .. ".lua leaves " .. k .. " alone", v, before[k]) end
   end
 end
--- Cat's run, moved from the shared file unchanged (the rest are stubs until their runs land).
+-- Cat's run (the 2026-12-11 raid rerun, upstream v1.0.37).
 local cat = ns.SimRankings.FERAL_CAT
-T.eq("cat's run is there", cat and cat.preraid and cat.preraid.single and cat.preraid.single.upstream, "v1.0.30")
+T.eq("cat's run is there", cat and cat.preraid and cat.preraid.single and cat.preraid.single.upstream, "v1.0.37")
 T.eq("cat's best head", cat and cat.preraid.single.cases[1].best[1], 226792)
 
 T.done()
