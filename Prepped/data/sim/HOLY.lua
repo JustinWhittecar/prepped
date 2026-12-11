@@ -4,6 +4,9 @@
 -- (upstream tag, run date, seed, tier and encounter names), the best set's DPS and:
 --   cases  the best set per filter case; cases[1] is the reference (PvP and profession items left out)
 --     filters  the filter combinations the case holds for: the ticked filters, sorted, joined by "+" ("" for none)
+--     One case, when the run has raid loot, is the raid case: the raid filters (barrow, hyjal, onyxia) ticked, so
+--     every raid's loot let in, on top of the reference's filters ("barrow+hyjal+onyxia+profession+pvp"). It is the
+--     only raid state the sim ranks; any other falls back to weights.
 --     best  [inventory slot] = item ID (11/12 rings, 13/14 trinkets, 16/17 weapons)
 --     near  only when the case has any: up to 8 alternatives to best that swap two or more items and lose by 0.5% of
 --           its figure or less (a near tie, like a tie: 0.5% shared by every role, owner 2026-12-07), best first, each
@@ -37,18 +40,19 @@ ns.SimRankings = ns.SimRankings or {}
 ns.SimRankings.HOLY = {
     preraid = {
       group = {
-        upstream = "v1.0.30", run = "2026-12-09", seed = 20261204, tier = "Pre-raid", encounter = "group healer",
+        upstream = "v1.0.37", run = "2026-12-11", seed = 20261204, tier = "Pre-raid", encounter = "group healer",
         role = "healer", profile = "group", metric = "hps", demand = "466 HPS over 53 s, median of 46 UBRS boss kills",
         hps = 465.7,
         class = "PRIEST",
         faction = "Alliance",
-        pipeline = "cb903071261e8582bafb770b95800edbf7cd208b",
+        pipeline = "190eba6a443bb9ae7ae6b52a841313739e0319f1",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 18409, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 13360, [17] = 19312, [18] = 13938, } },
           { filters = { "darkmoon+profession+pvp+reputation", "profession+pvp+reputation", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 18409, [11] = 16058, [12] = 22334, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 13360, [17] = 18523, [18] = 13938, } },
           { filters = { "pvp", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 14154, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 18409, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 13360, [17] = 19312, [18] = 13938, } },
           { filters = { "profession", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 23454, [17] = 23453, [18] = 13938, } },
           { filters = { "", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 14154, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 23454, [17] = 23453, [18] = 13938, } },
+          { filters = { "barrow+darkmoon+hyjal+onyxia+profession+pvp", "barrow+hyjal+onyxia+profession+pvp", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 278272, [7] = 11841, [8] = 275609, [9] = 278434, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 278551, [17] = 19312, [18] = 278305, } },
         },
         slots = {
           [1] = { { 14140, 0, true }, { 226947, -3.1 }, { 13102, -3.2 }, { 254137, -4.1 }, { 260212, -5 }, { 226957, -6.3 }, { 22267, -7.5 }, { 2721, -7.9 }, { 18727, -8 }, { 279931, -9.5 }, { 16693, -11.4 }, { 13986, -13.2 }, { 16698, -14 }, { 13390, -14 }, { 280072, -20.9 }, },
@@ -73,18 +77,19 @@ ns.SimRankings.HOLY = {
         estimated = { [1490] = true, [2820] = true, [4130] = true, [7734] = true, [10576] = true, [11832] = true, [11976] = true, [13213] = true, [13315] = true, [13382] = true, [13515] = true, [13544] = true, [14023] = true, [17744] = true, [18469] = true, [18537] = true, [18587] = true, [18634] = true, [18638] = true, [18639] = true, [19141] = true, [21326] = true, [22078] = true, [22079] = true, [22081] = true, [22082] = true, [22084] = true, [22085] = true, [226961] = true, [226962] = true, [226963] = true, [226964] = true, [226965] = true, [226966] = true, [226967] = true, [226968] = true, [260819] = true, [260820] = true, [260821] = true, [260824] = true, [274761] = true, [275347] = true, [276337] = true, [276744] = true, [280074] = true, },
       },
       tank = {
-        upstream = "v1.0.30", run = "2026-12-09", seed = 20261204, tier = "Pre-raid", encounter = "tank healer",
+        upstream = "v1.0.37", run = "2026-12-11", seed = 20261204, tier = "Pre-raid", encounter = "tank healer",
         role = "healer", profile = "tank", metric = "hps", demand = "370 HPS over 53 s, median of 46 UBRS boss kills",
         hps = 370.4,
         class = "PRIEST",
         faction = "Alliance",
-        pipeline = "cb903071261e8582bafb770b95800edbf7cd208b",
+        pipeline = "190eba6a443bb9ae7ae6b52a841313739e0319f1",
         cases = {
           { filters = { "darkmoon+profession+pvp", "profession+pvp", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 13360, [17] = 19312, [18] = 13938, } },
           { filters = { "darkmoon+profession+pvp+reputation", "profession+pvp+reputation", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 16058, [12] = 22334, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 13360, [17] = 18523, [18] = 13938, } },
           { filters = { "pvp", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 14154, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 13360, [17] = 19312, [18] = 13938, } },
           { filters = { "profession", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 23454, [17] = 19312, [18] = 13938, } },
           { filters = { "", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 14154, [6] = 19047, [7] = 11841, [8] = 275609, [9] = 226949, [10] = 12554, [11] = 275983, [12] = 16058, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 23454, [17] = 23453, [18] = 13938, } },
+          { filters = { "barrow+darkmoon+hyjal+onyxia+profession+pvp", "barrow+hyjal+onyxia+profession+pvp", }, best = { [1] = 14140, [2] = 18723, [3] = 14139, [5] = 10020, [6] = 278272, [7] = 11841, [8] = 275609, [9] = 278434, [10] = 278508, [11] = 275983, [12] = 280213, [13] = 272439, [14] = 11302, [15] = 18510, [16] = 278551, [17] = 19312, [18] = 278305, } },
         },
         slots = {
           [1] = { { 14140, 0, true }, { 226947, -2.7 }, { 13102, -3.5 }, { 254137, -4.2 }, { 260212, -4.6 }, { 226957, -6 }, { 22267, -7.7 }, { 2721, -8.5 }, { 18727, -8.5 }, { 279931, -9.6 }, { 16693, -11.3 }, { 13986, -13.5 }, { 13390, -13.8 }, { 16698, -14.2 }, { 280072, -21.7 }, },
