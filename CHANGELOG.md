@@ -4,19 +4,21 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.17.0-beta] - 2026-12-12
+
 ### Changed
 
 - Hit past your spec's hit cap no longer counts as if it were under it. BiS, Equip best, Prep %, gear to-dos,
   tooltips and the pick menu use the sim's hit caps (upstream wowsims), so hit-heavy pieces score lower once you're
   capped. Shows once the sims are rerun.
-- Raid items get the sim's own value when the raid case ranks them, instead of an estimate from weights.
+- Raid items get the sim's own value when the raid case ranks them, instead of an estimate from weights. Also
+  shows once the sims are rerun.
 
 ### Fixed
 
 - The sim's DPS-per-point estimate scores two-handers and main hand + off hand pairs as whole setups. Fury and Fire
   "% of BiS" figures for items the sim doesn't rank move the most.
 - To-dos that would gain +0.0% are hidden.
-
 - Tier 0.5: hand-in quests now read done from Forever's own quests, and the old classic tier 0.5 pieces (which
   Forever doesn't give) no longer show in BiS or the pick menu.
 - Equip best: trinkets and rings follow the sim's ranking when your BiS one is a raid drop the sim hasn't ranked
