@@ -191,6 +191,9 @@ end
 -- several sizes (Thistlefur Cap: four "of the Owl" rolls), so a name counts with its average roll,
 -- weighted by chance, not its best; prop is the roll nearest that average (for the item link).
 -- chance: share of drops with that suffix name, in % (0: seen in game, odds unknown); rolls: how many sizes it comes in.
+-- A name in more than one Forever size (its rolls carry a client list: def.list; owner 2026-12-11, Flameweave Cuffs of
+-- Shadow Wrath, 26 from the main family and 19 on a real copy) scores its smallest size, not the average: which
+-- sizes an item rolls, and how often, isn't in the client. range = { [stat] = { low, high } } (item totals) for the stats that differ.
 -- A value rounded to 9 significant digits: two suffixes whose stats are worth the same (Agility + Intellect
 -- and Agility + Stamina when both carry the same weight) can differ in the last bits of a float sum.
 function Score.tieKey(value)
@@ -225,7 +228,38 @@ local function suffixOptions(item, suffixes, weightSet, group)
 			r.weight = o.chance > 0 and r.chance or 1
 			total = total + r.weight
 		end
-		if total > 0 then
+		local sized, distinct = {}, {}
+		for _, r in ipairs(o.rolls) do
+			local def = suffixes.suffixes[r.prop]
+			if def and def.list then
+				sized[#sized + 1] = r
+				distinct[Score.tieKey(r.value)] = true
+			end
+		end
+		local nDistinct = 0
+		for _ in pairs(distinct) do nDistinct = nDistinct + 1 end
+		if nDistinct > 1 then
+			local low
+			for _, r in ipairs(sized) do
+				if not low or r.value < low.value - 1e-9 or (math.abs(r.value - low.value) <= 1e-9 and r.prop < low.prop) then low = r end
+			end
+			local range = {}
+			for _, r in ipairs(sized) do
+				for k, v in pairs(r.stats) do
+					local e = range[k]
+					if not e then range[k] = { v, v } else e[1], e[2] = math.min(e[1], v), math.max(e[2], v) end
+				end
+			end
+			for k, e in pairs(range) do
+				if e[1] == e[2] then range[k] = nil
+				else e[1], e[2] = e[1] + ((item.stats or {})[k] or 0), e[2] + ((item.stats or {})[k] or 0) end -- totals, as the chips show
+			end
+			local stats = {}
+			for k, v in pairs(item.stats or {}) do stats[k] = v end
+			for k, v in pairs(low.stats) do stats[k] = (stats[k] or 0) + v end
+			out[#out + 1] = { prop = low.prop, name = o.name, stats = stats, value = Score.value(stats, weightSet), chance = o.chance,
+				rolls = #o.rolls, range = range, smallest = true }
+		elseif total > 0 then
 			local stats = {}
 			for k, v in pairs(item.stats or {}) do stats[k] = v end
 			for _, r in ipairs(o.rolls) do
