@@ -16,6 +16,7 @@ local POOLS = { melee = "MeleeHit", ranged = "MeleeHit", spell = "SpellHit" }
 -- The most a percent past a breakpoint is worth, as a share of one below the first. Upstream's Rogue numbers put its
 -- post-cap EP (3.06 per rating) above its default preset's hit EP (Combat Sinister, 2.42), a share of 1.26: read
 -- literally, hit past 8% would be worth more than hit under it. Prepped counts it at 1 (linear to 27%), as before.
+-- Stopgap until wowsims/forever#1552 (Rogue post-cap hit EP above pre-cap) is resolved.
 HitCaps.MAX_PAST = 1
 
 -- The breaks in force ({ caps, past }), or nil when they are malformed.
