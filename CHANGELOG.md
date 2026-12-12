@@ -8,6 +8,8 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 - Tier 0.5: hand-in quests now read done from Forever's own quests, and the old classic tier 0.5 pieces (which
   Forever doesn't give) no longer show in BiS or the pick menu.
+- Equip best: trinkets and rings follow the sim's ranking when your BiS one is a raid drop the sim hasn't ranked
+  yet, so it no longer keeps a trinket the upgrade arrows say to replace.
 
 ## [0.16.0-beta] - 2026-12-11
 
