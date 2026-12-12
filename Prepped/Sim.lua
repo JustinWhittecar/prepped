@@ -558,6 +558,13 @@ function Sim.score(sim, best, weigh)
     local inv = offHand and 17 or SLOT[item.slot]
     if not inv then return 0 end
     local tid, target = best[inv], nil
+    -- A ring or trinket the sim ranked, where this slot's best is one it didn't (a raid drop off the reference set):
+    -- against the pair's other best if that one is ranked, as the tooltip's arrow measures it, so ranked items keep
+    -- the sim's order and aren't sorted by weights against the unranked one.
+    local p = PARTNER[inv]
+    if p and best[p] and not Sim.row(sim.run, inv, tid) and Sim.row(sim.run, inv, id) and Sim.row(sim.run, inv, best[p]) then
+      tid = best[p]
+    end
     if tid then target = { id = tid, points = weigh(tid, nil, inv == 17) }
     else target = { points = 0 } end -- an off hand beside a two-hander, or a slot the case leaves empty
     local v = Sim.versus(sim, inv, { id = id, points = weigh(id, item, offHand) }, target)

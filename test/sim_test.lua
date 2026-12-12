@@ -193,6 +193,15 @@ weights[701] = 8
 T.eq("score off hand against a two-hand best", S.score(sim, { [16] = 501 }, function(id) return weights[id] end)(701, { slot = "INVTYPE_HOLDABLE" }, true), 612)
 T.eq("score with no best item in the slot: weights over an empty slot", S.score(sim, {}, function(id) return weights[id] end)(999, HEAD), 645)
 T.eq("score unknown: nothing", S.score({ run = run }, best, function() return nil end)(999, HEAD), 0)
+-- A raid case's trinket the sim didn't rank (998, off the reference set) beside one it did (402): a ranked trinket
+-- reads its row against the ranked one, as the tooltip's arrow does, not weights against the unranked one. So Equip
+-- best keeps the sim's order between ranked trinkets (a weights favourite ranked last isn't kept over a better one).
+weights[998], weights[403] = 60, 70
+local raidTrinkets = S.score(sim, { [13] = 998, [14] = 402 }, function(id) return weights[id] end)
+local TRINKET = { slot = "INVTYPE_TRINKET" }
+T.eq("score ranked trinket beside an unranked raid BiS: its row", raidTrinkets(403, TRINKET), 585)
+T.eq("score the unranked raid BiS itself: the best set's", raidTrinkets(998, TRINKET), 600)
+T.eq("score an unranked trinket: weights against the raid BiS", raidTrinkets(997, TRINKET), 592.5)
 
 -- Enchant values (prepped-sim's enchants section): each enchant's DPS gain against no enchant in the slot, on the
 -- best set's item, best first; rings under 11. nil for a slot or enchant the sim didn't value.
