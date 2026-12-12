@@ -65,6 +65,8 @@ end
 -- steps: optional list of { label, gain, id?, spell?, inv?, kind?, chain? } with gain in score points (id: the
 -- item, if any; spell: an enchant's spell ID; inv + kind "gear"/"enchant": which slot it is for, so an enchant
 -- follows its slot's item; chain: a tier 0.5 piece's quest step, so the pieces come in chain order).
+Readiness.MIN_GAIN = 0.0005
+
 function Readiness.compute(parts, steps)
   local result, have, bis = {}, 0, 0
   for _, name in ipairs(PARTS) do
@@ -78,9 +80,13 @@ function Readiness.compute(parts, steps)
   if bis <= 0 then return result end -- nothing scored: no number at all
   result.pct = have / bis
 
+  -- A step that would read "+0.0%" (under 0.05% of readiness: capped hit can leave a swap almost nothing) is
+  -- hidden, unless it is a Tier 0.5 chain step (owner 2026-12-12).
   for i, s in ipairs(steps or {}) do
-    result.steps[i] = { label = s.label, gain = s.gain / bis, id = s.id, spell = s.spell, inv = s.inv, kind = s.kind,
-      chain = s.chain, points = s.gain, order = i }
+    if s.chain or s.gain / bis >= Readiness.MIN_GAIN then
+      result.steps[#result.steps + 1] = { label = s.label, gain = s.gain / bis, id = s.id, spell = s.spell, inv = s.inv,
+        kind = s.kind, chain = s.chain, points = s.gain, order = i }
+    end
   end
   table.sort(result.steps, ahead)
   for _, s in ipairs(result.steps) do s.points, s.order = nil, nil end

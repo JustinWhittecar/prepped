@@ -90,4 +90,17 @@ r = R.compute({
 T.eq("nothing scored -> no pct", r.pct, nil)
 T.eq("nothing scored -> no next step", r.next, nil)
 
+-- A step that would read "+0.0%" (under 0.05% of readiness) is hidden; a Tier 0.5 chain step stays.
+r = R.compute({
+  gear        = { have = 80, bis = 1000 },
+  enchants    = { have = 0,  bis = 0 },
+  consumables = { have = 0,  bis = 0 },
+}, {
+  { label = "Windreaver Greaves", gain = 0.4, kind = "gear", inv = 8 },
+  { label = "Gordok's Gloves", gain = 0.5, kind = "gear", inv = 10 },
+  { label = "Quest piece", gain = 0.1, kind = "gear", inv = 5, chain = 1 },
+})
+T.eq("+0.0% step hidden, 0.05% kept, chain kept", #r.steps, 2)
+for _, s in ipairs(r.steps) do T.eq("not the hidden step", s.label ~= "Windreaver Greaves", true) end
+
 T.done()
