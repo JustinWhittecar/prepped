@@ -664,6 +664,16 @@ local function hitCapFor(spec)
 end
 Core.hitCapFor = hitCapFor
 
+-- The hit of a list of entries ({ [inv] = { item } }: BiS, what you wear) against the spec's cap (HitCaps.outfit), or
+-- nil without one. Owner 2026-12-12: capped hit wherever Prepped scores gear by weights.
+local function hitOutfit(spec, ws, list)
+  local cap = hitCapFor(spec)
+  if not cap then return nil end
+  local slots = {}
+  for inv = 1, 18 do slots[inv] = list[inv] and list[inv].item end
+  return ns.HitCaps.outfit(cap, ws, slots)
+end
+
 local function bisOpts(spec, set)
   local f = ns.cdb.filters
   return {
@@ -869,7 +879,21 @@ function Core.pickChoices(spec, inv, n)
   -- With sim rankings: ordered by the sim, each with its difference from Prepped's BiS as the slot panel words it.
   local sim, weigh = simFor(spec, set), weigher(spec, set)
   if sim then opts.score = simScore(spec, set) end
-  for i, c in ipairs(ns.Bis.candidates(opts, inv)) do
+  local cands = ns.Bis.candidates(opts, inv)
+  -- Weights with a hit cap (prepped-sim#48): each item's hit on top of the rest of Prepped's BiS's, as the tooltip's
+  -- "% of BiS" prices it, and ordered by that.
+  local bisHit = not sim and hitOutfit(spec, set.ws, bisFor(spec, set, true))
+  if bisHit then
+    local capped = {}
+    for i, c in ipairs(cands) do
+      capped[i] = { id = c.id, item = c.item, filtered = c.filtered, tie = c.tie,
+        points = c.points + ns.HitCaps.inSlot(bisHit, inv, c.item) }
+    end
+    table.sort(capped, ns.Bis.byPoints)
+    cands = capped
+    if auto then top = top + ns.HitCaps.inSlot(bisHit, inv, auto.item) end
+  end
+  for i, c in ipairs(cands) do
     if i > (n or 15) then break end
     out[i] = { id = c.id, name = c.item.name or ("item " .. c.id), points = c.points, share = top > 0 and c.points / top or nil,
       filtered = c.filtered }
@@ -1021,6 +1045,10 @@ Core.SLOT_NAME = { [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", 
 
 -- Gear points against BiS, slot group by slot group (a worn item counts up to its BiS's points),
 -- and the to-dos: each BiS item you don't wear, with the points it would add.
+-- Hit caps (prepped-sim#48): item points count hit linearly, so each outfit's hit past the cap comes off once, what you
+-- wear its own (wornHit) and BiS its own (bisHit), and what you have never passes BiS. A to-do also gains the hit past
+-- the cap it frees in what you wear (HitCaps.swapGain), so it is what Prep % gains by it. A row's share prices both
+-- items' hit on top of the rest of BiS's (HitCaps.inSlot), as the tooltip's "% of BiS" does.
 local function gearPart(spec, set)
   local d = Core.data()
   local ws, bis = set.ws, bisFor(spec, set)
@@ -1032,6 +1060,8 @@ local function gearPart(spec, set)
     if inv == 17 and w.item then return points(w.id, ns.Score.inOffHand(w.item), ws) end
     return points(w.id, w.item, ws)
   end
+  local wornHit, bisHit = hitOutfit(spec, ws, worn), hitOutfit(spec, ws, bis)
+  local function freed(inv, b) return ns.HitCaps.swapGain(wornHit, inv, b.item) end
   -- A worn BiS item is done where BiS lists it; a copy worn elsewhere (a ring on the other finger) covers one more
   -- listing of it. So the same weapon twice in BiS, one copy worn, keeps the other hand's to-do (#102).
   local spare = {}
@@ -1049,7 +1079,8 @@ local function gearPart(spec, set)
   for inv = 1, 18 do
     local w = worn[inv]
     if w then
-      scored[inv] = { id = w.id, name = (w.item and w.item.name) or C_Item.GetItemNameByID(w.id), points = wp(inv), unread = w.unread }
+      scored[inv] = { id = w.id, name = (w.item and w.item.name) or C_Item.GetItemNameByID(w.id), points = wp(inv), unread = w.unread,
+        item = w.item }
     end
   end
   local have, max, todos, rows = 0, 0, {}, {}
@@ -1068,8 +1099,11 @@ local function gearPart(spec, set)
     if b then
       local h = math.min(wp(inv), b.points)
       have, max = have + h, max + b.points
-      rows[inv] = { bis = b, pct = b.points > 0 and h / b.points or 1 }
-      todo(b, b.points - h, inv)
+      local w = worn[inv]
+      local bp = b.points + ns.HitCaps.inSlot(bisHit, inv, b.item)
+      local share = math.min(wp(inv) + ns.HitCaps.inSlot(bisHit, inv, w and w.item), bp)
+      rows[inv] = { bis = b, pct = bp > 0 and math.max(share, 0) / bp or 1 }
+      todo(b, b.points - h + freed(inv, b), inv)
     end
   end
   for _, pair in ipairs(PAIRS) do
@@ -1078,17 +1112,18 @@ local function gearPart(spec, set)
     local h = math.min(wp(pair[1]) + wp(pair[2]), bp)
     have, max = have + h, max + bp
     local low = math.min(wp(pair[1]), wp(pair[2]))
-    for i, b in ipairs({ a, c }) do if b then todo(b, b.points - low, pair[1], pair[i]) end end
+    local lowInv = wp(pair[1]) <= wp(pair[2]) and pair[1] or pair[2] -- the one a BiS piece would replace
+    for i, b in ipairs({ a, c }) do if b then todo(b, b.points - low + freed(lowInv, b), pair[1], pair[i]) end end
   end
   local b16, b17 = bis[16], bis[17]
   local bw = (b16 and b16.points or 0) + (b17 and b17.points or 0)
   local hw = math.min(wp(16) + wp(17), bw)
   have, max = have + hw, max + bw
   if b16 and not b17 then
-    todo(b16, bw - hw, 16)
+    todo(b16, bw - hw + freed(16, b16), 16)
   else
-    if b16 then todo(b16, b16.points - math.min(wp(16), b16.points), 16) end
-    if b17 then todo(b17, b17.points - math.min(wp(17), b17.points), 17) end
+    if b16 then todo(b16, b16.points - math.min(wp(16), b16.points) + freed(16, b16), 16) end
+    if b17 then todo(b17, b17.points - math.min(wp(17), b17.points) + freed(17, b17), 17) end
   end
   -- Set bonuses: BiS's count toward the maximum, the pieces you wear toward what you have.
   local sets = setsFor(set)
@@ -1098,7 +1133,18 @@ local function gearPart(spec, set)
     have = have + math.min(ns.Bis.setBonusAt(sets[setID], n), s.points)
     max = max + s.points
   end
-  return { have = have, bis = max }, todos, rows, worn, scored -- scored: each worn slot's {id, name, points, unread} (slot panel, sheet sync)
+  have, max = have + ns.HitCaps.loss(wornHit), max + ns.HitCaps.loss(bisHit)
+  have = math.min(have, max)
+  -- A slot panel row's hit (SlotPanel.build): its target's and the worn item's (both hands in a two-hander's row) on top
+  -- of the rest of BiS's, and what equipping the target frees in what you wear. nil without a cap.
+  local function hitRow(inv, target, twoHandRow)
+    if not (wornHit and bisHit) then return nil end
+    local w, o = worn[inv], twoHandRow and worn[17]
+    return { target = ns.HitCaps.inSlot(bisHit, inv, target.item),
+      worn = ns.HitCaps.inSlot(bisHit, inv, w and w.item) + (o and ns.HitCaps.inSlot(bisHit, 17, o.item) or 0),
+      gain = ns.HitCaps.swapGain(wornHit, inv, target.item) }
+  end
+  return { have = have, bis = max }, todos, rows, worn, scored, hitRow -- scored: each worn slot's {id, name, points, unread, item} (slot panel, sheet sync)
 end
 
 -- Enchants ----------------------------------------------------------------------------------------------
@@ -1484,14 +1530,30 @@ function Core.specContext(spec, choice, pkey, setName)
     sets = setsFor(set), bisSets = bis.sets or {}, excluded = ns.Spec.gearRule(spec, token), sim = simFor(spec, set),
     dualWield = ns.Spec.canDualWield(spec, token, knows(674), LEVEL, LEVEL), mainDagger = mainDagger(spec) }
   ctx.excluded = excludedLocs(spec) -- the gear rule's and the hands the class can't fill
+  -- Hit caps (prepped-sim#48): BiS's hit and what you wear (the setup's set), for an item's capped worth (ctx.hit); with
+  -- sim rankings, the weight points the estimates read (Core.weigher: hit capped against the sim's best set).
+  local bisHit, wornHit = hitOutfit(spec, set.ws, bis), hitOutfit(spec, set.ws, worn)
+  local weigh = ctx.sim and weigher(spec, set) or nil
+  ctx.bisHit, ctx.weigh = {}, weigh
+  if weigh then ctx.simBis, ctx.simWorn = {}, {} end
   for inv = 1, 18 do
-    if bis[inv] then ctx.bis[inv], ctx.bisIDs[inv] = bis[inv].points, bis[inv].id end
+    if bis[inv] then
+      ctx.bis[inv], ctx.bisIDs[inv] = bis[inv].points, bis[inv].id
+      ctx.bisHit[inv] = ns.HitCaps.inSlot(bisHit, inv, bis[inv].item)
+      if weigh then ctx.simBis[inv] = weigh(bis[inv].id, bis[inv].item, inv == 17) end
+    end
     local w = worn[inv]
     if w then
       ctx.wornIDs[inv] = w.id
       ctx.worn[inv] = (inv == 17 and w.item) and points(w.id, ns.Score.inOffHand(w.item), set.ws) or points(w.id, w.item, set.ws)
+      if weigh then ctx.simWorn[inv] = w.item and weigh(w.id, w.item, inv == 17) or 0 end
       if inv == 16 and w.item and w.item.slot == "INVTYPE_2HWEAPON" then ctx.wornTwoHand = true end
     end
+  end
+  -- An item's hit in a slot: on top of the rest of BiS's (bis, for "% of BiS"), and the hit past the cap putting it on
+  -- frees in what you wear (worn, for the gain). Both 0 without a cap.
+  function ctx.hit(inv, item)
+    return ns.HitCaps.inSlot(bisHit, inv, item), ns.HitCaps.swapGain(wornHit, inv, item)
   end
   -- An item as the spec scores it: SimGear's record, or the game's stats for a random-suffix roll or an
   -- item SimGear lacks (as worn items are read). nil when there is nothing to read.
@@ -1593,7 +1655,7 @@ function Core.compute()
   else
     state.badge = estimated or "SimGear live"
   end
-  local gear, gearTodos, rows, worn, scored = gearPart(spec, set)
+  local gear, gearTodos, rows, worn, scored, hitRow = gearPart(spec, set)
   -- Below 60: the level-60 targets to collect, with no readiness, gains or buff bar (#73).
   if level < LEVEL then
     view.rows, view.set = rows, set
@@ -1612,7 +1674,8 @@ function Core.compute()
   view.consumableRows, view.classBuffs = plan.rows, plan.classBuffs
   view.readiness, view.rows, view.set = r, rows, set
   view.slotData = { bis = bisFor(spec, set), auto = bisFor(spec, set, true), worn = scored, total = gear.bis + ench.bis + plan.bis, bop = d.profTagged,
-    sim = simFor(spec, set), simSetAside = set.simSetAside, simMissing = set.simMissing }
+    sim = simFor(spec, set), simSetAside = set.simSetAside, simMissing = set.simMissing, hitRow = hitRow,
+    weigh = set.sim and weigher(spec, set) or nil }
   -- Buffs up right now: the Raid now score inside a raid, and the buff bar wherever it shows.
   if inRaid or inDungeon or ns.db.buffBar == "always" then
     local raidPlan, raidShown = consumablePlan(spec, set, true)

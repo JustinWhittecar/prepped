@@ -74,11 +74,13 @@ function IT.evaluate(spec, id, link, lines, choice, pkey, setName)
   for _, pl in ipairs(places) do if ctx.wornIDs[pl.inv] == id then worn = true end end
   for _, pl in ipairs(places) do
     pl.points = ctx.points(id, item, pl.offHand)
+    pl.bisHit, pl.wornHit = ctx.hit(pl.inv, item) -- hit caps (prepped-sim#48)
+    if ctx.weigh then pl.simPoints = ctx.weigh(id, item, pl.offHand) end
     pl.worn = worn
     pl.setGain = setGain(ctx, id, pl.inv, pl.twoHand)
   end
   return TT.evaluate({ id = id, bisIDs = ctx.bisIDs, places = places, bis = ctx.bis, worn = ctx.worn, wornTwoHand = ctx.wornTwoHand, total = ctx.total,
-    sim = ctx.sim, wornIDs = ctx.wornIDs }) or SKIP
+    sim = ctx.sim, wornIDs = ctx.wornIDs, bisHit = ctx.bisHit, simBis = ctx.simBis, simWorn = ctx.simWorn }) or SKIP
 end
 
 -- An item's result for a spec, kept until the next recompute. Bag icons ask without the tooltip's

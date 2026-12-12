@@ -210,4 +210,24 @@ T.eq("in your bank", TT.ownedLine("bank"), "In your bank")
 T.eq("worn: the Prepped line already says so", TT.ownedLine("worn"), nil)
 T.eq("not owned: no line", TT.ownedLine(nil), nil)
 
+-- Hit caps (prepped-sim#48): a place's bisHit (the item's hit on top of the rest of BiS's, beyond its linear points)
+-- and opts.bisHit (BiS's own) price "% of BiS"; its wornHit (the hit past the cap the swap frees in what you wear) joins
+-- the readiness gain. Shoulders worth 44 linear, 4 of it hit past the cap in BiS; BiS's shoulders 40, no hit.
+local capped = TT.evaluate({ places = { { inv = 3, points = 44, bisHit = -4, wornHit = 2 } }, bis = { [3] = 40 }, worn = { [3] = 30 },
+  bisHit = { [3] = 0 }, total = 100 })
+T.near("capped: % of BiS on capped points", capped.pct, 40 / 40)
+T.near("capped: the gain adds the hit it frees", capped.gain, (40 - 30 + 2) / 100)
+local hitBis = TT.evaluate({ places = { { inv = 3, points = 40 } }, bis = { [3] = 44 }, worn = {}, bisHit = { [3] = -4 }, total = 100 })
+T.near("capped: BiS's own hit past the cap lowers its bar", hitBis.pct, 1)
+local pair = TT.evaluate({ places = { { inv = 11, points = 30, bisHit = -3 }, { inv = 12, points = 30, bisHit = -3 } },
+  bis = { [11] = 30, [12] = 28 }, worn = {}, bisHit = { [11] = 0, [12] = -1 }, total = 100 })
+T.near("capped pair: against the weaker capped BiS ring", pair.pct, 27 / 27)
+local twoHand = TT.evaluate({ places = { { inv = 16, twoHand = true, points = 100, bisHit = -10 } }, bis = { [16] = 90 }, worn = {},
+  bisHit = { [16] = 0 }, total = 100 })
+T.near("capped two-hander", twoHand.pct, 1)
+-- Sim estimates read their own weight points (Core.weigher's): simPoints, simBis and simWorn in place of the weights'.
+r = simEval(999, 50, nil, 0, { places = { { inv = 1, points = 50, simPoints = 36 } }, simBis = { [1] = 40 }, simWorn = {} })
+local plainEst = simEval(999, 36, nil, 0)
+T.near("sim estimate on simPoints and simBis", r.diff, plainEst.diff)
+
 T.done()

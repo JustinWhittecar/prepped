@@ -33,55 +33,64 @@ local function n(v) return v or 0 end
 
 -- What one place is worth against BiS: { pct, delta } in the spec's points, or nil with no BiS there.
 -- opts.bis and opts.worn are points per inventory slot; wornTwoHand says slot 16 holds a two-hander.
+-- Hit caps (prepped-sim#48): "% of BiS" prices the item's hit and BiS's on top of the rest of BiS's (pl.bisHit and
+-- opts.bisHit, per slot: what that hit is worth beyond its linear points), and the gain adds the hit past the cap the
+-- swap frees in what you wear (pl.wornHit), as the gear to-dos count it. All 0 without a cap.
 local function place(opts, pl)
   local bis, worn, inv = opts.bis, opts.worn, pl.inv
-  local p = pl.points
+  local bh = opts.bisHit or {}
+  local p, share, freed = pl.points, pl.points + n(pl.bisHit), n(pl.wornHit)
+  local function capped(i) return bis[i] and bis[i] + n(bh[i]) end -- BiS's points there, its hit capped
   if inv == 16 or inv == 17 then
     local bw = n(bis[16]) + n(bis[17])
     if bw <= 0 then return nil end
     local ref
-    if pl.twoHand then ref = bw
-    elseif inv == 17 and n(bis[17]) > 0 then ref = bis[17]
-    else ref = n(bis[16]) end -- a one-hander against a two-hand BiS: against the two-hander
+    if pl.twoHand then ref = n(capped(16)) + n(capped(17))
+    elseif inv == 17 and n(bis[17]) > 0 then ref = capped(17)
+    else ref = n(capped(16)) end -- a one-hander against a two-hand BiS: against the two-hander
     local new
     if pl.twoHand then new = p
     elseif opts.wornTwoHand then new = p -- either hand displaces the worn two-hander
     else new = p + n(worn[inv == 16 and 17 or 16]) end
     local old = n(worn[16]) + n(worn[17])
-    return ref > 0 and p / ref or nil, math.min(new, bw) - math.min(old, bw)
+    return ref > 0 and share / ref or nil, math.min(new, bw) - math.min(old, bw) + freed
   end
   local other = PARTNER[inv]
   if other then
     local a, b = bis[inv], bis[other]
     if not (a or b) then return nil end
     local bp = n(a) + n(b)
+    local ca, cb = capped(inv), capped(other)
     -- The weaker BiS piece is the bar an item has to reach to belong in the pair.
-    local ref = (a and b) and math.min(a, b) or (a or b)
+    local ref = (a and b) and math.min(ca, cb) or (ca or cb)
     -- A BiS piece itself is measured against its own points.
     local ids = opts.bisIDs or {}
-    if opts.id and ids[inv] == opts.id then ref = n(a) elseif opts.id and ids[other] == opts.id then ref = n(b) end
+    if opts.id and ids[inv] == opts.id then ref = n(ca) elseif opts.id and ids[other] == opts.id then ref = n(cb) end
     local old = n(worn[inv]) + n(worn[other])
-    return ref > 0 and p / ref or nil, math.min(p + n(worn[other]), bp) - math.min(old, bp)
+    return ref > 0 and share / ref or nil, math.min(p + n(worn[other]), bp) - math.min(old, bp) + freed
   end
   local b = bis[inv]
   if not b then return nil end
-  return b > 0 and p / b or nil, math.min(p, b) - math.min(n(worn[inv]), b)
+  local ref = capped(inv)
+  return ref > 0 and share / ref or nil, math.min(p, b) - math.min(n(worn[inv]), b) + freed
 end
 
 -- With sim rankings: one place against its BiS ({ diff, tie, estimated } from Sim.versus) and the DPS gained over
 -- the item worn there (a tie counts as the best set's own: 0). nil with no BiS there or nothing to compare.
+-- The weight points estimates read: opts.simBis, opts.simWorn and pl.simPoints (Core.weigher's: hit capped against the
+-- sim's best set) when given, else the weights' own.
 local function simPlace(opts, pl)
-  local bis, ids, inv = opts.bis, opts.bisIDs or {}, pl.inv
-  local wornIDs = opts.wornIDs or {}
+  local bis, ids, inv = opts.simBis or opts.bis, opts.bisIDs or {}, pl.inv
+  local wornIDs, worn = opts.wornIDs or {}, opts.simWorn or opts.worn
   local tid, tpts = ids[inv], bis[inv]
   if inv == 17 and not tid then tid, tpts = ids[16], bis[16] end -- an off hand against a two-hand BiS
   if pl.twoHand and ids[17] then tpts = n(bis[16]) + n(bis[17]) end
   if not tid then return nil end
   local target = { id = tid, points = n(tpts) }
   local ref = ns.Sim.slotRef(opts.sim, target.points)
-  local v = ns.Sim.versus(opts.sim, inv, { id = opts.id, points = pl.points }, target)
+  local v = ns.Sim.versus(opts.sim, inv, { id = opts.id, points = pl.simPoints or pl.points }, target)
   if not v then return nil end
-  local wornPts = pl.twoHand and (n(opts.worn[16]) + n(opts.worn[17])) or n(opts.worn[inv])
+  local wornPts = pl.twoHand and (n(worn[16]) + n(worn[17])) or n(worn[inv])
   local wv = ns.Sim.versus(opts.sim, inv, { id = wornIDs[inv], points = wornPts }, target)
   local function eff(x) return x.tie and 0 or x.diff end
   -- A tank's item under the threat floor (Sim.versus): never an upgrade; anything ranked over a worn one under it

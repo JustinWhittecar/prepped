@@ -113,4 +113,41 @@ T.eq("two-hander past a hard cap: the plain one", bis[16].id, 602)
 bis = B.pick({ items = items, weightSet = MELEE })
 T.eq("no cap: no hit record", bis.hit, nil)
 
+-- One item against an outfit's hit (HitCaps.outfit, prepped-sim#48: capped hit wherever weights score gear). An item's
+-- hit counts on top of the rest of the outfit's (the slots it empties taken off): HitCaps.inSlot is what its hit is
+-- worth beyond weight x hit there, HitCaps.swapGain what swapping it in changes the outfit's loss to the cap by.
+local outfit = H.outfit(HARD8, MELEE, { [1] = items[101], [3] = items[201], [7] = items[301] }) -- 4 + 3 + 3 = 10%
+T.near("outfit: its gear hit", outfit.total, 10)
+T.near("outfit: its loss, 2% past a hard 8", H.loss(outfit), -20)
+-- The hit shoulders in their own slot: the rest wears 7%, so 1 of its 3% counts and 2% is lost.
+T.near("inSlot: the outfit's own item, its hit past the cap", H.inSlot(outfit, 3, items[201]), -20)
+-- A plain item has no hit to lose.
+T.near("inSlot: no hit, no loss", H.inSlot(outfit, 3, items[202]), 0)
+-- Swapping the plain shoulders in: the outfit drops to 7%, under the cap, so the 20 points lost to it come back.
+T.near("swapGain: freeing hit past the cap", H.swapGain(outfit, 3, items[202]), 20)
+-- Another 4% hit head in place of the hit head: nothing moves.
+T.near("swapGain: same hit, no change", H.swapGain(outfit, 1, items[101]), 0)
+-- An empty slot: the item adds its hit on top of all 10%.
+T.near("swapGain: into an empty slot, all of it past the cap", H.swapGain(outfit, 15, item("INVTYPE_CLOAK", { MeleeHit = 1 })), -10)
+-- Under the cap nothing changes: an outfit at 7% takes a 1% item in full.
+local under = H.outfit(HARD8, MELEE, { [1] = items[101], [7] = items[301] })
+T.near("under the cap: no loss", H.loss(under), 0)
+T.near("under the cap: an item up to the cap counts in full", H.inSlot(under, 15, item("INVTYPE_CLOAK", { MeleeHit = 1 })), 0)
+-- Weapons: a two-hander empties both hands and puts the two-hand breaks in force; an off hand empties a two-hander.
+local dual = H.outfit(FURY, MELEE, { [7] = item("INVTYPE_LEGS", { MeleeHit = 8 }),
+  [16] = item("INVTYPE_WEAPON", { MeleeHit = 1 }), [17] = item("INVTYPE_WEAPON", { MeleeHit = 1 }) })
+T.near("dual wield: 10% at the past share past 8", H.loss(dual), -2 * 10 * (1 - 0.3373))
+T.near("a two-hander with 1% hit: both hands' hit off, hard cap", H.swapGain(dual, 16, item("INVTYPE_2HWEAPON", { MeleeHit = 1 })),
+  -10 - H.loss(dual))
+local twoHanded = H.outfit(FURY, MELEE, { [7] = item("INVTYPE_LEGS", { MeleeHit = 8 }), [16] = item("INVTYPE_2HWEAPON", { MeleeHit = 2 }) })
+T.near("two-hander: hard cap", H.loss(twoHanded), -20)
+T.near("an off hand displaces the two-hander: its 2% off, the past share back", H.swapGain(twoHanded, 17, item("INVTYPE_WEAPON", { MeleeHit = 1 })),
+  -1 * 10 * (1 - 0.3373) + 20)
+-- No cap, or a set without a hit weight: no outfit, and every figure is 0.
+T.eq("no cap: no outfit", H.outfit(nil, MELEE, {}), nil)
+T.eq("no hit weight: no outfit", H.outfit(HARD8, { weights = { Strength = 1 }, source = {} }, {}), nil)
+T.eq("no outfit: no loss", H.loss(nil), 0)
+T.eq("no outfit: inSlot 0", H.inSlot(nil, 3, items[201]), 0)
+T.eq("no outfit: swapGain 0", H.swapGain(nil, 3, items[201]), 0)
+
 T.done()

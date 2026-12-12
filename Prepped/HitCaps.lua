@@ -90,3 +90,54 @@ function HitCaps.need(hit, twoHand)
   local caps = hit and breaksOf(hit, twoHand)
   return caps and caps[1] - (hit.base or 0) or nil
 end
+
+-- One item against an outfit's hit (owner 2026-12-12: capped hit wherever Prepped scores gear by weights). An item's hit
+-- counts on top of the rest of the outfit's hit, the slots it empties taken off, as Bis.pick's cap pass prices a swap.
+-- The outfit: { [inv] = item record } (SimGear's, or a worn item's read stats). nil without a cap the set prices.
+function HitCaps.outfit(hit, weightSet, slots)
+  local key = HitCaps.key(hit)
+  if not (key and HitCaps.pools(hit, weightSet)) then return nil end
+  local o = { key = key, ws = weightSet, at = {}, total = 0,
+    pools = { [true] = HitCaps.pools(hit, weightSet, true), [false] = HitCaps.pools(hit, weightSet, false) } }
+  for inv = 1, 18 do
+    local h = slots[inv] and HitCaps.hitOf(slots[inv], key, weightSet) or 0
+    o.at[inv], o.total = h, o.total + h
+  end
+  o.twoHand = slots[16] ~= nil and slots[16].slot == "INVTYPE_2HWEAPON"
+  return o
+end
+
+local function corr(o, twoHand, gear) return HitCaps.correction(o.pools[twoHand], o.key, o.ws, gear) end
+
+-- What the outfit's gear hit loses to the cap (0 or less).
+function HitCaps.loss(o) return o and corr(o, o.twoHand, o.total) or 0 end
+
+-- Putting item in slot inv: the rest of the outfit's hit (the slots it empties off: both hands for a two-hander, the
+-- two-hander for an off hand), whether a two-hander is in the main hand after, and the item's own hit.
+local function swap(o, inv, item)
+  local rest, twoHand = o.total - o.at[inv], o.twoHand
+  if inv == 16 then
+    twoHand = item ~= nil and item.slot == "INVTYPE_2HWEAPON"
+    if twoHand then rest = rest - o.at[17] end
+  elseif inv == 17 then
+    if o.twoHand then rest = rest - o.at[16] end
+    twoHand = false
+  end
+  return rest, twoHand, item and HitCaps.hitOf(item, o.key, o.ws) or 0
+end
+
+-- What item's hit is worth in slot inv beyond the linear weight x hit, on top of the rest of the outfit's (0 or less).
+-- For the outfit's own item there, its part of the outfit's loss. 0 without an outfit.
+function HitCaps.inSlot(o, inv, item)
+  if not o then return 0 end
+  local rest, twoHand, h = swap(o, inv, item)
+  return corr(o, twoHand, rest + h) - corr(o, twoHand, rest)
+end
+
+-- Swapping item into slot inv: how much less the outfit then loses to the cap (negative when it adds hit past it).
+-- 0 without an outfit.
+function HitCaps.swapGain(o, inv, item)
+  if not o then return 0 end
+  local rest, twoHand, h = swap(o, inv, item)
+  return corr(o, twoHand, rest + h) - HitCaps.loss(o)
+end
