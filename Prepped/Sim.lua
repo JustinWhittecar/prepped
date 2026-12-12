@@ -366,16 +366,28 @@ function Sim.withNear(best, alt, items)
 end
 
 -- DPS per weight point: the slope through 0 of each ranked row's DPS difference against its weight points
--- less its slot's best item's (the row at 0). pointsOf(inv, id): an item's weight points, or nil. nil when
--- nothing can be measured.
-function Sim.perPoint(run, pointsOf)
+-- less its slot's best item's (the row at 0). pointsOf(inv, id): an item's weight points, or nil. A main hand row is
+-- a whole weapon setup (its off hand in the 4th field, none for a two-hander), raced against the best set's setup, so
+-- its points are the setup's: setupOf(main, off) when given (off nil: no off hand), else the main hand's points plus
+-- the off hand's. nil when nothing can be measured.
+function Sim.perPoint(run, pointsOf, setupOf)
+  setupOf = setupOf or function(main, off)
+    local m = pointsOf(16, main)
+    if off == nil then return m end
+    local o = pointsOf(17, off)
+    return m and o and m + o or nil
+  end
+  local function pts(inv, row)
+    if inv == 16 then return setupOf(row[1], row[4]) end
+    return pointsOf(inv, row[1])
+  end
   local sxy, sxx = 0, 0
   for inv, list in pairs(run.slots or {}) do
     local base
-    for _, row in ipairs(list) do if row[2] == 0 then base = pointsOf(inv, row[1]); if base then break end end end
+    for _, row in ipairs(list) do if row[2] == 0 then base = pts(inv, row); if base then break end end end
     if base then
       for _, row in ipairs(list) do
-        local p = pointsOf(inv, row[1])
+        local p = pts(inv, row)
         if p then
           local x = p - base
           sxy, sxx = sxy + x * row[2], sxx + x * x

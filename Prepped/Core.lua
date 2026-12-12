@@ -738,15 +738,23 @@ end
 -- or not. With a hit cap (hitCapFor) the item's hit counts as it would in the filter case's best set, the set the sim's
 -- rows race against: its hit on top of the rest of that set's (the slot's own item taken off), capped, so a plain-stat
 -- item the sim didn't rank is estimated with its hit past the cap worth what the cap leaves it.
-local function weigher(spec, set)
+-- The filter case's best set and its hit, for the hit-capped weighers: { items, hit, key, best, total (the best set's
+-- gear hit), pools (its cap's, for its own main hand) }; pools nil without a cap or a case.
+local function hitBase(spec, set)
   local items = itemsFor(spec)
   local hit, case = hitCapFor(spec), set.sim and ns.Sim.case(set.sim, ns.cdb.filters)
-  local key, pools, total, best = ns.HitCaps.key(hit), nil, 0, case and case.best
-  if key and best then
-    local main = items[best[16]]
-    pools = ns.HitCaps.pools(hit, set.ws, main ~= nil and main.slot == "INVTYPE_2HWEAPON")
-    for _, id in pairs(best) do total = total + ns.HitCaps.hitOf(items[id], key, set.ws) end
+  local b = { items = items, hit = hit, key = ns.HitCaps.key(hit), total = 0, best = case and case.best }
+  if b.key and b.best then
+    local main = items[b.best[16]]
+    b.pools = ns.HitCaps.pools(hit, set.ws, main ~= nil and main.slot == "INVTYPE_2HWEAPON")
+    for _, id in pairs(b.best) do b.total = b.total + ns.HitCaps.hitOf(items[id], b.key, set.ws) end
   end
+  return b
+end
+
+local function weigher(spec, set)
+  local h = hitBase(spec, set)
+  local items, key, pools, total, best = h.items, h.key, h.pools, h.total, h.best
   return function(id, item, offHand)
     item = item or items[id]
     if not item then return nil end
@@ -762,6 +770,29 @@ local function weigher(spec, set)
 end
 Core.weigher = weigher
 
+-- Sim.perPoint's setupOf: a whole weapon setup's weight points (main hand plus off hand, offID nil for none), nil when
+-- either is unknown. With a hit cap, as weigher counts one item's: the setup's hit on top of the rest of the case's
+-- best set (both hands taken off), capped under the setup's own breaks (a two-hander's where it is one), less what
+-- that rest's hit is worth under the best set's, so setups compare on one scale.
+local function setupWeigher(spec, set)
+  local h = hitBase(spec, set)
+  local items, key, pools, best = h.items, h.key, h.pools, h.best
+  return function(mainID, offID)
+    local main, off = items[mainID], offID and items[offID]
+    if not main or (offID and not off) then return nil end
+    local p = points(mainID, main, set.ws) + (off and points(offID, ns.Score.inOffHand(off), set.ws) or 0)
+    if pools then
+      local hitOf = function(item) return ns.HitCaps.hitOf(item, key, set.ws) end
+      local rest = h.total - hitOf(items[best[16]]) - hitOf(items[best[17]])
+      local own = ns.HitCaps.pools(h.hit, set.ws, main.slot == "INVTYPE_2HWEAPON")
+      p = p + ns.HitCaps.correction(own, key, set.ws, rest + hitOf(main) + hitOf(off))
+        - ns.HitCaps.correction(pools, key, set.ws, rest)
+    end
+    return p
+  end
+end
+Core.setupWeigher = setupWeigher
+
 -- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
 -- point, for items the sim didn't rank) }, or nil without them. With a near tie in force (it is in BiS),
 -- also near (Sim.near's alternative) and best (the filter case's best set), for Sim.versus.
@@ -773,7 +804,7 @@ local function simFor(spec, set)
     set.simInfo = { run = set.sim, perPoint = ns.Sim.perPoint(set.sim, function(inv, id)
       if not items[id] then return nil end
       return weigh(id, nil, inv == 17)
-    end) }
+    end, setupWeigher(spec, set)) }
   end
   local near, case = nearFor(set)
   if not near then return set.simInfo end

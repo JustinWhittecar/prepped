@@ -88,6 +88,19 @@ local plain = run.cases[1].best[5] -- the best chest has no hit: no change
 T.near("estimate: an item without hit is unchanged", Core.weigher(SPEC, set)(plain), (function()
   run.hit = nil; Core.changed(true); local v = Core.weigher(SPEC, Core.weightSetFor(SPEC))(plain); run.hit = FURY_HIT; Core.changed(true); return v end)(), 1e-9)
 
+-- Sim.perPoint's setupOf: a main hand row's whole weapon setup. Without a cap, the main hand's points plus the off
+-- hand's; with one, the setup's hit counts on top of the rest of the best set (both hands off), so it isn't the sum.
+local best = run.cases[1].best
+local sumOf = function(s) local wf = Core.weigher(SPEC, s); return wf(best[16]) + wf(best[17], nil, true) end
+run.hit = nil
+Core.changed(true)
+set = Core.weightSetFor(SPEC)
+T.near("setup: no cap, main plus off hand", Core.setupWeigher(SPEC, set)(best[16], best[17]), sumOf(set), 1e-9)
+T.near("setup: a two-hander alone", Core.setupWeigher(SPEC, set)(12592), Core.weigher(SPEC, set)(12592), 1e-9)
+T.eq("setup: an unknown off hand", Core.setupWeigher(SPEC, set)(best[16], 999999), nil)
+run.hit = FURY_HIT
+Core.changed(true)
+
 -- The raid case's own rows: read while the raid case is in force; the reference's otherwise.
 run.hit = nil
 local raidCase
