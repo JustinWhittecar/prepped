@@ -143,7 +143,10 @@ local function simCompare(r, sim, inv, target, w, wornPts)
 end
 
 -- bop: { [id] = true } for crafts bound on pickup, or nil when unknown.
-local function row(inv, target, wornPts, w, total, auto, bop, sim)
+-- hit (slotData.hitRow, with a hit cap): { target, worn } (each item's hit on top of the rest of BiS's, beyond its
+-- linear points) for the share, and gain (the hit past the cap equipping the target frees in what you wear), so the
+-- row's gain is the gear to-do's. simPts: { target, worn } weight points for the sim's estimates (Core.weigher).
+local function row(inv, target, wornPts, w, total, auto, bop, sim, hit, simPts)
   local r = { inv = inv, label = SlotPanel.LABEL[inv], gainText = "", pctText = "" }
   if w then r.wornID, r.wornName, r.unread = w.id, w.name, w.unread end
   if not target then
@@ -160,19 +163,21 @@ local function row(inv, target, wornPts, w, total, auto, bop, sim)
     r.pctText = NOT_SCORED
     return r
   end
+  local simTarget = simPts and { id = target.id, points = simPts.target } or target
+  local simWorn = simPts and simPts.worn or wornPts
   -- A target that scores nothing for the spec gives no share to show.
   if target.points <= 0 then
-    if sim then simCompare(r, sim, inv, target, w, wornPts) end
+    if sim then simCompare(r, sim, inv, simTarget, w, simWorn) end
     return r
   end
-  local have = math.min(wornPts, target.points)
-  r.pct = have / target.points
+  local tp, wp = target.points + (hit and hit.target or 0), wornPts + (hit and hit.worn or 0)
+  r.pct = tp > 0 and math.max(math.min(wp, tp), 0) / tp or 1
   r.pctText = pct(r.pct)
   if total and total > 0 then
-    r.gain = (target.points - have) / total
+    r.gain = math.max(target.points - math.min(wornPts, target.points) + (hit and hit.gain or 0), 0) / total
     r.gainText = gainText(r.gain)
   end
-  if sim then simCompare(r, sim, inv, target, w, wornPts) end
+  if sim then simCompare(r, sim, inv, simTarget, w, simWorn) end
   return r
 end
 
@@ -208,6 +213,16 @@ function SlotPanel.build(view)
   local sim, rowTotal = not preraid and sd.sim or nil, not preraid and total or nil
   local places, faction = sd.places or {}, sd.faction or state.faction
   local function pts(inv) return worn[inv] and worn[inv].points or 0 end
+  -- With a hit cap: each row's hit (Core's hitRow), and with sim rankings the estimates' weight points (sd.weigh).
+  local function hitOf(inv, target, twoHandRow) return sd.hitRow and target and sd.hitRow(inv, target, twoHandRow) or nil end
+  local function simPtsOf(inv, target, twoHandRow)
+    if not (sd.weigh and target and sim) then return nil end
+    local function wp(i)
+      local w = worn[i]
+      return w and not w.unread and sd.weigh(w.id, w.item, i == 17) or 0
+    end
+    return { target = sd.weigh(target.id, target.item, inv == 17) or 0, worn = wp(inv) + (twoHandRow and wp(17) or 0) }
+  end
   local targets = {}
   for _, inv in ipairs({ 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18 }) do targets[inv] = bis[inv] end
   for inv, b in pairs(pairTargets(11, 12, bis, worn)) do targets[inv] = b end
@@ -218,13 +233,15 @@ function SlotPanel.build(view)
     local r
     if inv == 16 and twoHand then
       -- Against a two-hander, both worn hands count (as the gear score counts them).
-      r = row(inv, targets[16], pts(16) + pts(17), worn[16], rowTotal, auto[16], sd.bop, sim)
+      r = row(inv, targets[16], pts(16) + pts(17), worn[16], rowTotal, auto[16], sd.bop, sim, hitOf(16, targets[16], true),
+        simPtsOf(16, targets[16], true))
       if worn[17] and worn[17].unread then r.unread, r.pct, r.pctText, r.gain, r.gainText = true, nil, NOT_SCORED, nil, "" end
     elseif inv == 17 and twoHand then
       r = row(inv, nil, 0, worn[17], rowTotal)
       r.pctText, r.bisText = "", "Two-hander: see main hand"
     else
-      r = row(inv, targets[inv], pts(inv), worn[inv], rowTotal, SlotPanel.pairedFor(auto, worn, inv), sd.bop, sim)
+      r = row(inv, targets[inv], pts(inv), worn[inv], rowTotal, SlotPanel.pairedFor(auto, worn, inv), sd.bop, sim,
+        hitOf(inv, targets[inv]), simPtsOf(inv, targets[inv]))
     end
     out.rows[#out.rows + 1] = r
   end

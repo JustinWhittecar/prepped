@@ -330,6 +330,153 @@ local function applyPacks(bis, ranked, opts)
   recordSets(bis, sets, ids)
 end
 
+-- Hit caps (prepped-sim#48, HitCaps.lua): opts.hitCap, the spec's cap from its sim run. Item points count hit
+-- linearly, so per-slot picks stack it past the cap; this pass swaps single items (and the weapons) while the whole
+-- outfit gains: item points, every set's bonus and the cap's correction for the outfit's gear hit. Only swaps that
+-- change the outfit's hit are tried, and only while it is past the first breakpoint. Each round makes
+-- the one swap that gains most, so trading one big hit item beats two small trades. Your picks and the sim's slots
+-- (locked) stay, their hit counted. A tier 0.5 piece never joins a second pack of its quest. Records
+-- bis.hit = { gear, base, need, cap } (need: the cap the gear needs, caps[1] - base, in force for the weapons).
+local function applyHitCap(bis, ranked, weapons, opts)
+  local hit = opts.hitCap
+  local ws = opts.weightSet
+  local key = ns.HitCaps.key(hit)
+  if not (key and ns.HitCaps.pools(hit, ws)) then return end
+  local sets, ids = opts.sets, setIDs(opts.sets)
+  local function h(c) return c and ns.HitCaps.hitOf(c.item, key, ws) or 0 end
+  local function twoHanded(b) return b[16] ~= nil and b[16].item.slot == "INVTYPE_2HWEAPON" end
+  local function gearHit(b)
+    local t = 0
+    for slot = 1, 18 do t = t + h(b[slot]) end
+    return t
+  end
+  -- The quest whose other pack a piece would join, if any (applyPacks' rule).
+  local function packClash(b, slot, c)
+    local quest, pack = Bis.packOf(c.item)
+    if not quest then return false end
+    for s = 1, 18 do
+      local o = s ~= slot and b[s]
+      if o then
+        local q, p = Bis.packOf(o.item)
+        if q == quest and p ~= pack then return true end
+      end
+    end
+    return false
+  end
+  local function free(slot) local b = bis[slot]; return not (b and b.locked) end
+  -- The most a piece can add through set bonuses: every bonus of every set it is in.
+  local slack = {}
+  for _, setID in ipairs(ids) do
+    local all = Bis.setBonusAt(sets[setID], math.huge)
+    for id in pairs(sets[setID].items) do slack[id] = (slack[id] or 0) + all end
+  end
+  -- The off-hand and main-hand candidates, as pickWeapons values them.
+  local mains, offs = {}, {}
+  for _, c in ipairs(weapons) do
+    if mainHandOK(c, opts) or c.item.slot == "INVTYPE_2HWEAPON" then mains[#mains + 1] = c end
+    if fitsOffHand(c.item.slot, opts.dualWield) then offs[#offs + 1] = offHandOf(c, opts) end
+  end
+  table.sort(mains, byPoints)
+  table.sort(offs, byPoints)
+  -- Each swap is priced by its change alone: points, the bonuses of the sets its items are in, and the cap's correction.
+  local setsOf = {}
+  for _, setID in ipairs(ids) do
+    for id in pairs(sets[setID].items) do
+      setsOf[id] = setsOf[id] or {}
+      table.insert(setsOf[id], setID)
+    end
+  end
+  local poolsFor = { [true] = ns.HitCaps.pools(hit, ws, true), [false] = ns.HitCaps.pools(hit, ws, false) }
+  local count, gear, corr
+  local function refresh()
+    count = {}
+    for _, setID in ipairs(ids) do count[setID] = piecesIn(bis, sets[setID]) end
+    gear = gearHit(bis)
+    corr = ns.HitCaps.correction(poolsFor[twoHanded(bis)], key, ws, gear)
+  end
+  refresh()
+  local wHit = ws.weights[key]
+  for _ = 1, 40 do
+    -- Under the first breakpoint nothing is lost to the cap: the picks stand.
+    if gear <= ns.HitCaps.need(hit, twoHanded(bis)) + 1e-9 then break end
+    local bestGain, bestMove = 1e-9, nil
+    -- move: { [slot] = candidate, or false to empty it }.
+    local function try(move)
+      local dPts, dHit, dSets = 0, 0, {}
+      for slot, c in pairs(move) do
+        local cur, new = bis[slot], c or nil
+        dPts = dPts + (new and new.points or 0) - (cur and cur.points or 0)
+        dHit = dHit + h(new) - h(cur)
+        for _, setID in ipairs(cur and setsOf[cur.id] or {}) do dSets[setID] = (dSets[setID] or 0) - 1 end
+        for _, setID in ipairs(new and setsOf[new.id] or {}) do dSets[setID] = (dSets[setID] or 0) + 1 end
+      end
+      -- Only swaps that change the outfit's hit: the rest is the picker's own (linear) choice.
+      if math.abs(dHit) < 1e-9 then return end
+      for setID, d in pairs(dSets) do
+        if d ~= 0 then dPts = dPts + Bis.setBonusAt(sets[setID], count[setID] + d) - Bis.setBonusAt(sets[setID], count[setID]) end
+      end
+      local main = move[16]
+      if main == nil then main = bis[16] end
+      local tw = main and main.item.slot == "INVTYPE_2HWEAPON" or false
+      local gain = dPts + ns.HitCaps.correction(poolsFor[tw], key, ws, gear + dHit) - corr
+      if gain > bestGain then bestGain, bestMove = gain, move end
+    end
+    for _, list in pairs(ranked) do
+      for _, slot in ipairs(list.slots) do
+        local cur = bis[slot]
+        if free(slot) then
+          local partner
+          for _, s in ipairs(list.slots) do if s ~= slot then partner = bis[s] end end
+          for _, c in ipairs(list) do
+            local group = opts.unique and opts.unique[c.id]
+            local clash = partner and (c.id == partner.id or (c.item.name and c.item.name == partner.item.name)
+              or (group and opts.unique[partner.id] == group))
+            -- Only an item that could gain: its own points, the hit it frees and its set bonuses at most.
+            if not (cur and c.id == cur.id) and not clash and not packClash(bis, slot, c)
+              and (not cur or c.points + wHit * h(cur) + (slack[c.id] or 0) + 1e-9 >= cur.points) then
+              try({ [slot] = c })
+            end
+          end
+        end
+      end
+    end
+    -- Weapons: another main hand beside the off hand, another off hand, another two-hander, or from a two-hander to a
+    -- main hand + off hand pair (the off hand among the 5 that score most). Only moves that could gain are tried.
+    local m0, o0 = bis[16], bis[17]
+    local held = (m0 and m0.points or 0) + (o0 and o0.points or 0)
+    local freed = wHit * (h(m0) + h(o0))
+    if free(16) then
+      for _, m in ipairs(mains) do
+        if m ~= m0 then
+          local up = m.points + (slack[m.id] or 0)
+          if m.item.slot == "INVTYPE_2HWEAPON" then
+            if free(17) and up + freed + 1e-9 >= held then try({ [16] = m, [17] = false }) end
+          elseif o0 and not twoHanded(bis) then
+            if o0.id ~= m.id and up + wHit * h(m0) + 1e-9 >= (m0 and m0.points or 0) then try({ [16] = m }) end
+          elseif free(17) then
+            for i, o in ipairs(offs) do
+              if i > 5 then break end
+              if o.id ~= m.id and up + o.points + (slack[o.id] or 0) + freed + 1e-9 >= held then try({ [16] = m, [17] = o }) end
+            end
+          end
+        end
+      end
+    end
+    if free(17) and m0 and not twoHanded(bis) then
+      for _, o in ipairs(offs) do
+        if o.id ~= m0.id and not (o0 and o.id == o0.id)
+          and o.points + (slack[o.id] or 0) + wHit * h(o0) + 1e-9 >= (o0 and o0.points or 0) then try({ [17] = o }) end
+      end
+    end
+    if not bestMove then break end
+    for slot, c in pairs(bestMove) do bis[slot] = c or nil end
+    refresh()
+  end
+  local tw = twoHanded(bis)
+  bis.hit = { gear = gearHit(bis), base = hit.base or 0, need = ns.HitCaps.need(hit, tw),
+    cap = (tw and hit.twoHand or hit).caps[1] }
+end
+
 -- Candidates ranked per group of slots (chest and robe share slot 5, so grouped by the slot list),
 -- and the weapons, from the items the filters allow. opts.owned: the items are ones you have, so
 -- no source is needed and no filter applies.
@@ -417,8 +564,10 @@ end
 -- extras, for weapon speed, Bis.scored), mainDagger (the reason a non-dagger can't be the main hand, or nil:
 -- SimGear's Spec.mainDagger), score (function(id, item, offHand): an item's points from elsewhere, sim
 -- rankings, in place of the weights), simLocked ({[inv] = true}: locked slots that are the sim's choice, not
--- yours, which the tier 0.5 pack rule may change).
--- Returns {[inventory slot] = { id, item, points }}, plus sets = {[setID] = {count, points}}.
+-- yours, which the tier 0.5 pack rule may change), hitCap (the spec's hit cap from its sim run, HitCaps.lua: hit past
+-- it stops counting, applyHitCap; weights only, not with score).
+-- Returns {[inventory slot] = { id, item, points }}, plus sets = {[setID] = {count, points}}, and with hitCap
+-- hit = { gear, base, need, cap }.
 function Bis.pick(opts)
   local ranked, weapons = rank(opts)
   local pinned = pins(opts)
@@ -452,5 +601,10 @@ function Bis.pick(opts)
   pickWeapons(bis, weapons, opts, pinned[16], pinned[17])
   applySets(bis, ranked, opts.sets)
   applyPacks(bis, ranked, opts)
+  -- Hit caps price weight points, so not with opts.score (sim rankings: their rows already race the cap).
+  if opts.hitCap and not opts.score then
+    applyHitCap(bis, ranked, weapons, opts)
+    recordSets(bis, opts.sets, setIDs(opts.sets))
+  end
   return bis
 end

@@ -287,6 +287,24 @@ function Sim.case(run, filters)
   return ref and ref[1] and caseFor(run, withRaids(ref[1])) or nil
 end
 
+-- The run as the ticked filters read it: in a case with its own rows (the raid case's slots, prepped-sim#51: raced
+-- against that case's best set), a view of the run whose slots are the case's, so Sim.row, Sim.versus, Sim.score and
+-- Sim.perPoint measure against the set the case wears; everything else (cases, dps, estimated, enchants) is the run's.
+-- The run itself otherwise: the reference, a case without rows, or a file from before #51 (raid items then fall back
+-- to weights against the raid case's best, as before). One view per case, so its row index is built once.
+local views = setmetatable({}, { __mode = "k" })
+function Sim.caseRun(run, filters)
+  if type(run) ~= "table" then return nil end
+  local case = Sim.case(run, filters)
+  if not (case and type(case.slots) == "table" and next(case.slots)) then return run end
+  local v = views[case]
+  if not (v and v.slots == case.slots and getmetatable(v).__index == run) then
+    v = setmetatable({ slots = case.slots }, { __index = run })
+    views[case] = v
+  end
+  return v
+end
+
 -- How far a near tie can be behind the best set: this share of the best set's figure, for every role (owner,
 -- 2026-12-07: 0.5% shared; about 4.8 DPS on cat, 7 TMI on bear). prepped-sim's step 5b keeps near lists within the
 -- same share (its search.NearShare); data carrying a wider one is cut here.
@@ -348,16 +366,28 @@ function Sim.withNear(best, alt, items)
 end
 
 -- DPS per weight point: the slope through 0 of each ranked row's DPS difference against its weight points
--- less its slot's best item's (the row at 0). pointsOf(inv, id): an item's weight points, or nil. nil when
--- nothing can be measured.
-function Sim.perPoint(run, pointsOf)
+-- less its slot's best item's (the row at 0). pointsOf(inv, id): an item's weight points, or nil. A main hand row is
+-- a whole weapon setup (its off hand in the 4th field, none for a two-hander), raced against the best set's setup, so
+-- its points are the setup's: setupOf(main, off) when given (off nil: no off hand), else the main hand's points plus
+-- the off hand's. nil when nothing can be measured.
+function Sim.perPoint(run, pointsOf, setupOf)
+  setupOf = setupOf or function(main, off)
+    local m = pointsOf(16, main)
+    if off == nil then return m end
+    local o = pointsOf(17, off)
+    return m and o and m + o or nil
+  end
+  local function pts(inv, row)
+    if inv == 16 then return setupOf(row[1], row[4]) end
+    return pointsOf(inv, row[1])
+  end
   local sxy, sxx = 0, 0
   for inv, list in pairs(run.slots or {}) do
     local base
-    for _, row in ipairs(list) do if row[2] == 0 then base = pointsOf(inv, row[1]); if base then break end end end
+    for _, row in ipairs(list) do if row[2] == 0 then base = pts(inv, row); if base then break end end end
     if base then
       for _, row in ipairs(list) do
-        local p = pointsOf(inv, row[1])
+        local p = pts(inv, row)
         if p then
           local x = p - base
           sxy, sxx = sxy + x * row[2], sxx + x * x
@@ -543,6 +573,9 @@ local SLOT = {
   INVTYPE_2HWEAPON = 16, INVTYPE_WEAPON = 16, INVTYPE_WEAPONMAINHAND = 16,
   INVTYPE_SHIELD = 17, INVTYPE_HOLDABLE = 17, INVTYPE_WEAPONOFFHAND = 17,
 }
+
+-- The slot whose rows rank an item (rings 11, trinkets 13, a two-hander the main hand), or nil.
+function Sim.slotOf(item) return item and SLOT[item.slot] end
 
 -- Bis.pick's opts.score from the sim: function(id, item, offHand) -> the best set's DPS (a healer's HPS) plus the item's difference
 -- from best's item in its slot (Sim.versus; a tie counts as 0), twice the DPS for a two-hander (it fills both

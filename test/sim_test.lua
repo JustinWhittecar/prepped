@@ -96,6 +96,25 @@ local k = S.perPoint(run, function(inv, id) return inv == 1 and headPts[id] or n
 T.near("per point", k, 96.6 / 65)
 T.eq("no points: no slope", S.perPoint(run, function() return nil end), nil)
 
+-- A main hand row is a whole weapon setup (its off hand in the 4th field, none for a two-hander), raced against the
+-- best set's setup: its weight points are the setup's (main hand plus off hand) less the best setup's, not the main
+-- hand's alone. Best: 501 + 701 (50 + 30); 502 + 702 (50 + 20) loses 10, the two-hander 503 (75) loses 5: slope 1.
+local wPts = { [16] = { [501] = 50, [502] = 50, [503] = 75 }, [17] = { [701] = 30, [702] = 20 } }
+local function wOf(inv, id) return wPts[inv] and wPts[inv][id] end
+local setups = { slots = { [16] = { { 501, 0, true, 701 }, { 502, -10, nil, 702 }, { 503, -5 } } } }
+T.near("per point: main hand rows are setups", S.perPoint(setups, wOf), 1, 1e-9)
+-- The reverse: a best two-hander (75) against a main hand and off hand (80) that gains 5.
+local twoHand = { slots = { [16] = { { 503, 0 }, { 501, 5, nil, 701 } } } }
+T.near("per point: a pair against a best two-hander", S.perPoint(twoHand, wOf), 1, 1e-9)
+-- An off hand without points leaves its setup unmeasured.
+local unknownOff = { slots = { [16] = { { 501, 0, true, 701 }, { 502, -10, nil, 702 }, { 503, -5 }, { 502, -1, nil, 799 } } } }
+T.near("per point: an unweighed off hand's setup is skipped", S.perPoint(unknownOff, wOf), 1, 1e-9)
+-- setupOf(main, off), when given, weighs a whole setup itself (Core's: hit capped on top of the rest of the best set);
+-- here it takes 5 off the two-hander (70: -10 for -5 DPS), so the slope is 150 / 200.
+T.near("per point: setupOf weighs setups", S.perPoint(setups, wOf, function(main, off)
+  return wOf(16, main) + (off and wOf(17, off) or 0) + (main == 503 and -5 or 0)
+end), 150 / 200, 1e-9)
+
 -- An item against a slot's target: both ranked, the difference of their rows; ≈ only against a best-set item;
 -- either unranked, estimated from weight points.
 local sim = { run = run, perPoint = 1.5 }
@@ -379,5 +398,31 @@ T.eq("near 0: the rest not worn", S.near(zeroCase, {}, run400), nil)
 withNear = S.withNear(zeroCase.best, zeroCase.near[1], {})
 T.eq("with near 0: the slot cleared", withNear[17], nil)
 T.eq("with near 0: the rest swapped", withNear[16], 505)
+
+-- The raid case's own rows (prepped-sim#51, cases[n].slots, raced against its own best set): Sim.caseRun reads them in
+-- place of the reference's rows while that case is in force; everything else is the run's. A run whose raid case has
+-- no slots (files from before #51), or the reference case, reads the run as it is.
+do
+  local raidRun = { dps = 700, slots = { [1] = { { 101, 0 }, { 102, -5 } }, [13] = { { 401, 0 }, { 402, -2 } } },
+    cases = { { filters = { "profession+pvp" }, best = { [1] = 101, [13] = 401 } },
+      { filters = { "barrow+hyjal+onyxia+profession+pvp" }, best = { [1] = 901, [13] = 902 },
+        slots = { [1] = { { 901, 0 }, { 101, -12.3 } }, [13] = { { 902, 0 }, { 401, -3.2, true } } } } },
+    estimated = { [555] = true } }
+  local raids = { barrow = true, hyjal = true, onyxia = true, profession = true, pvp = true }
+  local v = S.caseRun(raidRun, raids)
+  T.eq("raid case: its own head row", S.row(v, 1, 101).delta, -12.3)
+  T.eq("raid case: its best at 0", S.row(v, 1, 901).delta, 0)
+  T.eq("raid case: trinket tie", S.row(v, 14, 401).tie, true)
+  T.eq("raid case: a reference-only row is gone", S.row(v, 1, 102), nil)
+  T.eq("raid case: the rest is the run's", v.dps, 700)
+  T.eq("raid case: estimated is the run's", v.estimated[555], true)
+  T.eq("raid case: the case still resolves", S.case(v, raids).best[1], 901)
+  T.eq("raid case view: the same table each time", S.caseRun(raidRun, raids), v)
+  T.eq("a partial raid mix reads the raid case too", S.row(S.caseRun(raidRun, { hyjal = true, profession = true, pvp = true }), 1, 101).delta, -12.3)
+  T.eq("reference: the run itself", S.caseRun(raidRun, { profession = true, pvp = true }), raidRun)
+  raidRun.cases[2].slots = nil
+  T.eq("a raid case without slots: the run itself", S.caseRun(raidRun, raids), raidRun)
+  T.eq("no run", S.caseRun(nil, raids), nil)
+end
 
 T.done()
