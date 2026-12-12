@@ -75,6 +75,7 @@ ForeverItems.lua
 RaidLoot.lua
 TradeIns.lua
 Rank.lua
+HitCaps.lua
 Effects.lua
 Weights.lua
 Readiness.lua

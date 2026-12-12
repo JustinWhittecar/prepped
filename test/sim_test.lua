@@ -380,4 +380,30 @@ withNear = S.withNear(zeroCase.best, zeroCase.near[1], {})
 T.eq("with near 0: the slot cleared", withNear[17], nil)
 T.eq("with near 0: the rest swapped", withNear[16], 505)
 
+-- The raid case's own rows (prepped-sim#51, cases[n].slots, raced against its own best set): Sim.caseRun reads them in
+-- place of the reference's rows while that case is in force; everything else is the run's. A run whose raid case has
+-- no slots (files from before #51), or the reference case, reads the run as it is.
+do
+  local raidRun = { dps = 700, slots = { [1] = { { 101, 0 }, { 102, -5 } }, [13] = { { 401, 0 }, { 402, -2 } } },
+    cases = { { filters = { "profession+pvp" }, best = { [1] = 101, [13] = 401 } },
+      { filters = { "barrow+hyjal+onyxia+profession+pvp" }, best = { [1] = 901, [13] = 902 },
+        slots = { [1] = { { 901, 0 }, { 101, -12.3 } }, [13] = { { 902, 0 }, { 401, -3.2, true } } } } },
+    estimated = { [555] = true } }
+  local raids = { barrow = true, hyjal = true, onyxia = true, profession = true, pvp = true }
+  local v = S.caseRun(raidRun, raids)
+  T.eq("raid case: its own head row", S.row(v, 1, 101).delta, -12.3)
+  T.eq("raid case: its best at 0", S.row(v, 1, 901).delta, 0)
+  T.eq("raid case: trinket tie", S.row(v, 14, 401).tie, true)
+  T.eq("raid case: a reference-only row is gone", S.row(v, 1, 102), nil)
+  T.eq("raid case: the rest is the run's", v.dps, 700)
+  T.eq("raid case: estimated is the run's", v.estimated[555], true)
+  T.eq("raid case: the case still resolves", S.case(v, raids).best[1], 901)
+  T.eq("raid case view: the same table each time", S.caseRun(raidRun, raids), v)
+  T.eq("a partial raid mix reads the raid case too", S.row(S.caseRun(raidRun, { hyjal = true, profession = true, pvp = true }), 1, 101).delta, -12.3)
+  T.eq("reference: the run itself", S.caseRun(raidRun, { profession = true, pvp = true }), raidRun)
+  raidRun.cases[2].slots = nil
+  T.eq("a raid case without slots: the run itself", S.caseRun(raidRun, raids), raidRun)
+  T.eq("no run", S.caseRun(nil, raids), nil)
+end
+
 T.done()

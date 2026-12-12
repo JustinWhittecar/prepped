@@ -499,7 +499,8 @@ local function weightSet(spec, choice, pkey)
   -- A raid ticked and a run with no raid case (Sim.case: none, data from before them) ranks by weights, as a spec with
   -- no run does.
   local noCase = run and not ns.Sim.case(run, ns.cdb.filters)
-  local sim = choice == "simgear" and not noCase and run or nil
+  -- A case with its own rows (the raid case's, prepped-sim#51) is read through them (Sim.caseRun).
+  local sim = choice == "simgear" and not noCase and ns.Sim.caseRun(run, ns.cdb.filters) or nil
   local setAside = run and not sim and chosen and chosen.name or nil
   -- No AoE run yet (#88), or no raid case: the default weights choice falls back to weights, and the
   -- provenance says why.
@@ -654,9 +655,19 @@ local function setsFor(set)
   return out
 end
 
+-- The spec's hit cap (prepped-sim#48, HitCaps.lua): from its single-target Pre-raid run, whatever the weights choice
+-- (the cap is the spec's, not the sim's); nil without one (no run, or a run from before caps were exported).
+-- The base is the reference profile's hit without gear (talents, race, raid buffs), not your own: BiS is a raid
+-- night's target, and your hit out of a raid has no raid buffs.
+local function hitCapFor(spec)
+  return ns.HitCaps.of(ns.Sim.run(ns.SimRankings, spec, "preraid", "single", classToken()))
+end
+Core.hitCapFor = hitCapFor
+
 local function bisOpts(spec, set)
   local f = ns.cdb.filters
   return {
+    hitCap = hitCapFor(spec),
     items = itemsFor(spec), weightSet = set.ws, filters = f,
     tagged = { reputation = Core.data().repTagged or ns.Lists.reputation, profession = Core.data().profTagged or ns.Lists.profession, darkmoon = ns.Lists.darkmoon,
       unavailable = unavailableItems() },
@@ -723,6 +734,34 @@ local function bisFor(spec, set, auto)
   return bis
 end
 
+-- Weight points for Sim.score, Sim.versus and Sim.perPoint: an item by ID (item nil: the spec's record), as an off hand
+-- or not. With a hit cap (hitCapFor) the item's hit counts as it would in the filter case's best set, the set the sim's
+-- rows race against: its hit on top of the rest of that set's (the slot's own item taken off), capped, so a plain-stat
+-- item the sim didn't rank is estimated with its hit past the cap worth what the cap leaves it.
+local function weigher(spec, set)
+  local items = itemsFor(spec)
+  local hit, case = hitCapFor(spec), set.sim and ns.Sim.case(set.sim, ns.cdb.filters)
+  local key, pools, total, best = ns.HitCaps.key(hit), nil, 0, case and case.best
+  if key and best then
+    local main = items[best[16]]
+    pools = ns.HitCaps.pools(hit, set.ws, main ~= nil and main.slot == "INVTYPE_2HWEAPON")
+    for _, id in pairs(best) do total = total + ns.HitCaps.hitOf(items[id], key, set.ws) end
+  end
+  return function(id, item, offHand)
+    item = item or items[id]
+    if not item then return nil end
+    local p = points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)
+    local inv = pools and (offHand and 17 or ns.Sim.slotOf(item))
+    if inv then
+      local rest = total - ns.HitCaps.hitOf(items[best[inv]], key, set.ws)
+      p = p + ns.HitCaps.correction(pools, key, set.ws, rest + ns.HitCaps.hitOf(item, key, set.ws))
+        - ns.HitCaps.correction(pools, key, set.ws, rest)
+    end
+    return p
+  end
+end
+Core.weigher = weigher
+
 -- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
 -- point, for items the sim didn't rank) }, or nil without them. With a near tie in force (it is in BiS),
 -- also near (Sim.near's alternative) and best (the filter case's best set), for Sim.versus.
@@ -730,10 +769,10 @@ local function simFor(spec, set)
   if not set.sim then return nil end
   if set.simInfo == nil then
     local items = itemsFor(spec)
+    local weigh = weigher(spec, set)
     set.simInfo = { run = set.sim, perPoint = ns.Sim.perPoint(set.sim, function(inv, id)
-      local item = items[id]
-      if not item then return nil end
-      return points(id, inv == 17 and ns.Score.inOffHand(item) or item, set.ws)
+      if not items[id] then return nil end
+      return weigh(id, nil, inv == 17)
     end) }
   end
   local near, case = nearFor(set)
@@ -747,16 +786,6 @@ function Core.simmed(spec) return ns.Sim.has(ns.SimRankings, spec, classToken())
 
 -- The switch a setup row offers for a spec (Sim.switch): "tank" for a simmed healer, else "aoe".
 function Core.setupSwitch(spec) return ns.Sim.switch(ns.SimRankings, spec, classToken()) end
-
--- Weight points for Sim.score and Sim.versus: an item by ID (item nil: the spec's record), as an off hand or not.
-local function weigher(spec, set)
-  local items = itemsFor(spec)
-  return function(id, item, offHand)
-    item = item or items[id]
-    if not item then return nil end
-    return points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)
-  end
-end
 
 -- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.
 local function simScore(spec, set)
