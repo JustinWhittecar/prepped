@@ -249,7 +249,7 @@ function Stats.preferDb(read, db)
 	read.statsFrom = "client"
 	local item = db and db.items and db.items[read.itemID]
 	-- Weapon speed (Score.speedFactor) holds whatever its stats: a stand-in's or a suffix roll's too.
-	if type(item) == "table" then read.speed, read.dagger = item.speed, item.dagger end
+	if type(item) == "table" then read.speed, read.dagger, read.weaponType = item.speed, item.dagger, item.weaponType end
 	if type(item) ~= "table" or type(item.stats) ~= "table" or item.classic or Stats.linkSuffix(read.link) then
 		return read
 	end
