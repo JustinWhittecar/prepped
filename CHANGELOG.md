@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Changed
+
+- Item data and weights follow SimGear Forever **0.20.0** (was 0.19.3). Random-suffix items that come in more than
+  one size now score at their smallest size instead of the average, so some of them rank a little lower.
+
 ## [0.17.0-beta] - 2026-12-12
 
 ### Changed
