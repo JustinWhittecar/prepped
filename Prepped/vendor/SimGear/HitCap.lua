@@ -8,10 +8,12 @@ ns.HitCap = HitCap
 -- Hit (percent) that removes every miss, by target level minus player level, from the sim engine's
 -- attack tables (MythicSim oct21-release 62b7445d1c, MIT: sim/core/target.go setupAttackTables).
 -- Physical: base miss 5 / 5.5 / 6 / 8%, plus 1% hit suppression against +3; weapon skill assumed
--- maxed (5 per level). Spell: base miss 4 / 5 / 6 / 17%, at least 1% always misses. The spell table is
--- the engine's for a level-60 attacker, used by level difference at every level (data/GAPS.md).
+-- maxed (5 per level). Spell: base miss 4 / 5 / 6 / 17%, all of it removable (no 1% floor: engine accuracy-1210,
+-- from MythicSim's changelog of 4 Dec 2026, a lead, NOT confirmed on Forever; owner 2026-12-13: one 17% constant in
+-- engine, addon and pipeline). The spell table is the engine's for a level-60 attacker, used by level difference at
+-- every level (data/GAPS.md).
 HitCap.PHYSICAL = { [0] = 5, [1] = 5.5, [2] = 6, [3] = 9 }
-HitCap.SPELL = { [0] = 3, [1] = 4, [2] = 5, [3] = 16 }
+HitCap.SPELL = { [0] = 4, [1] = 5, [2] = 6, [3] = 17 }
 -- Dual-wield white swings miss 19% more (engine sim/core/spell_outcome.go GetPhysicalMissChance), so
 -- for a dual wielder hit keeps some value up to the physical cap + 19.
 HitCap.DUAL_WIELD_EXTRA = 19
@@ -80,6 +82,37 @@ function HitCap.pools(weightSet, player, target)
 		return { physical(m), spell(w[key] - m) }, key
 	end
 	return { key == "MeleeHit" and physical(w[key]) or spell(w[key]) }, key
+end
+
+-- The hit of the reference character a sim set was simmed on (owner 2026-12-12, T42), read from the line the pipeline
+-- writes into source.notes (pipeline/weights/hitref.go): "Lv60 reference: melee hit 5.00% (...) ..., so spell hit 5.00%"
+-- ("ranged hit" for Hunters, "spell hit" alone for casters, "with school talents Shadow 8.00%" for a school bonus, which
+-- then counts as the spell hit). { melee, ranged, spell } in percent, or nil when the set has no such line (curated sets).
+function HitCap.refHit(weightSet)
+	local notes = weightSet and weightSet.source and weightSet.source.notes
+	local line = notes and notes:match("Lv%d+ reference: (.*)")
+	if not line then return nil end
+	local kind, first = line:match("^(%a+) hit (%-?[%d.]+)%%")
+	if not kind then return nil end
+	local out, v = {}, tonumber(first)
+	if kind == "spell" then
+		out.spell = tonumber(line:match("with school talents %a+ (%-?[%d.]+)%%") or "") or v
+	else
+		out.melee, out.ranged = v, v
+		out.spell = tonumber(line:match("so spell hit (%-?[%d.]+)%%") or "")
+	end
+	return out
+end
+
+-- A hit context for Score.compare when your own hit can't be read or another level is shown (owner 2026-12-12, T42):
+-- the reference character's hit at that level, from its set (HitCap.refHit), against the Options target. A pool the
+-- line doesn't give counts 0. nil when the set has no reference line: scores then count hit linearly, as before.
+-- assumed = true marks it for the Best at 60 strip.
+function HitCap.assumed(weightSet, level, target, rangedPool, dualWield)
+	local r = HitCap.refHit(weightSet)
+	if not r then return nil end
+	return { player = { level = level, melee = r.melee or 0, ranged = r.ranged or r.melee or 0, spell = r.spell or 0,
+		rangedPool = rangedPool or nil, dualWield = dualWield or nil }, target = target or "auto", assumed = true }
 end
 
 -- What `amount`% of gear hit adds when the gear in question (`removed`% of it) is taken off first:
