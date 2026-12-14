@@ -1,5 +1,5 @@
 -- Issue #94: Paladin librams. SimGear gives no libram any stats or sims, so for Holy and Protection (no sim rankings)
--- each scored 0 and the Relic slot's BiS was the tie-break's pick, Libram of Truth. data/Overrides.lua values each
+-- each scored 0 and the Relic slot's BiS was the tie-break's pick, Libram of Truth (Protection has been sim-ranked since #203). data/Overrides.lua values each
 -- libram's Forever effect per spec (its comments give the model). These checks run through the addon
 -- (Core.bisReport, tools/smoke.lua's stubs) on real SimGear Paladin data, or Prepped's snapshot with
 -- PREPPED_TEST_DATA=backup.
@@ -28,6 +28,9 @@ local WANT = {
   PROTECTION = { 272435, 272434, 23201 },
 }
 local PICK_ONLY = { HOLY = { [279248] = true }, PROTECTION = { [279247] = true } }
+-- Protection is sim-ranked since #203: its BiS relic is the sim's pick (checked like Retribution's below), and the
+-- order above is Overrides' weights, what the slot falls back to where the sim doesn't rank.
+local SIM_RANKED = { PROTECTION = true }
 local excluded = ns.Core.unavailableItems()
 T.eq("Steadfast Libram excluded as a raid reagent", excluded[279247], true)
 T.eq("Libram of Infusion excluded as a raid reagent", excluded[279248], true)
@@ -37,8 +40,15 @@ for spec, order in pairs(WANT) do
   local pts = {}
   for id in pairs(LIBRAMS) do pts[id] = r.items[id] and r.items[id].points or 0 end
   local bis = r.slots[18]
-  T.eq(spec .. ": BiS relic", bis and bis.id, order[1])
-  T.eq(spec .. ": BiS relic isn't a 0-point tie", bis and bis.points > 0, true)
+  if SIM_RANKED[spec] then
+    local run = ns.SimRankings.PALADIN_PROTECTION.preraid.single
+    local _, bisID = ns.Core.pickChoices(spec, 18, 20)
+    T.eq(spec .. ": BiS relic is the sim's (reference case)", bis and bis.id, run.cases[1].best[18])
+    T.eq(spec .. ": pick menu's BiS agrees", bisID, bis and bis.id)
+  else
+    T.eq(spec .. ": BiS relic", bis and bis.id, order[1])
+    T.eq(spec .. ": BiS relic isn't a 0-point tie", bis and bis.points > 0, true)
+  end
   for i = 2, #order do
     T.eq(spec .. ": " .. LIBRAMS[order[i - 1]] .. " above " .. LIBRAMS[order[i]], pts[order[i - 1]] > pts[order[i]], true)
   end

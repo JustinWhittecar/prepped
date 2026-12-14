@@ -360,14 +360,77 @@ local function clampSpeed(speed, kind)
 	return math.min(math.max(speed, k.min), k.max)
 end
 
--- What the item's speed adds to (or takes from) its value, and the key: with a slope (above) the line's
--- value, else its weapon DPS value x (factor - 1).
+-- Weapon type x speed (0.21.0, research/r0200/TYPE-SPEED.md Addendum D): where a set carries typeSpeed for a hand,
+-- the hand's speed term is the table's value at the weapon's type, speed and weapon DPS over the table's reference DPS
+-- (bilinear between measured points, clamped to the measured edges), in the set's units; it replaces the speed line
+-- or curve there. Each point is the set's DPS with a copy of the reference weapon at that type, speed and DPS minus a
+-- copy at the reference's type and speed and the same DPS: type and speed only, so weapon DPS, stats and effects stay
+-- counted once, by their weights and Score.effectOf.
+Score.WEAPON_TYPE_OF_SUBCLASS = { [0] = "axe", [1] = "axe", [2] = "bow", [3] = "gun", [4] = "mace", [5] = "mace",
+	[6] = "polearm", [7] = "sword", [8] = "sword", [10] = "staff", [13] = "fist", [15] = "dagger", [18] = "crossbow" }
+
+-- The weapon's type name: the item data's (extras.weaponTypes), else the client's weapon subclass on a loaded item.
+function Score.weaponTypeOf(item)
+	if not item then return nil end
+	if item.weaponType then return item.weaponType end
+	if item.subclassID ~= nil and (item.classID == nil or item.classID == 2) then
+		return Score.WEAPON_TYPE_OF_SUBCLASS[item.subclassID]
+	end
+end
+
+local function typeSpeedOf(weightSet, hand)
+	local all = weightSet and weightSet.typeSpeed
+	local t = type(all) == "table" and all[hand]
+	if type(t) == "table" and type(t.refDps) == "number" and t.refDps > 0 and type(t.types) == "table" then return t end
+end
+Score.typeSpeedOf = typeSpeedOf
+
+-- The table for this item in that hand, only when the weapon is of the kind the table measured (refKind: twoHand,
+-- oneHand or dagger as one-handers, ranged): a one-hander in a two-hander set's main hand, or the reverse, keeps
+-- the hand's speed line or curve. A table without refKind takes every weapon.
+local KIND_GROUP = { twoHand = "twoHand", oneHand = "oneHand", dagger = "oneHand", ranged = "ranged" }
+local function typeSpeedFor(weightSet, hand, item, key)
+	local t = typeSpeedOf(weightSet, hand)
+	if not t then return nil end
+	if t.refKind and item and key and KIND_GROUP[t.refKind] ~= KIND_GROUP[Score.speedKind(item, key)] then return nil end
+	return t
+end
+Score.typeSpeedFor = typeSpeedFor
+
+-- i, j, f: x lies between xs[i] and xs[j] (ascending) at fraction f; clamped to the ends (outside = true there).
+local function bracket(xs, x)
+	local n = #xs
+	if x <= xs[1] then return 1, 1, 0, x < xs[1] end
+	if x >= xs[n] then return n, n, 0, x > xs[n] end
+	for i = 1, n - 1 do
+		if x <= xs[i + 1] then return i, i + 1, (x - xs[i]) / (xs[i + 1] - xs[i]), false end
+	end
+end
+
+-- The table's value for a weapon of type wtype, speed and weapon DPS dps (in that hand), and whether a reading was
+-- clamped to the measured edge; nil when the table has no row for the type or the speed or DPS is missing.
+function Score.typeSpeedValue(t, wtype, speed, dps)
+	local row = wtype and t and t.types[wtype]
+	if type(row) ~= "table" or type(speed) ~= "number" or speed <= 0 or type(dps) ~= "number" or dps <= 0 then return nil end
+	local si, sj, fs, sOut = bracket(row.speeds, speed)
+	local hi, hj, fh, hOut = bracket(row.shares, dps / t.refDps)
+	local v = row.values
+	local function at(k) return v[k][hi] * (1 - fh) + v[k][hj] * fh end
+	return at(si) * (1 - fs) + at(sj) * fs, sOut or hOut
+end
+
+-- What the item's speed adds to (or takes from) its value, and the key: with a type x speed table (above) the
+-- table's value, with a slope (above) the line's value, else its weapon DPS value x (factor - 1).
 function Score.speedValue(item, weightSet)
 	local stats = item and item.stats
 	if not stats or type(item.speed) ~= "number" or item.speed <= 0 then return 0 end
 	for key in pairs(CURVE_OF) do
 		local dps = stats[key]
 		if dps and dps > 0 then
+			local grid = typeSpeedFor(weightSet, CURVE_OF[key], item, key)
+			if grid then
+				return Score.typeSpeedValue(grid, Score.weaponTypeOf(item), item.speed, dps) or 0, key
+			end
 			local slope = slopeOf(weightSet, CURVE_OF[key])
 			if slope then
 				local kind = Score.speedKind(item, key)
@@ -394,6 +457,10 @@ end
 -- the holdout never tested it). True otherwise, also in a hand without a slope (today's curve applies there).
 function Score.speedCounted(item, weightSet)
 	local hand, key = Score.handOf(item)
+	local grid = hand and typeSpeedFor(weightSet, hand, item, key)
+	if grid then -- a table: counted when it has a row for the weapon's type (and the speed is known)
+		return Score.typeSpeedValue(grid, Score.weaponTypeOf(item), item.speed, item.stats[key]) ~= nil
+	end
 	local slope = hand and slopeOf(weightSet, hand)
 	if not slope then return true end
 	if type(item.speed) ~= "number" or item.speed <= 0 then return false end
@@ -434,6 +501,10 @@ end
 -- difference, sigma = sqrt((se x ds)^2 + 2 x max(resid, sync)^2 + (workload x ds)^2), exceeds the score
 -- difference, and the speed term is what flips the winner. Both weapons of the slope's kind, with speeds.
 function Score.speedTie(hand, new, old, newValue, oldValue, weightSet)
+	-- A table hand: no speed-line tie (Addendum D), unless neither weapon is of the table's kind.
+	if typeSpeedFor(weightSet, hand, new, select(2, Score.handOf(new))) or typeSpeedFor(weightSet, hand, old, select(2, Score.handOf(old))) then
+		return false
+	end
 	local slope = slopeOf(weightSet, hand)
 	if not slope or type(new.speed) ~= "number" or type(old.speed) ~= "number" then return false end
 	local sNew, keyNew = Score.speedValue(new, weightSet)
@@ -459,7 +530,13 @@ local function markTies(result, candidate, equipped, weightSet, opts)
 	if slopeOf(weightSet, hand) and Score.speedCounted(new, weightSet) ~= Score.speedCounted(old, weightSet) then
 		result.speedMissing = true
 	end
-	if opts.typeTies then
+	if opts.typeTies and typeSpeedFor(weightSet, hand, new, select(2, Score.handOf(new)))
+		and typeSpeedFor(weightSet, hand, old, select(2, Score.handOf(old))) then
+		-- A table hand scores type (Addendum D): no type tie when both weapons have a row; one without is "type unknown".
+		if not (Score.speedCounted(new, weightSet) and Score.speedCounted(old, weightSet)) then
+			result.typeTie, result.typeUnknown = true, true
+		end
+	elseif opts.typeTies then
 		local known = candidate.subclassID ~= nil and old.subclassID ~= nil
 		if not known then
 			-- Phase 156f (owner): an unknown type (the client hasn't loaded the item yet) can't be ranked on type either.
@@ -908,6 +985,23 @@ function Score.pctText(result, signed)
 	return string.format("%.1f", math.abs(pct))
 end
 
+-- Ticket T40: whether items a and b (readings or entries with itemID) can't be worn together: one unique item twice,
+-- or two items of one unique-equipped group with room for one. uniq: itemID -> Client.uniqueness's answer or nil
+-- (unknown never clashes).
+function Score.uniqueClash(a, b, uniq)
+	local ia, ib = a and a.itemID, b and b.itemID
+	if not (uniq and ia and ib) then return false end
+	local ua = uniq(ia)
+	if not ua then return false end
+	if ia == ib then return ua.unique == true end
+	local ub = uniq(ib)
+	return ub ~= nil and ua.limit ~= nil and ua.limit == ub.limit and (ua.limitCount or 1) <= 1
+end
+
+local function uniquenessOf(opts)
+	return (opts and opts.uniqueness) or (ns.Client and ns.Client.uniqueness) or nil
+end
+
 function compareLinear(candidate, equipped, weightSet, opts)
 	local loc = candidate.equipLoc
 
@@ -936,6 +1030,13 @@ function compareLinear(candidate, equipped, weightSet, opts)
 		local va, vb = itemValue(a, weightSet), itemValue(b, weightSet)
 		local weaker, weakerValue = pair[1], va
 		if vb < va then weaker, weakerValue = pair[2], vb end
+		-- One of a unique-equipped group can only take the place of the other one you wear (T40), not the weaker slot.
+		local uniq = uniquenessOf(opts)
+		if Score.uniqueClash(candidate, a, uniq) then
+			weaker, weakerValue = pair[1], va
+		elseif Score.uniqueClash(candidate, b, uniq) then
+			weaker, weakerValue = pair[2], vb
+		end
 		return finish({ replaces = { weaker }, newValue = newValue, oldValue = weakerValue })
 	end
 
@@ -988,6 +1089,11 @@ local function sourceText(weightSet)
 		origin = origin .. string.format(", solo %d%%", math.floor(plan.share * 100 + 0.5))
 		if plan.t > 0 then origin = origin .. string.format(", raid sim %d%%", math.floor(plan.t * 100 + 0.5)) end
 	end
+	-- Which release the weights and the weapon type x speed table come from, when they differ from the rest (owner
+	-- 2026-12-12: Subtlety keeps 0.19.4's weights with 0.21.0's table until the next re-sim).
+	if weightSet.weightsVersion then origin = origin .. ", weights " .. tostring(weightSet.weightsVersion) end
+	if weightSet.typeSpeed and weightSet.typeSpeedVersion then origin = origin .. ", weapon table " .. tostring(weightSet.typeSpeedVersion) end
+	if weightSet.enchantsVersion then origin = origin .. ", enchants " .. tostring(weightSet.enchantsVersion) end
 	if src.pins then
 		local names = {}
 		for i, k in ipairs(src.pins) do names[i] = ns.Advisor and ns.Advisor.STAT_NAME[k] or k end
