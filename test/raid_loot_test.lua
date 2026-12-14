@@ -57,6 +57,51 @@ local n = { onyxia = 0, hyjal = 0, barrow = 0 }
 for _, r in pairs(D) do n[r.raid] = n[r.raid] + 1 end
 T.eq("every raid has loot", n.onyxia > 0 and n.hyjal > 0 and n.barrow > 0, true)
 
+-- Tier 1 (#201): db.json's sets 2098-2115, ten pieces each, one class each. -------------------------------------------
+local tier, perSet = 0, {}
+for _, r in pairs(D) do
+  if r.setID then
+    tier = tier + 1
+    perSet[r.setID] = (perSet[r.setID] or 0) + 1
+    local k = 0
+    for _ in pairs(r.classes or {}) do k = k + 1 end
+    if k ~= 1 then T.eq("tier piece for one class: " .. r.name, k, 1) end
+  end
+end
+T.eq("Tier 1: 180 pieces", tier, 180)
+for set = 2098, 2115 do T.eq("Tier 1: set " .. set .. " has ten", perSet[set], 10) end
+-- A raid piece: its token's boss is its raid and source, the token named (Warden: Hunter, Mage, Druid).
+local cover = D[280977]
+T.eq("cover: Grovekeeper Raiment", cover and cover.setID, 2112)
+T.eq("cover: druids only", cover and cover.classes.DRUID and not cover.classes.MAGE, true)
+T.eq("cover: ilvl", cover and cover.ilvl, 65)
+T.eq("cover: helm token from Onyxia", cover and cover.raid, "onyxia")
+T.eq("cover: boss", cover and cover.sources[1].type .. " " .. cover.sources[1].name, "boss Onyxia")
+T.eq("cover: token", cover and cover.sources[1].text, "Corrupted Helm of the Warden, Onyxia")
+T.eq("cover: healing beside the damage", cover and cover.stats.HealingPower, 33)
+T.eq("cover: its stats are its own", cover and cover.ownStats, nil)
+-- Sentinel (Paladin, Rogue, Priest) and Harbinger (Warrior, Shaman, Warlock), from Hyjal's bosses.
+T.eq("justice shoulders: Sentinel, Kathris", D[280929] and D[280929].sources[1].text, "Corrupted Pauldrons of the Sentinel, Kathris the Haunted")
+T.eq("justice shoulders: Hyjal", D[280929] and D[280929].raid, "hyjal")
+T.eq("glory chest: Harbinger, The Wild King", D[280902] and D[280902].sources[1].text, "Corrupted Chestguard of the Harbinger, The Wild King")
+T.eq("demonheart boots: Harbinger, Tracker Stillwind", D[280889] and D[280889].sources[1].text, "Corrupted Boots of the Harbinger, Tracker Stillwind")
+-- Gloves and Legs: Wowhead lists no boss yet. A drop, no boss named, as trash is.
+local gloves = D[280893]
+T.eq("wildstalker gloves: a drop", gloves and gloves.sources[1].type, "drop")
+T.eq("wildstalker gloves: the token alone", gloves and gloves.sources[1].text, "Corrupted Gloves of the Warden")
+T.eq("wildstalker gloves: under Hyjal", gloves and gloves.raid, "hyjal")
+T.eq("demonheart legs: the token alone", D[280886] and D[280886].sources[1].text, "Corrupted Leggings of the Harbinger")
+-- A crafted piece: its profession at 300, raid loot (Malleable Essence of Nature), its stats db.json's.
+local kilt = D[273888]
+T.eq("kilt: Grovekeeper Ferocity", kilt and kilt.setID, 2115)
+T.eq("kilt: ilvl", kilt and kilt.ilvl, 60)
+T.eq("kilt: crafted", kilt and kilt.sources[1].type .. " " .. kilt.sources[1].name .. " " .. kilt.sources[1].skill,
+  "crafted Leatherworking 300")
+T.eq("kilt: under Hyjal", kilt and kilt.raid, "hyjal")
+T.eq("kilt: its own stats", kilt and kilt.ownStats, true)
+T.eq("kilt: Strength", kilt and kilt.stats.Strength, 18)
+T.eq("kilt: Agility", kilt and kilt.stats.Agility, 14)
+
 -- Into a class's items ------------------------------------------------------------------------------------------------
 -- Who can equip it: SimGear's class rules (a Mage wears no plate and swings no mace) and the item's own class list.
 T.eq("druid: two-hand mace", R.usable(hammer, "DRUID"), true)
@@ -94,6 +139,19 @@ T.eq("the same boss isn't listed twice", #mage[5001].sources, 1)
 T.eq("SimGear's source first", mage[5001].sources[1].chance, 0.1)
 T.eq("sold elsewhere: not raid loot", mage[5002].raid, nil)
 T.eq("sold elsewhere: the boss added", mage[5002].sources[2] and mage[5002].sources[2].name, "Bandalar")
+-- A Tier 1 craft SimGear has with armor alone: a craft from a raid reagent is raid loot, and takes the record's stats
+-- and set; its craft isn't listed twice. Without the reagent list it's a craft like any other.
+local REAGENTS = { [274030] = "Malleable Essence of Nature" }
+local simgearKilt = { [273888] = { name = "Grovekeeper Kilt", slot = "INVTYPE_LEGS", ilvl = 61, stats = { Armor = 164 },
+  sources = { { type = "crafted", name = "Leatherworking", skill = 300, reagents = { { 274030, 5 }, { 15407, 4 } } } } } }
+local withKilt = R.withLoot(simgearKilt, { [273888] = kilt }, "DRUID", REAGENTS)[273888]
+T.eq("craft: raid loot", withKilt.raid, "hyjal")
+T.eq("craft: the record's stats", withKilt.stats.Strength, 18)
+T.eq("craft: the record's set", withKilt.setID, 2115)
+T.eq("craft: SimGear's own fields kept", withKilt.ilvl, 61)
+T.eq("craft: one source", #withKilt.sources, 1)
+T.eq("craft: SimGear's", withKilt.sources[1].reagents ~= nil, true)
+T.eq("craft: no reagent list, not raid loot", R.withLoot(simgearKilt, { [273888] = kilt }, "DRUID")[273888].raid, nil)
 local druid = R.withLoot(simgear, records, "DRUID")
 T.eq("druid: the hammer", druid[5003] and druid[5003].raid, "hyjal")
 T.eq("druid: its own record", druid[5003] and druid[5003].stats.Strength, 26)

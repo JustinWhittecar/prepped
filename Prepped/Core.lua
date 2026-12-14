@@ -181,7 +181,7 @@ function Core.data()
   if d then
     data, dataProblem = d, nil
     -- Raid loot the class can use (data/RaidLoot.lua), counted only while its raid's filter is ticked (Bis.hiddenBy).
-    data.items = ns.RaidLoot.withLoot(Core.withForeverItems(d.items, token), ns.RaidLootData, token)
+    data.items = ns.RaidLoot.withLoot(Core.withForeverItems(d.items, token), ns.RaidLootData, token, ns.RaidReagents)
     -- Reputation items: SimGear's reps give the faction and standing (a source where it has none),
     -- the other side's factions and quests are never targets, and crafts from reputation recipes that bind
     -- on pickup join the reputation filter.
@@ -208,7 +208,7 @@ end
 
 -- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list, crafts
 -- from a raid reagent (data/Excluded.lua's RaidReagents) and the hand-kept exclusions. The raids' own drops
--- (data/RaidLoot.lua) aren't raid-only here: their raid filters decide.
+-- (data/RaidLoot.lua, Tier 1's crafted pieces among them) aren't raid-only here: their raid filters decide.
 local unavailable
 local function unavailableItems()
   if unavailable then return unavailable end
@@ -225,7 +225,9 @@ local function unavailableItems()
   local classicTradeIns = ns.TradeIns.classicQuests(ns.TradeInData)
   for id in pairs(d and ns.SimGear.questsOnly(d.items, classicTradeIns) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do if not raidLoot[id] then unavailable[id] = true end end
-  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do
+    if not raidLoot[id] then unavailable[id] = true end
+  end
   return unavailable
 end
 Core.unavailableItems = unavailableItems
