@@ -18,7 +18,7 @@ Justice x3, Spiritcaller x3, Grovekeeper x4), ten pieces each, none in Wowhead's
   raid pieces (ilvl 65, no source in db.json): a token drops, and its quest gives a piece of the class's choice. Each
              piece's raid and source are its token's boss (TOKEN_BOSS, Wowhead's tier token table); its token is the
              piece's slot (TOKEN_SLOT) and class group (TOKEN_GROUP). A token whose boss Wowhead doesn't list ("-") gets
-             a "drop" source as trash does (no boss named), under TIER_RAID.
+             a "drop" source as trash does (no boss named), under UNKNOWN_TOKEN_RAID.
   crafted    (ilvl 60, db.json's crafted source): its profession, skill 300, from Malleable Essence of Nature (a raid
              reagent: data/Excluded.lua's RaidReagents), so raid loot too, under TIER_RAID. Their stats are db.json's
              (ownStats: SimGear lists them with armor alone).
@@ -50,10 +50,12 @@ CLASSES = {1: "WARRIOR", 2: "PALADIN", 3: "HUNTER", 4: "ROGUE", 5: "PRIEST", 7: 
 
 # Tier 1 (#201) ---------------------------------------------------------------------------------------------------------
 TIER_SETS = range(2098, 2116)
-# The raid filter for Tier 1 whose raid isn't known: Legs and Gloves tokens (Wowhead's boss "-") and the crafted pieces
-# (Malleable Essence of Nature is disenchanted from Hyjal Summit or Barrow Deeps loot). Hyjal Summit: its guide holds
-# the token table, three of the four known token bosses are there, and the reagent's tooltip names it first.
+# The raid filter for the crafted Tier 1 pieces (Malleable Essence of Nature is disenchanted from Hyjal Summit or Barrow
+# Deeps loot). Hyjal Summit: three of the four known token bosses are there, and the reagent's tooltip names it first.
 TIER_RAID = "Hyjal Summit"
+# The raid filter for the Legs and Gloves tokens, whose boss Wowhead doesn't list ("-"): The Barrow Deeps, whose last
+# three bosses haven't opened yet (owner 2026-12-13: those tokens are probably theirs).
+UNKNOWN_TOKEN_RAID = "The Barrow Deeps"
 # Token per slot and class group: the client's names (ItemSparse, build 71346), IDs 279024-279042 (279027 isn't one).
 # The groups per Wowhead's Hyjal and Barrow guides: Warden = Hunter, Mage, Druid; Sentinel = Paladin, Rogue, Priest;
 # Harbinger = Warrior, Shaman, Warlock.
@@ -89,7 +91,7 @@ def tier_sources(item):
     boss = TOKEN_BOSS[tname.split()[1]]
     if boss:
         return boss[1], [("boss", boss[0], boss[1], tname + ", " + boss[0])]
-    return TIER_RAID, [("drop", tname, TIER_RAID, tname)]
+    return UNKNOWN_TOKEN_RAID, [("drop", tname, UNKNOWN_TOKEN_RAID, tname)]
 
 
 # wowsims ItemType (armor and jewelry) -> equip location.

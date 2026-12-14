@@ -85,11 +85,13 @@ T.eq("justice shoulders: Sentinel, Kathris", D[280929] and D[280929].sources[1].
 T.eq("justice shoulders: Hyjal", D[280929] and D[280929].raid, "hyjal")
 T.eq("glory chest: Harbinger, The Wild King", D[280902] and D[280902].sources[1].text, "Corrupted Chestguard of the Harbinger, The Wild King")
 T.eq("demonheart boots: Harbinger, Tracker Stillwind", D[280889] and D[280889].sources[1].text, "Corrupted Boots of the Harbinger, Tracker Stillwind")
--- Gloves and Legs: Wowhead lists no boss yet. A drop, no boss named, as trash is.
+-- Gloves and Legs: Wowhead lists no boss yet. A drop, no boss named, as trash is, under Barrow Deeps (owner 2026-12-13:
+-- probably its three bosses not yet open).
 local gloves = D[280893]
 T.eq("wildstalker gloves: a drop", gloves and gloves.sources[1].type, "drop")
 T.eq("wildstalker gloves: the token alone", gloves and gloves.sources[1].text, "Corrupted Gloves of the Warden")
-T.eq("wildstalker gloves: under Hyjal", gloves and gloves.raid, "hyjal")
+T.eq("wildstalker gloves: under Barrow Deeps", gloves and gloves.raid, "barrow")
+T.eq("demonheart legs: under Barrow Deeps", D[280886] and D[280886].raid, "barrow")
 T.eq("demonheart legs: the token alone", D[280886] and D[280886].sources[1].text, "Corrupted Leggings of the Harbinger")
 -- A crafted piece: its profession at 300, raid loot (Malleable Essence of Nature), its stats db.json's.
 local kilt = D[273888]
