@@ -41,6 +41,11 @@ T.eq("collar: melee crit", collar and collar.stats.MeleeCrit, 1)
 T.eq("collar: spell crit", collar and collar.stats.SpellCrit, 1)
 T.eq("collar: attack power", collar and collar.stats.AttackPower, 22)
 T.eq("collar: no dodge now", collar and collar.stats.Dodge, nil)
+-- Legguards of Bitter Cold (Barrow Deeps): its 1% crit is in db.json's pseudoStats, not its stats.
+local legs = D[278611]
+T.eq("legguards: melee crit", legs and legs.stats.MeleeCrit, 1)
+T.eq("legguards: spell crit", legs and legs.stats.SpellCrit, 1)
+T.eq("legguards: Strength as before", legs and legs.stats.Strength, 26)
 -- A wand: ranged slot, its DPS as ranged DPS; spell damage and healing alike is one SpellPower.
 local wand = D[278226]
 T.eq("wand: slot", wand and wand.slot, "INVTYPE_RANGEDRIGHT")

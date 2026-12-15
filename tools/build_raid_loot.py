@@ -124,6 +124,13 @@ STAT = {0: (("Strength",), 1), 1: (("Agility",), 1), 2: (("Stamina",), 1), 3: ((
         26: (("Parry",), 15), 27: (("Armor",), 1), 31: (("Mp5",), 1)}
 
 
+# wowsims proto PseudoStat index -> SimGear stats, percent as SimGear keeps them. db.json keeps some items' percent
+# stats here, not in stats (Legguards of Bitter Cold's 1% crit). Not in SimGear's stats, so left out: ranged-only crit
+# and hit (24, 25: SimGear's MeleeCrit and MeleeHit stand for physical attacks), feral combat skill (37), weapon skill
+# (38, 39) and the rest (speed multipliers, school hit, crit taken).
+PSEUDO = {4: "Dodge", 5: "Parry", 12: "MeleeHit", 13: "SpellHit", 14: "MeleeCrit", 15: "SpellCrit", 16: "Block"}
+
+
 def kind(item):
     """(equip location, client class, client subclass), or None for an item that doesn't equip."""
     t = item.get("type")
@@ -164,6 +171,9 @@ def stats(item, slot):
                 add(name, v / per)
     # Spell damage and healing alike is one SpellPower in SimGear; a healing item has its healing in HealingPower
     # beside the damage (db.json: healing 33 and damage 11, SimGear: HealingPower 33, SpellPower 11).
+    for i, v in enumerate(item.get("pseudoStats") or []):
+        if i in PSEUDO:
+            add(PSEUDO[i], v)
     add("SpellPower", raw.get(5, 0))
     if raw.get(4, 0) != raw.get(5, 0):
         add("HealingPower", raw.get(4, 0))
