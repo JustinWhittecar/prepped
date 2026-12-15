@@ -28,6 +28,19 @@ T.eq("upstream", e and e.upstream, "v1.0.57")
 local n = 0
 for _ in pairs(e and e.weights or {}) do n = n + 1 end
 T.eq("every weighed stat", n, 4)
+T.eq("no drift: an empty table", e and next(e.drift), nil)
+
+-- Drift past 15% from upstream's preset (owner 2026-12-14): a warning kept beside the EP, not a block.
+local drifted = catRun()
+drifted.epDrift = { StatAgility = { ours = 1.1332, upstream = 1.1333, pct = 28.3 } }
+local d = S.ep(drifted)
+T.eq("drift: EP still read", d and d.weights.StatAgility, 1.1332)
+T.eq("drift ours", d and d.drift.StatAgility.ours, 1.1332)
+T.eq("drift upstream", d and d.drift.StatAgility.upstream, 1.1333)
+T.eq("drift pct", d and d.drift.StatAgility.pct, 28.3)
+d.drift.StatAgility.pct = 0
+T.eq("drift is a copy", drifted.epDrift.StatAgility.pct, 28.3)
+
 -- Its own tables: changing them leaves the run alone.
 local run = catRun()
 S.ep(run).weights.StatAgility = 9
@@ -55,6 +68,9 @@ local bad = {
   ["a negative stdev"] = function(r) r.epStdev.StatAgility = -1 end,
   ["a key not a stat name"] = function(r) r.ep.agility, r.epStdev.agility = 1, 0 end,
   ["ep not a table"] = function(r) r.ep = 1 end,
+  ["epDrift not a table"] = function(r) r.epDrift = 1 end,
+  ["drift on a stat with no EP"] = function(r) r.epDrift = { StatHasteRating = { ours = 1, upstream = 1, pct = 0 } } end,
+  ["drift pct not a number"] = function(r) r.epDrift = { StatAgility = { ours = 1, upstream = 1, pct = "28" } } end,
 }
 for name, breakIt in pairs(bad) do
   local r = catRun()
