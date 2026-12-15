@@ -186,7 +186,7 @@ end
 
 -- A run's stat weights (prepped-sim's ep, prepped#271 Phase 1): upstream's StatWeights on the reference profile in
 -- upstream's preset gear for the spec. Data only: nothing uses them yet. { weights = { [upstream stat name, e.g.
--- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = the same keys, reference = the stat at 1,
+-- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = each EP's standard error, reference = the stat at 1,
 -- metric = "dps" or "tmi" (a tank's, over StatArmor), gear = the upstream gear file, upstream = the tag }, as copies.
 -- nil for a run without them (healers, runs before Phase 1) or with any field not in that shape.
 local EP_METRICS = { dps = true, tmi = true }
