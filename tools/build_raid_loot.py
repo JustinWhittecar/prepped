@@ -8,9 +8,9 @@ Inputs:
   loot.json  { raid name: { boss name: [ {id, chaser} ] } } from Wowhead's Forever raid guides. Bosses whose loot
              Wowhead doesn't list yet have empty lists; "Trash Drops" is the raid's trash.
   db.json    wowsims/forever's item database (assets/database/db.json) at its newest release tag (owner 2026-12-13:
-             always the latest release; prepped-sim's pin follows it). Last built from v1.0.52:
+             always the latest release; prepped-sim's pin follows it). Last built from v1.0.57 (hotfix push 114977, the raid item level raise):
              git -C <wowsims/forever> fetch origin --tags
-             git -C <wowsims/forever> show v1.0.52:assets/database/db.json > db.json
+             git -C <wowsims/forever> show v1.0.57:assets/database/db.json > db.json
 Items db.json lacks (tier tokens, recipes, books) aren't gear and are left out, as is anything with no equip slot.
 
 Tier 1 (#201): db.json's item sets 2098-2115 (Manaflare, Grimstitch, Demonheart, Wildstalker, Glory x2, Conviction x2,

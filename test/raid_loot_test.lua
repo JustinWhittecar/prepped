@@ -6,7 +6,7 @@ local D, R = ns.RaidLootData, ns.RaidLoot
 
 -- The generator's output for known items -----------------------------------------------------------------------------
 -- Abysswalker Greathammer: a two-hand mace (client weapon subclass 5), Strength and Stamina, its DPS from its damage
--- (177-266) and speed (3.6), as SimGear keeps a two-hander's. Its bonus against demons isn't unconditional: left out.
+-- (193-290 since hotfix push 114977, 2026-12-14) and speed (3.6), as SimGear keeps a two-hander's. Its bonus against demons isn't unconditional: left out.
 local hammer = D[280206]
 T.eq("hammer: name", hammer and hammer.name, "Abysswalker Greathammer")
 T.eq("hammer: raid", hammer and hammer.raid, "hyjal")
@@ -15,9 +15,9 @@ T.eq("hammer: weapon", hammer and hammer.classID, 2)
 T.eq("hammer: two-hand mace", hammer and hammer.subclassID, 5)
 T.eq("hammer: speed", hammer and hammer.speed, 3.6)
 T.eq("hammer: level", hammer and hammer.req, 60)
-T.eq("hammer: Strength", hammer and hammer.stats.Strength, 26)
-T.eq("hammer: Stamina", hammer and hammer.stats.Stamina, 24)
-T.near("hammer: DPS", hammer and hammer.stats.TwoHandDps, (177 + 266) / 2 / 3.6, 1e-5)
+T.eq("hammer: Strength", hammer and hammer.stats.Strength, 27)
+T.eq("hammer: Stamina", hammer and hammer.stats.Stamina, 25)
+T.near("hammer: DPS", hammer and hammer.stats.TwoHandDps, (193 + 290) / 2 / 3.6, 1e-5)
 T.eq("hammer: no attack power (demons only)", hammer and hammer.stats.AttackPower, nil)
 T.eq("hammer: any class", hammer and hammer.classes, nil)
 local src = hammer and hammer.sources[1]
@@ -32,18 +32,20 @@ T.eq("seed: Stamina", seed and seed.stats.Stamina, 10)
 T.eq("seed: Defense", seed and seed.stats.Defense, 10)
 T.eq("seed: nothing else", seed and next(seed.stats, next(seed.stats, next(seed.stats))), nil)
 T.eq("seed: Bandalar", seed and seed.sources[1].name, "Bandalar")
--- Eskhandar's Collar (Onyxia): crit and dodge as SimGear keeps them, percent (14 and 12 rating each).
+-- Eskhandar's Collar (Onyxia): crit as SimGear keeps it, percent (14 rating); push 114977 (2026-12-14) swapped its
+-- dodge for 22 attack power.
 local collar = D[18205]
 T.eq("collar: raid", collar and collar.raid, "onyxia")
 T.eq("collar: zone", collar and collar.sources[1].zone, "Onyxia's Lair")
 T.eq("collar: melee crit", collar and collar.stats.MeleeCrit, 1)
 T.eq("collar: spell crit", collar and collar.stats.SpellCrit, 1)
-T.eq("collar: dodge", collar and collar.stats.Dodge, 1)
+T.eq("collar: attack power", collar and collar.stats.AttackPower, 22)
+T.eq("collar: no dodge now", collar and collar.stats.Dodge, nil)
 -- A wand: ranged slot, its DPS as ranged DPS; spell damage and healing alike is one SpellPower.
 local wand = D[278226]
 T.eq("wand: slot", wand and wand.slot, "INVTYPE_RANGEDRIGHT")
 T.eq("wand: subclass", wand and wand.subclassID, 19)
-T.eq("wand: spell power", wand and wand.stats.SpellPower, 13)
+T.eq("wand: spell power", wand and wand.stats.SpellPower, 14)
 T.eq("wand: not healing too", wand and wand.stats.HealingPower, nil)
 T.eq("wand: ranged DPS", wand and wand.stats.RangedDps ~= nil, true)
 -- Valiant's Waistguard: plate, Warriors only.
@@ -74,7 +76,7 @@ for set = 2098, 2115 do T.eq("Tier 1: set " .. set .. " has ten", perSet[set], 1
 local cover = D[280977]
 T.eq("cover: Grovekeeper Raiment", cover and cover.setID, 2112)
 T.eq("cover: druids only", cover and cover.classes.DRUID and not cover.classes.MAGE, true)
-T.eq("cover: ilvl", cover and cover.ilvl, 65)
+T.eq("cover: ilvl", cover and cover.ilvl, 68)
 T.eq("cover: helm token from Onyxia", cover and cover.raid, "onyxia")
 T.eq("cover: boss", cover and cover.sources[1].type .. " " .. cover.sources[1].name, "boss Onyxia")
 T.eq("cover: token", cover and cover.sources[1].text, "Corrupted Helm of the Warden, Onyxia")
@@ -156,7 +158,7 @@ T.eq("craft: SimGear's", withKilt.sources[1].reagents ~= nil, true)
 T.eq("craft: no reagent list, not raid loot", R.withLoot(simgearKilt, { [273888] = kilt }, "DRUID")[273888].raid, nil)
 local druid = R.withLoot(simgear, records, "DRUID")
 T.eq("druid: the hammer", druid[5003] and druid[5003].raid, "hyjal")
-T.eq("druid: its own record", druid[5003] and druid[5003].stats.Strength, 26)
+T.eq("druid: its own record", druid[5003] and druid[5003].stats.Strength, 27)
 T.eq("nothing to add: items itself", R.withLoot(simgear, {}, "DRUID"), simgear)
 
 T.done()
