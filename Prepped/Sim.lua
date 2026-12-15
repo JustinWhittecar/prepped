@@ -184,6 +184,32 @@ function Sim.metric(run)
   return Sim.METRICS[type(run) == "table" and run.metric or "dps"] or Sim.METRICS.dps
 end
 
+-- A run's stat weights (prepped-sim's ep, prepped#271 Phase 1): upstream's StatWeights on the reference profile in
+-- upstream's preset gear for the spec. Data only: nothing uses them yet. { weights = { [upstream stat name, e.g.
+-- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = the same keys, reference = the stat at 1,
+-- metric = "dps" or "tmi" (a tank's, over StatArmor), gear = the upstream gear file, upstream = the tag }, as copies.
+-- nil for a run without them (healers, runs before Phase 1) or with any field not in that shape.
+local EP_METRICS = { dps = true, tmi = true }
+local function finite(x) return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge end
+function Sim.ep(run)
+  if type(run) ~= "table" or type(run.ep) ~= "table" or type(run.epStdev) ~= "table" then return nil end
+  if not EP_METRICS[run.epMetric] or type(run.epReference) ~= "string" or type(run.epGear) ~= "string"
+    or type(run.epUpstream) ~= "string" or run.ep[run.epReference] ~= 1 then
+    return nil
+  end
+  local weights, stdev = {}, {}
+  for k, v in pairs(run.ep) do
+    local sd = run.epStdev[k]
+    if type(k) ~= "string" or not (k:match("^Stat%u%w*$") or k:match("^PseudoStat%u%w*$")) or not finite(v)
+      or not finite(sd) or sd < 0 then
+      return nil
+    end
+    weights[k], stdev[k] = v, sd
+  end
+  return { weights = weights, stdev = stdev, reference = run.epReference, metric = run.epMetric, gear = run.epGear,
+    upstream = run.epUpstream }
+end
+
 -- The best set's figure in its metric: dps, or a healer's hps.
 function Sim.best(run)
   return run and run[Sim.metric(run).field]
