@@ -187,7 +187,9 @@ end
 -- A run's stat weights (prepped-sim's ep, prepped#271 Phase 1): upstream's StatWeights on the reference profile in
 -- upstream's preset gear for the spec. Data only: nothing uses them yet. { weights = { [upstream stat name, e.g.
 -- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = each EP's standard error, reference = the stat at 1,
--- metric = "dps" or "tmi" (a tank's, over StatArmor), gear = the upstream gear file, upstream = the tag }, as copies.
+-- metric = "dps" or "tmi" (a tank's, over StatArmor), gear = the upstream gear file, upstream = the tag,
+-- drift = { [stat] = { ours, upstream, pct } } for each stat more than 15% from upstream's preset EP (empty: none) },
+-- as copies.
 -- nil for a run without them (healers, runs before Phase 1) or with any field not in that shape.
 local EP_METRICS = { dps = true, tmi = true }
 local function finite(x) return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge end
@@ -206,8 +208,19 @@ function Sim.ep(run)
     end
     weights[k], stdev[k] = v, sd
   end
+  -- epDrift (owner 2026-12-14: a warning, not a block): the stats more than 15% from upstream's own preset EP.
+  local drift = {}
+  if run.epDrift ~= nil then
+    if type(run.epDrift) ~= "table" then return nil end
+    for k, d in pairs(run.epDrift) do
+      if weights[k] == nil or type(d) ~= "table" or not finite(d.ours) or not finite(d.upstream) or not finite(d.pct) then
+        return nil
+      end
+      drift[k] = { ours = d.ours, upstream = d.upstream, pct = d.pct }
+    end
+  end
   return { weights = weights, stdev = stdev, reference = run.epReference, metric = run.epMetric, gear = run.epGear,
-    upstream = run.epUpstream }
+    upstream = run.epUpstream, drift = drift }
 end
 
 -- The best set's figure in its metric: dps, or a healer's hps.
