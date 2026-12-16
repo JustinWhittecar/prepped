@@ -8,9 +8,9 @@ Inputs:
   loot.json  { raid name: { boss name: [ {id, chaser} ] } } from Wowhead's Forever raid guides. Bosses whose loot
              Wowhead doesn't list yet have empty lists; "Trash Drops" is the raid's trash.
   db.json    wowsims/forever's item database (assets/database/db.json) at its newest release tag (owner 2026-12-13:
-             always the latest release; prepped-sim's pin follows it). Last built from v1.0.57 (hotfix push 114977, the raid item level raise):
+             always the latest release; prepped-sim's pin follows it). Last built from v1.0.75 (hotfixes to 12-16: Tier 1 heads and chests raised):
              git -C <wowsims/forever> fetch origin --tags
-             git -C <wowsims/forever> show v1.0.57:assets/database/db.json > db.json
+             git -C <wowsims/forever> show v1.0.75:assets/database/db.json > db.json
 Items db.json lacks (tier tokens, recipes, books) aren't gear and are left out, as is anything with no equip slot.
 
 Tier 1 (#201): db.json's item sets 2098-2115 (Manaflare, Grimstitch, Demonheart, Wildstalker, Glory x2, Conviction x2,
@@ -42,6 +42,8 @@ import json, sys
 
 OUT = "Prepped/data/RaidLoot.lua"
 RAIDS = {"Onyxia's Lair": "onyxia", "Hyjal Summit": "hyjal", "The Barrow Deeps": "barrow"}
+# db.json's zone ids for the raids: gear db.json says drops there and Wowhead's lists lack is raid loot too.
+RAID_ZONES = {2159: "Onyxia's Lair", 16597: "Hyjal Summit", 16871: "The Barrow Deeps"}
 TRASH = "Trash Drops"
 
 # wowsims proto Class -> the class token.
@@ -220,10 +222,11 @@ def record(item, raid, sources, tier=False):
         # A trash drop reads "Trash, <raid>" (owner 2026-12-10), not "Drop: trash (<raid>)"; a Tier 1 piece names its
         # token, then the boss when Wowhead lists one ("Corrupted Helm of the Warden, Onyxia").
         text = (", text = " + lua_str("Trash, " + s[2].removeprefix("The "))) if s[1] == "trash" else ""
-        if len(s) > 3:
+        if len(s) > 3 and s[3]:
             text = ", text = " + lua_str(s[3])
-        srcs.append("{ type = %s, origin = \"wowhead\", name = %s, zone = %s, instance = \"raid\"%s }"
-                    % (lua_str(s[0]), lua_str(s[1]), lua_str(s[2]), text))
+        origin = s[4] if len(s) > 4 else "wowhead"
+        srcs.append("{ type = %s, origin = %s, name = %s, zone = %s, instance = \"raid\"%s }"
+                    % (lua_str(s[0]), lua_str(origin), lua_str(s[1]), lua_str(s[2]), text))
     parts.append("sources = { " + ", ".join(srcs) + " }")
     return "  [%d] = { %s }," % (item["id"], ", ".join(parts))
 
@@ -232,7 +235,9 @@ def main(loot_path, db_path):
     with open(loot_path, encoding="utf-8") as f:
         loot = json.load(f)
     with open(db_path, encoding="utf-8") as f:
-        by_id = {it["id"]: it for it in json.load(f)["items"]}
+        db = json.load(f)
+    by_id = {it["id"]: it for it in db["items"]}
+    npc_name = {n["id"]: n["name"] for n in db.get("npcs", [])}
     found, skipped, effects, counts = {}, [], [], {}
     for raid_name, bosses in loot.items():
         raid = RAIDS[raid_name]
@@ -250,6 +255,28 @@ def main(loot_path, db_path):
                 found[entry["id"]][2].append(src)
                 if item.get("itemEffects") and entry["id"] not in effects:
                     effects.append(entry["id"])
+    # Gear db.json drops in a raid that Wowhead's lists lack (upstream's raid_boss_drops: v1.0.75 added 24 Hyjal
+    # Summit items). Its boss is db.json's npc; with none named it is a trash drop.
+    added = []
+    for item in sorted(by_id.values(), key=lambda it: it["id"]):
+        if item["id"] in found or not kind(item):
+            continue
+        for d in (s["drop"] for s in item.get("sources", []) if "drop" in s):
+            raid_name = RAID_ZONES.get(d.get("zoneId"))
+            if not raid_name or raid_name not in loot:
+                continue
+            boss = npc_name.get(d.get("npcId"))
+            # Wowhead's name where it is db.json's npc's longer form ("Kathris" is "Kathris the Haunted").
+            boss = next((b for b in loot[raid_name] if boss and b.startswith(boss + " ")), boss)
+            src = ("boss", boss, raid_name, None, "wowsims") if boss else ("drop", "trash", raid_name, None, "wowsims")
+            if item["id"] not in found:
+                found[item["id"]] = (item, RAIDS[raid_name], [])
+                counts[raid_name] += 1
+                added.append(item["id"])
+                if item.get("itemEffects"):
+                    effects.append(item["id"])
+            if src not in found[item["id"]][2]:
+                found[item["id"]][2].append(src)
     # Tier 1: where Wowhead lists a token under a boss, it must be the boss TOKEN_BOSS names.
     for raid_name, bosses in loot.items():
         for boss, items in bosses.items():
@@ -290,6 +317,7 @@ def main(loot_path, db_path):
         f.write("\n".join(lines) + "\n")
     print("wrote %s: %d items (%s), Tier 1 %d (%s)" % (OUT, len(found) + len(tier), ", ".join("%s %d" % (r, counts[r]) for r in loot),
                                                    len(tier), ", ".join("%s %d" % (r, n) for r, n in tier_counts.items())))
+    print("from db.json's raid drops, not in Wowhead's lists: %d: %s" % (len(added), ", ".join("%d %s" % (i, by_id[i]["name"]) for i in added)))
     print("with item effects (left to the sim): " + ", ".join("%d %s" % (i, by_id[i]["name"]) for i in sorted(effects)))
 
 

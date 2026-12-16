@@ -81,11 +81,11 @@ for set = 2098, 2115 do T.eq("Tier 1: set " .. set .. " has ten", perSet[set], 1
 local cover = D[280977]
 T.eq("cover: Grovekeeper Raiment", cover and cover.setID, 2112)
 T.eq("cover: druids only", cover and cover.classes.DRUID and not cover.classes.MAGE, true)
-T.eq("cover: ilvl", cover and cover.ilvl, 68)
+T.eq("cover: ilvl", cover and cover.ilvl, 70)  -- hotfixes to 12-16: Tier 1 heads 68 -> 70
 T.eq("cover: helm token from Onyxia", cover and cover.raid, "onyxia")
 T.eq("cover: boss", cover and cover.sources[1].type .. " " .. cover.sources[1].name, "boss Onyxia")
 T.eq("cover: token", cover and cover.sources[1].text, "Corrupted Helm of the Warden, Onyxia")
-T.eq("cover: healing beside the damage", cover and cover.stats.HealingPower, 33)
+T.eq("cover: healing beside the damage", cover and cover.stats.HealingPower, 34)
 T.eq("cover: its stats are its own", cover and cover.ownStats, nil)
 -- Sentinel (Paladin, Rogue, Priest) and Harbinger (Warrior, Shaman, Warlock), from Hyjal's bosses.
 T.eq("justice shoulders: Sentinel, Kathris", D[280929] and D[280929].sources[1].text, "Corrupted Pauldrons of the Sentinel, Kathris the Haunted")
@@ -165,5 +165,16 @@ local druid = R.withLoot(simgear, records, "DRUID")
 T.eq("druid: the hammer", druid[5003] and druid[5003].raid, "hyjal")
 T.eq("druid: its own record", druid[5003] and druid[5003].stats.Strength, 27)
 T.eq("nothing to add: items itself", R.withLoot(simgear, {}, "DRUID"), simgear)
+
+-- Gear db.json drops in a raid that Wowhead's lists lack (v1.0.75's raid_boss_drops): its boss is db.json's npc.
+local promise = D[278498]
+T.eq("db drop: Astraea's Promise from Vaelorian", promise and promise.raid .. " " .. promise.sources[1].name, "hyjal Vaelorian")
+T.eq("db drop: origin", promise and promise.sources[1].origin, "wowsims")
+-- db.json's npc "Kathris" takes Wowhead's longer name, so one boss reads one way.
+local kathris = 0
+for _, it in pairs(D) do
+  for _, s in ipairs(it.sources or {}) do if s.name == "Kathris" then kathris = kathris + 1 end end
+end
+T.eq("db drop: no short Kathris", kathris, 0)
 
 T.done()
