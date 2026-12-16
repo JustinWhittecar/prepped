@@ -1,4 +1,4 @@
--- Issue #94: Paladin librams. SimGear gives no libram any stats or sims, so for Holy and Protection (no sim rankings)
+-- Issue #94: Paladin librams. SimGear gave no libram any stats or sims, so for Holy and Protection (no sim rankings then)
 -- each scored 0 and the Relic slot's BiS was the tie-break's pick, Libram of Truth. data/Overrides.lua values each
 -- libram's Forever effect per spec (its comments give the model). These checks run through the addon
 -- (Core.bisReport, tools/smoke.lua's stubs) on real SimGear Paladin data, or Prepped's snapshot with
@@ -25,7 +25,9 @@ for id in pairs(LIBRAMS) do ids[#ids + 1] = id end
 -- BiS, but valued for a player's own pick, so they are checked apart).
 local WANT = {
   HOLY = { 228175, 272436, 23201 },
-  PROTECTION = { 272435, 272434, 23201 },
+  -- SimGear 0.24 measures Sentinel's Libram for Protection (8.47, its effects table), and a measured value wins over
+  -- Prepped's override (Effects.merge): it now ranks above Libram of Law.
+  PROTECTION = { 272434, 272435, 23201 },
 }
 local PICK_ONLY = { HOLY = { [279248] = true }, PROTECTION = { [279247] = true } }
 local excluded = ns.Core.unavailableItems()
@@ -37,7 +39,13 @@ for spec, order in pairs(WANT) do
   local pts = {}
   for id in pairs(LIBRAMS) do pts[id] = r.items[id] and r.items[id].points or 0 end
   local bis = r.slots[18]
-  T.eq(spec .. ": BiS relic", bis and bis.id, order[1])
+  -- A sim-ranked spec (Protection since its 12-15 run) takes the sim's relic as BiS; the points below are the weights'.
+  if ns.Core.weightSetFor(spec).sim then
+    local _, simBis = ns.Core.pickChoices(spec, 18, 20)
+    T.eq(spec .. ": BiS relic is the sim's pick", bis and bis.id, simBis)
+  else
+    T.eq(spec .. ": BiS relic", bis and bis.id, order[1])
+  end
   T.eq(spec .. ": BiS relic isn't a 0-point tie", bis and bis.points > 0, true)
   for i = 2, #order do
     T.eq(spec .. ": " .. LIBRAMS[order[i - 1]] .. " above " .. LIBRAMS[order[i]], pts[order[i - 1]] > pts[order[i]], true)

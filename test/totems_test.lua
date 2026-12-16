@@ -32,7 +32,9 @@ end
 local WANT = {
   ELEMENTAL = { 23199, 272433, 228176, 22395 },
   ELEMENTAL_DUNGEON = { 23199, 272433, 228176, 22395 },
-  ENHANCEMENT = { 272432, 22395, 23199, 228176 },
+  -- SimGear 0.24 measures Totem of the Storm for Enhancement (4.10, se 0.45), and a measured value wins over Prepped's
+  -- override (Effects.merge): it now edges Totem of Rage (3.90), inside its error.
+  ENHANCEMENT = { 272432, 23199, 22395, 228176 },
   -- Issue #32: in a dungeon pack Totem of the Maelstrom measured below Totem of Rage (data/Overrides.lua).
   ENHANCEMENT_DUNGEON = { 22395, 272432, 23199, 228176 },
   ENHANCEMENT_DW = { 272432, 22395, 23199, 228176 },

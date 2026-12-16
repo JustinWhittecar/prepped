@@ -29,6 +29,10 @@ local TO_UPSTREAM = {
   -- dodge/parry reduction at 10 rating per percent (sim/core/base_stats_auto_gen.go:12). 18 of the 19 items both
   -- have agree 1:1 (db.json stat 21, 2026-12-09).
   Expertise = { StatExpertiseRating = 1 },
+  -- Haste (SimGear 0.24, its T49) is rating on both sides: SimGear keeps ITEM_MOD_HASTE_RATING as it is, upstream has
+  -- StatHasteRating (proto/common.proto:245). The 4 items both have agree 1:1 (db.json stat 19, v1.0.75, 2026-12-16;
+  -- Shard of the Defiler 17142: 150 and 150).
+  Haste = { StatHasteRating = 1 },
   -- Weapon DPS is the weapon's damage, which upstream keeps outside its stats.
   MainHandDps = {}, OffHandDps = {}, TwoHandDps = {}, RangedDps = {},
 }

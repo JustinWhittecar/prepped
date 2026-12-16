@@ -52,9 +52,12 @@ for _, c in ipairs({
 end
 
 -- A Prepped stat with no rule fails closed, named: never dropped quietly.
-local ok, err = pcall(X.stats, { Agility = 3, Haste = 1 })
+local ok, err = pcall(X.stats, { Agility = 3, Resilience = 1 })
 T.eq("unknown stat fails", ok, false)
-T.eq("unknown stat named", tostring(err):match("no upstream rule for stat Haste") ~= nil, true)
+T.eq("unknown stat named", tostring(err):match("no upstream rule for stat Resilience") ~= nil, true)
+-- Haste (SimGear 0.24) is haste rating, 1:1 (Shard of the Defiler: 150 on both sides).
+local okH, hasted = pcall(X.stats, { Haste = 150 })
+T.eq("haste: rating 1:1", okH and hasted.StatHasteRating, 150)
 
 -- The candidate list: each slot's items best first by Prepped's weights, with what a filter hides kept and
 -- tagged with the filter, stats in upstream's terms. Rings are one list, not two.
