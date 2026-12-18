@@ -4,6 +4,11 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- The four Natural flasks (Accuracy, Aggression, Precision, Swiftness) are in the consumable plan. Their 2% bonus
+  only works in Mount Hyjal, Hyjal Summit and the Barrow Deeps. Accuracy's hit counts only up to your spec's hit cap.
+
 ### Changed
 
 - Item data and weights follow SimGear Forever **0.20.0** (was 0.19.3). Random-suffix items that come in more than

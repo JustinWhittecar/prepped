@@ -1478,8 +1478,20 @@ end
 -- counted for the sheet sync.
 function Core.consumablesOn() return ns.cdb.trackConsumables ~= false end
 
+-- A consumable's points for the spec (stats -> points): the weights, a buff's hit (Flask of Natural Accuracy) counted
+-- on top of BiS's against the spec's cap (HitCaps.onTop). The plan and the options window's choices both use it.
+function Core.consumableScore(spec, set)
+  local hit = hitOutfit(spec, set.ws, bisFor(spec, set))
+  return function(stats)
+    local v = ns.Score.value(stats, set.ws)
+    if hit and stats[hit.key] then v = v + ns.HitCaps.onTop(hit, stats[hit.key]) end
+    return v
+  end
+end
+
 local function consumablePlan(spec, set, inRaid)
   local catalog = Core.consumablesFor(spec, set)
+  local score = Core.consumableScore(spec, set)
   local stock, auras = {}, nil
   for _, e in ipairs(catalog) do stock[e.id] = itemCount(e.id, true) end
   if not Core.consumablesOn() then return { have = 0, bis = 0, rows = {} }, {}, stock end
@@ -1499,7 +1511,7 @@ local function consumablePlan(spec, set, inRaid)
     catalog = catalog, stock = stock, raidHours = ns.cdb.raidHours,
     picks = ns.cdb.consumables[set.pkey], filters = ns.cdb.filters, auras = auras,
     critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs,
-    score = function(stats) return ns.Score.value(stats, set.ws) end,
+    score = score,
   })
   -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too, and
   -- anything the player picked: a flask picked on purpose at 0 points).
