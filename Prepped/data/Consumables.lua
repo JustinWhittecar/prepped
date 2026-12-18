@@ -151,6 +151,11 @@ ns.ConsumableCatalog = {
   -- #114), always planned as Mageblood is, since no healer weight values its mana.
   { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = CASTER, specs = PALADIN_SPELL },
   { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER, always = HEALER },
+  -- The Brilliant oils are Zandalar Tribe recipes, not in game yet (data/Excluded.lua); the vendor oils stand in, as
+  -- upstream's presets do (wowsims/forever #1533). Stats are upstream's (v1.0.52): Wizard Oil 24 spell damage and
+  -- healing, Lesser Mana Oil 20 healing and 10 mana per 5 sec.
+  { id = 20750, name = "Wizard Oil", family = "weapon", stats = { SpellPower = 24, HealingPower = 24 }, duration = 30 * M, roles = CASTER, specs = PALADIN_SPELL },
+  { id = 20747, name = "Lesser Mana Oil", family = "weapon", stats = { Mp5 = 10, HealingPower = 20 }, duration = 30 * M, roles = HEALER, always = HEALER },
   -- Rogue poisons: a poison is the weapon's temporary enchant, as a stone is, so a Rogue's hands take poisons
   -- and no stone. Forever tooltips (nether.wowhead.com/forever/tooltip/item/<id>, read 2026-12-09): Instant
   -- Poison VI "lasts for 30 minutes", 20% a strike, 91-121 Nature, 250 charges; Deadly Poison IV 30 minutes, 30% a

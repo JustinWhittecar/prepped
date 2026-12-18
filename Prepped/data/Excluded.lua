@@ -39,6 +39,11 @@ ns.Excluded = {
   [18262] = "raid recipe: Plans: Elemental Sharpening Stone drop in Molten Core", -- Elemental Sharpening Stone
   -- not in game yet
   [20004] = "not in game yet (user 2026-11-30; Classic's recipe is Zandalar Tribe rep)", -- Major Troll's Blood Elixir
+  -- Zul'Gurub / Zandalar Tribe: Forever's phase 1 holds neither (upstream wowsims/forever 4e7b2e4d38, PR #1533;
+  -- owner 2026-12-13).
+  [20007] = "not in game yet (Zandalar Tribe; owner 2026-12-13, upstream #1533)", -- Mageblood Elixir
+  [20748] = "not in game yet (Zandalar Tribe; owner 2026-12-13, upstream #1533)", -- Brilliant Mana Oil
+  [20749] = "not in game yet (Zandalar Tribe; owner 2026-12-13, upstream #1533)", -- Brilliant Wizard Oil
   -- not on Forever
   [20699] = "not on Forever: Armaments of War (Silithus)", -- Cenarion Reservist's Legplates
   [20700] = "not on Forever: Armaments of War (Silithus)", -- Cenarion Reservist's Legplates
