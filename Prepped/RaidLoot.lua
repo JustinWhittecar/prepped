@@ -12,10 +12,19 @@ function RaidLoot.usable(r, token)
   return ns.Classes.barredType(token, { classID = r.classID, subclassID = r.subclassID, equipLoc = r.slot }) == nil
 end
 
--- Whether every one of an item's sources is in a raid (none at all counts too: SimGear knows no other way to get it).
-local function raidOnly(item)
+-- Whether a craft takes a raid reagent ({ [itemID] = why }: data/Excluded.lua's RaidReagents).
+local function raidCraft(src, reagents)
+  for _, r in ipairs(src.type == "crafted" and type(src.reagents) == "table" and src.reagents or {}) do
+    if type(r) == "table" and reagents and reagents[r[1]] then return true end
+  end
+  return false
+end
+
+-- Whether every one of an item's sources is in a raid, or a craft from a raid reagent (Tier 1's crafted pieces, #201);
+-- none at all counts too: SimGear knows no other way to get it.
+local function raidOnly(item, reagents)
   for _, src in ipairs(type(item.sources) == "table" and item.sources or {}) do
-    if src.instance ~= "raid" then return false end
+    if src.instance ~= "raid" and not raidCraft(src, reagents) then return false end
   end
   return true
 end
@@ -23,8 +32,11 @@ end
 -- items with the raid loot the class can use (records: data/RaidLoot.lua's), each carrying its raid (the filter that
 -- counts it). An item SimGear already has keeps its record and gains the raid and Prepped's boss sources after its
 -- own; one SimGear also has from outside a raid (a vendor, a quest) isn't raid loot to the filters, so it stays
--- counted whatever they say. A new table, since SimGear's are shared; items itself when nothing changes.
-function RaidLoot.withLoot(items, records, token)
+-- counted whatever they say. A craft from a raid reagent (reagents: data/Excluded.lua's RaidReagents) is raid loot.
+-- A record marked ownStats takes its own stats over SimGear's (Tier 1's crafted pieces: SimGear lists armor alone);
+-- a record's setID (Tier 1: SimGear has no such set) is kept.
+-- A new table, since SimGear's are shared; items itself when nothing changes.
+function RaidLoot.withLoot(items, records, token, reagents)
   local changed
   for id, r in pairs(records or {}) do
     local have = items[id]
@@ -37,10 +49,12 @@ function RaidLoot.withLoot(items, records, token)
         local seen = {}
         for _, src in ipairs(sources) do seen[tostring(src.name) .. "|" .. tostring(src.zone)] = true end
         for _, src in ipairs(r.sources or {}) do
-          if not seen[src.name .. "|" .. src.zone] then sources[#sources + 1] = src end
+          if not seen[tostring(src.name) .. "|" .. tostring(src.zone)] then sources[#sources + 1] = src end
         end
         copy.sources = sources
-        copy.raid = raidOnly(have) and r.raid or nil
+        copy.raid = raidOnly(have, reagents) and r.raid or nil
+        copy.setID = copy.setID or r.setID
+        if r.ownStats then copy.stats = r.stats end
       end
       changed = changed or {}
       changed[id] = copy

@@ -61,6 +61,9 @@ T.eq("raids export: raid loot in it", nRaids > 10, true)
 T.eq("raids export: every raid", json:find('"raid":"hyjal"') ~= nil and json:find('"raid":"onyxia"') ~= nil
   and json:find('"raid":"barrow"') ~= nil, true)
 T.eq("raids export: the hammer", json:find('"id":280206,') ~= nil, true)
+T.eq("raids export: a Tier 1 token piece", json:find('"id":280977,') ~= nil, true) -- Grovekeeper Cover
+T.eq("raids export: a Tier 1 craft", json:find('"id":273888,') ~= nil, true) -- Grovekeeper Kilt
+T.eq("raids export: its set", json:find('"id":273888,[^\n]*"setID":2115') ~= nil, true)
 T.eq("raids export: a JSON list", json:match("^%[\n") ~= nil and json:match("\n%]\n$") ~= nil, true)
 local src = io.open("tools/sim_export.lua"):read("*a")
 T.eq("run.yml's guard finds the mode", src:find('"raids"', 1, true) ~= nil, true)
