@@ -25,6 +25,14 @@ T.eq("no class: no class-keyed run", S.run(prot, "PROTECTION", "preraid", "singl
 T.eq("has: warrior protection", S.has(prot, "PROTECTION", "WARRIOR"), true)
 T.eq("has: druid protection", S.has(prot, "PROTECTION", "DRUID"), false)
 
+-- Holy Paladin's runs are filed as PALADIN_HOLY (prepped-sim, owner 2026-12-14): a paladin reads them, a priest still
+-- reads HOLY.
+local holy = { HOLY = { preraid = { group = { class = "PRIEST", hps = 1 } } },
+  PALADIN_HOLY = { preraid = { group = { class = "PALADIN", role = "healer", hps = 2 } } } }
+T.eq("paladin reads PALADIN_HOLY", S.run(holy, "HOLY", "preraid", "group", "PALADIN").hps, 2)
+T.eq("priest still reads HOLY", S.run(holy, "HOLY", "preraid", "group", "PRIEST").hps, 1)
+T.eq("paladin healer profiles", table.concat(S.healerProfiles(holy, "HOLY", "PALADIN") or {}, ","), "group")
+
 -- Whether a spec has sim rankings at all (any run its class may read), for the weights menu's default.
 T.eq("has: priest holy", S.has(all, "HOLY", "PRIEST"), true)
 T.eq("has: paladin holy", S.has(all, "HOLY", "PALADIN"), false)
