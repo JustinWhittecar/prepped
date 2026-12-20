@@ -85,15 +85,16 @@ T.near("given speed: Deadly points", fast.list[2] and fast.list[2].value, 5 / 2.
 T.eq("other slots unchanged", core.enchantRanking("BEAST_MASTERY", "hands", nil, 2.0).best.row.name,
   core.enchantRanking("BEAST_MASTERY", "hands").best.row.name)
 
--- Marksmanship plans Flask of Distilled Wisdom (owner, PR #114); Beast Mastery doesn't weigh Intellect enough to.
+-- Marksmanship plans Flask of Distilled Wisdom (owner, PR #114); Beast Mastery doesn't weigh Intellect enough to, and
+-- takes Flask of Natural Accuracy's 2% hit (owner 2026-12-14: Natural flasks planned).
 local function flaskOf(spec)
   local set = core.weightSetFor(spec)
   local p = pns.Consumables.plan({ catalog = core.consumablesFor(spec), stock = {}, raidHours = 3, filters = pns.cdb.filters,
-    classBuffs = pns.ClassBuffs, score = function(st) return pns.Score.value(st, set.ws) end })
+    classBuffs = pns.ClassBuffs, score = core.consumableScore(spec, set) })
   for _, row in ipairs(p.rows) do if row.slot == "flask" then return row.item.name end end
 end
 T.eq("MM flask", flaskOf("MARKSMANSHIP"), "Flask of Distilled Wisdom")
-T.eq("BM flask unchanged", flaskOf("BEAST_MASTERY"), nil)
+T.eq("BM flask: hit", flaskOf("BEAST_MASTERY"), "Flask of Natural Accuracy")
 
 arg = { [0] = testName }
 T.done()

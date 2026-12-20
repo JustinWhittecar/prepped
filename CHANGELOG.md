@@ -4,10 +4,18 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- The four Natural flasks (Accuracy, Aggression, Precision, Swiftness) are in the consumable plan. Their 2% bonus
+  only works in Mount Hyjal, Hyjal Summit and the Barrow Deeps. Accuracy's hit counts only up to your spec's hit cap.
+
 ### Changed
 
 - Item data and weights follow SimGear Forever **0.20.0** (was 0.19.3). Random-suffix items that come in more than
   one size now score at their smallest size instead of the average, so some of them rank a little lower.
+- Consumables: Brilliant Wizard Oil, Brilliant Mana Oil and Mageblood Elixir are no longer planned. They come from
+  the Zandalar Tribe, which isn't in the game yet. Casters and Protection/Retribution Paladins get Wizard Oil instead,
+  and healers get Lesser Mana Oil.
 
 ## [0.17.0-beta] - 2026-12-12
 

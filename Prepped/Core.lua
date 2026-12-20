@@ -181,7 +181,7 @@ function Core.data()
   if d then
     data, dataProblem = d, nil
     -- Raid loot the class can use (data/RaidLoot.lua), counted only while its raid's filter is ticked (Bis.hiddenBy).
-    data.items = ns.RaidLoot.withLoot(Core.withForeverItems(d.items, token), ns.RaidLootData, token)
+    data.items = ns.RaidLoot.withLoot(Core.withForeverItems(d.items, token), ns.RaidLootData, token, ns.RaidReagents)
     -- Reputation items: SimGear's reps give the faction and standing (a source where it has none),
     -- the other side's factions and quests are never targets, and crafts from reputation recipes that bind
     -- on pickup join the reputation filter.
@@ -208,7 +208,7 @@ end
 
 -- Items Forever doesn't offer before raids, whatever the filters: raid loot, the generated raid-only list, crafts
 -- from a raid reagent (data/Excluded.lua's RaidReagents) and the hand-kept exclusions. The raids' own drops
--- (data/RaidLoot.lua) aren't raid-only here: their raid filters decide.
+-- (data/RaidLoot.lua, Tier 1's crafted pieces among them) aren't raid-only here: their raid filters decide.
 local unavailable
 local function unavailableItems()
   if unavailable then return unavailable end
@@ -225,7 +225,9 @@ local function unavailableItems()
   local classicTradeIns = ns.TradeIns.classicQuests(ns.TradeInData)
   for id in pairs(d and ns.SimGear.questsOnly(d.items, classicTradeIns) or {}) do unavailable[id] = true end
   for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do if not raidLoot[id] then unavailable[id] = true end end
-  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do
+    if not raidLoot[id] then unavailable[id] = true end
+  end
   return unavailable
 end
 Core.unavailableItems = unavailableItems
@@ -1476,8 +1478,20 @@ end
 -- counted for the sheet sync.
 function Core.consumablesOn() return ns.cdb.trackConsumables ~= false end
 
+-- A consumable's points for the spec (stats -> points): the weights, a buff's hit (Flask of Natural Accuracy) counted
+-- on top of BiS's against the spec's cap (HitCaps.onTop). The plan and the options window's choices both use it.
+function Core.consumableScore(spec, set)
+  local hit = hitOutfit(spec, set.ws, bisFor(spec, set))
+  return function(stats)
+    local v = ns.Score.value(stats, set.ws)
+    if hit and stats[hit.key] then v = v + ns.HitCaps.onTop(hit, stats[hit.key]) end
+    return v
+  end
+end
+
 local function consumablePlan(spec, set, inRaid)
   local catalog = Core.consumablesFor(spec, set)
+  local score = Core.consumableScore(spec, set)
   local stock, auras = {}, nil
   for _, e in ipairs(catalog) do stock[e.id] = itemCount(e.id, true) end
   if not Core.consumablesOn() then return { have = 0, bis = 0, rows = {} }, {}, stock end
@@ -1497,7 +1511,7 @@ local function consumablePlan(spec, set, inRaid)
     catalog = catalog, stock = stock, raidHours = ns.cdb.raidHours,
     picks = ns.cdb.consumables[set.pkey], filters = ns.cdb.filters, auras = auras,
     critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs,
-    score = function(stats) return ns.Score.value(stats, set.ws) end,
+    score = score,
   })
   -- A row worth nothing to the spec isn't shown (potions are kept: stock only; always-planned buffs too, and
   -- anything the player picked: a flask picked on purpose at 0 points).

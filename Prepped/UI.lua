@@ -820,10 +820,11 @@ local LABEL = { flask = "Flask", food = "Food", extra = "Extra food", weapon = "
   ShadowResistance = "Shadow resistance" }
 
 -- The choices for the spec: { key, label, ranked entries }, flask first, food, extra food and weapon last.
-local function consumableChoices(spec, ws)
+local function consumableChoices(spec, set)
   local catalog = Core.consumablesFor(spec)
   local rule = { critStacks = ns.ConsumableRules.critStacks }
-  local function pts(e) return ns.Score.value(e.stats, ws) end
+  local score = Core.consumableScore(spec, set)
+  local function pts(e) return score(e.stats) end
   local byKey, statKeys = {}, {}
   local function put(key, e)
     if not byKey[key] then
@@ -977,7 +978,7 @@ local function buildConsumablesPage(page, add)
     local v = Core.view
     local spec = v and v.spec
     local ws = v and v.set and v.set.ws
-    local list = (spec and ws) and consumableChoices(spec, ws) or {}
+    local list = (spec and ws) and consumableChoices(spec, v.set) or {}
     local picksNow = spec and picksOf(spec) or {}
     local on = Core.consumablesOn()
     local open = isOpen()

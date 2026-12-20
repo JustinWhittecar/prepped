@@ -141,3 +141,10 @@ function HitCaps.swapGain(o, inv, item)
   local rest, twoHand, h = swap(o, inv, item)
   return corr(o, twoHand, rest + h) - HitCaps.loss(o)
 end
+
+-- What hit from a buff (`amount` percent: a Flask of Natural Accuracy's) is worth beyond the linear weight x amount, on
+-- top of the outfit's gear hit (0 or less). 0 without an outfit.
+function HitCaps.onTop(o, amount)
+  if not o or not amount or amount == 0 then return 0 end
+  return corr(o, o.twoHand, o.total + amount) - HitCaps.loss(o)
+end

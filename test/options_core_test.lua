@@ -137,7 +137,9 @@ T.eq("flask choice: first row", picks.rows[1].label.text, "Flask")
 do -- under smoke's stubs the dropdown is the cycling button (no SetupMenu), which keeps its choice's ranked list
   local names = {}
   for _, e in ipairs(picks.rows[1].d.ranked or {}) do names[#names + 1] = e.name end
-  T.eq("flask choice: Titans offered", table.concat(names, "|"), "Flask of the Titans")
+  -- Every flask open to a cat, best first: the Natural flasks (owner 2026-12-14) and Titans.
+  T.eq("flask choice: Titans offered", table.concat(names, "|"):find("Flask of the Titans", 1, true) ~= nil, true)
+  T.eq("flask choice: Natural flasks offered", #names, 5)
 end
 local function titansRow()
   for _, r in ipairs(Core.view.state.consumables or {}) do if r.item and r.item.id == 13510 then return r end end
