@@ -36,6 +36,9 @@ Stats.KEY_MAP = {
 	-- owner 2026-12-09, T31). Kept in rating: its rating per point isn't confirmed (data/GAPS.md), so it has no
 	-- RATING_PER_POINT entry. No weight set has it yet: Advisor.effectNote says "Expertise not scored".
 	ITEM_MOD_EXPERTISE_RATING_SHORT = "Expertise",
+	-- Haste rating (T49, 2026-12-14): engine units, 10 = 1% attack and casting speed (PhysicalHasteRatingPerHastePercent,
+	-- generated from the client's combat ratings). Tier 1 two-piece bonuses and 13 Forever items carry it.
+	ITEM_MOD_HASTE_RATING_SHORT = "Haste",
 	ITEM_MOD_ATTACK_POWER_SHORT = "AttackPower",
 	ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "RangedAttackPower", -- 10510 (a rifle): 14, 2026-10-17
 	-- 1716 "damage and healing ... up to 22" is SPELL_POWER; 2721 "healing up to 33 and damage up to
@@ -97,6 +100,7 @@ Stats.CANONICAL = {
 	RangedHit = true,
 	-- Expertise rating (T31, owner 2026-12-09): on items; weights come with the next re-sim.
 	Expertise = true,
+	Haste = true, -- T49
 }
 
 -- Canonical key -> the client's item tooltip strings for it (global names; "%s" is the amount).
@@ -249,7 +253,7 @@ function Stats.preferDb(read, db)
 	read.statsFrom = "client"
 	local item = db and db.items and db.items[read.itemID]
 	-- Weapon speed (Score.speedFactor) holds whatever its stats: a stand-in's or a suffix roll's too.
-	if type(item) == "table" then read.speed, read.dagger = item.speed, item.dagger end
+	if type(item) == "table" then read.speed, read.dagger, read.weaponType = item.speed, item.dagger, item.weaponType end
 	if type(item) ~= "table" or type(item.stats) ~= "table" or item.classic or Stats.linkSuffix(read.link) then
 		return read
 	end

@@ -17,6 +17,37 @@ for _, token in ipairs(ns.Classes.ORDER) do
 	for k, v in pairs(c.long) do Spec.NAME[k] = v end
 end
 
+-- Each spec's icon for the tooltip's rank block (owner 2026-12-12): a stock game icon by path, since Forever has no
+-- GetTalentTabInfo. UNVERIFIED until the owner checks them in game (/sgf icons); a missing file shows as a green square.
+-- By class, as spec keys are shared (HOLY, PROTECTION, RESTORATION).
+local ICON = "Interface\\Icons\\"
+Spec.ICONS = {
+	PALADIN = { HOLY = "Spell_Holy_HolyBolt", PROTECTION = "Spell_Holy_DevotionAura", RETRIBUTION = "Spell_Holy_AuraOfLight" },
+	SHAMAN = { ELEMENTAL = "Spell_Nature_Lightning", ENHANCEMENT = "Spell_Nature_LightningShield", RESTORATION = "Spell_Nature_MagicImmunity" },
+	DRUID = { BALANCE = "Spell_Nature_StarFall", FERAL_CAT = "Ability_Druid_CatForm", FERAL_BEAR = "Ability_Racial_BearForm",
+		RESTORATION = "Spell_Nature_HealingTouch" },
+	HUNTER = { BEAST_MASTERY = "Ability_Hunter_BeastTaming", MARKSMANSHIP = "Ability_Marksmanship", SURVIVAL = "Ability_Hunter_SwiftStrike" },
+	PRIEST = { DISCIPLINE = "Spell_Holy_WordFortitude", HOLY = "Spell_Holy_HolyBolt", SHADOW = "Spell_Shadow_ShadowWordPain",
+		SMITE = "Spell_Holy_HolySmite" },
+	MAGE = { ARCANE = "Spell_Holy_MagicalSentry", FIRE = "Spell_Fire_FireBolt02", FROST = "Spell_Frost_FrostBolt02" },
+	WARRIOR = { ARMS = "Ability_Rogue_Eviscerate", FURY = "Ability_Warrior_InnerRage", PROTECTION = "INV_Shield_06" },
+	WARLOCK = { AFFLICTION = "Spell_Shadow_DeathCoil", DEMONOLOGY = "Spell_Shadow_Metamorphosis", DESTRUCTION = "Spell_Shadow_RainOfFire" },
+	ROGUE = { ASSASSINATION = "Ability_Rogue_Eviscerate", COMBAT = "Ability_BackStab", SUBTLETY = "Ability_Stealth" },
+}
+
+-- The icon path for a class's spec, or nil. Variants use their tree's icon (RETRIBUTION_DUNGEON, ENHANCEMENT_DW,
+-- SURVIVAL_MELEE).
+function Spec.icon(class, spec)
+	local icons = Spec.ICONS[class or ""]
+	if not (icons and spec) then return nil end
+	local base = tostring(spec):gsub("_DUNGEON$", "")
+	local name = icons[base] or icons[(base:gsub("_DW$", ""):gsub("_MELEE$", ""))]
+	return name and (ICON .. name) or nil
+end
+
+-- Spec keys that tank: their weights wait on the tank verdict check (research/tickets.md T35).
+Spec.TANKS = { PROTECTION = true, FERAL_BEAR = true }
+
 -- The class's trees, left to right, or an empty list for a class without data.
 function Spec.treesOf(class)
 	local c = ns.Classes.get(class)

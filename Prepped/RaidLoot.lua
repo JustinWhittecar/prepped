@@ -31,7 +31,7 @@ end
 
 -- items with the raid loot the class can use (records: data/RaidLoot.lua's), each carrying its raid (the filter that
 -- counts it). An item SimGear already has keeps its record and gains the raid and Prepped's boss sources after its
--- own; one SimGear also has from outside a raid (a vendor, a quest) isn't raid loot to the filters, so it stays
+-- own (Prepped's replaces SimGear's unconfirmed one for the same boss); one SimGear also has from outside a raid (a vendor, a quest) isn't raid loot to the filters, so it stays
 -- counted whatever they say. A craft from a raid reagent (reagents: data/Excluded.lua's RaidReagents) is raid loot.
 -- A record marked ownStats takes its own stats over SimGear's (Tier 1's crafted pieces: SimGear lists armor alone);
 -- a record's setID (Tier 1: SimGear has no such set) is kept.
@@ -47,9 +47,14 @@ function RaidLoot.withLoot(items, records, token, reagents)
         local sources = {}
         for _, src in ipairs(type(have.sources) == "table" and have.sources or {}) do sources[#sources + 1] = src end
         local seen = {}
-        for _, src in ipairs(sources) do seen[tostring(src.name) .. "|" .. tostring(src.zone)] = true end
+        for i, src in ipairs(sources) do seen[tostring(src.name) .. "|" .. tostring(src.zone)] = i end
         for _, src in ipairs(r.sources or {}) do
-          if not seen[tostring(src.name) .. "|" .. tostring(src.zone)] then sources[#sources + 1] = src end
+          local at = seen[tostring(src.name) .. "|" .. tostring(src.zone)]
+          if not at then
+            sources[#sources + 1] = src
+          elseif sources[at].origin == "lead" or sources[at].unconfirmed then
+            sources[at] = src  -- SimGear 0.24's unconfirmed Onyxia for Tier 1 helms: Prepped's confirmed token source
+          end
         end
         copy.sources = sources
         copy.raid = raidOnly(have, reagents) and r.raid or nil

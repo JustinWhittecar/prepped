@@ -87,17 +87,21 @@ T.eq("hyjal: BiS still has every slot", report.slots[1] ~= nil and report.slots[
 -- The raid case the sim publishes: the reference case's filters plus every raid. Any raid ticked reads it.
 local run = Sim.run(ns.SimRankings, SPEC)
 local ref = run.cases[1]
-local key = "barrow+darkmoon+hyjal+onyxia+profession+pvp"
+local key = "barrow+hyjal+onyxia+profession+pvp"
 local COLLAR = 18205 -- Eskhandar's Collar (Onyxia's Lair): a neck
 T.eq("collar in the Druid's items", items[COLLAR] and items[COLLAR].raid, "onyxia")
-T.eq("the reference case's filters", ref.filters[1], "darkmoon+profession+pvp")
+-- The reference hides PvP and profession items and keeps Darkmoon's (prepped-sim SPEC §4); a case can list more than
+-- one key when their best sets match, so this asks for the reference's own key, not the first one listed.
+local refKey = false
+for _, k in ipairs(ref.filters) do refKey = refKey or k == "profession+pvp" end
+T.eq("the reference case's filters", refKey, true)
 local best = {}
 for inv, id in pairs(ref.best) do best[inv] = id end
 best[16], best[2] = HAMMER, COLLAR
 local raidCase = { filters = { key }, best = best,
   near = { { diff = -0.01, swap = { [2] = COLLAR } } } } -- a near tie on the Onyxia neck, for what you might wear
 table.insert(run.cases, raidCase)
-f.onyxia, f.barrow, f.darkmoon, f.profession, f.pvp = true, true, true, true, true
+f.onyxia, f.barrow, f.darkmoon, f.profession, f.pvp = true, true, false, true, true
 Core.settingsChanged()
 set = Core.weightSetFor(SPEC)
 T.eq("every raid and the reference's filters: the sim", set.sim ~= nil, true)

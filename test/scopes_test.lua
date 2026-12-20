@@ -85,8 +85,10 @@ T.near("given speed: Deadly points", fast.list[2] and fast.list[2].value, 5 / 2.
 T.eq("other slots unchanged", core.enchantRanking("BEAST_MASTERY", "hands", nil, 2.0).best.row.name,
   core.enchantRanking("BEAST_MASTERY", "hands").best.row.name)
 
--- Marksmanship plans Flask of Distilled Wisdom (owner, PR #114); Beast Mastery doesn't weigh Intellect enough to, and
--- takes Flask of Natural Accuracy's 2% hit (owner 2026-12-14: Natural flasks planned).
+-- Marksmanship plans Flask of Distilled Wisdom (owner, PR #114); Beast Mastery doesn't weigh Intellect enough to.
+-- Natural flasks are planned (owner 2026-12-14) with Accuracy's hit capped against the BiS: Beast Mastery's sims
+-- (SimGear 0.24.0 reruns) export its 8% ranged cap and its BiS reaches it, so Accuracy's hit is worth nothing on top
+-- and Flask of Natural Aggression's 2% crit wins.
 local function flaskOf(spec)
   local set = core.weightSetFor(spec)
   local p = pns.Consumables.plan({ catalog = core.consumablesFor(spec), stock = {}, raidHours = 3, filters = pns.cdb.filters,
@@ -94,7 +96,7 @@ local function flaskOf(spec)
   for _, row in ipairs(p.rows) do if row.slot == "flask" then return row.item.name end end
 end
 T.eq("MM flask", flaskOf("MARKSMANSHIP"), "Flask of Distilled Wisdom")
-T.eq("BM flask: hit", flaskOf("BEAST_MASTERY"), "Flask of Natural Accuracy")
+T.eq("BM flask: hit-capped BiS takes crit", flaskOf("BEAST_MASTERY"), "Flask of Natural Aggression")
 
 arg = { [0] = testName }
 T.done()

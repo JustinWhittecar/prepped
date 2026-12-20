@@ -280,14 +280,19 @@ Classes.ROGUE = {
 	-- a previewed level, or another class's view, follows the simulated build (`from`). The ranks: 1329 (the Classic
 	-- talent), then 1310707, 399956, 1241582, 1241584 (client SkillLineAbility 253; the engine's ranks, mutilate.go).
 	-- Subtlety's Ambush opener needs one too, but its main attack doesn't: no rule (owner, research/tickets.md T28).
+	-- bothHands (ticket T38, 2026-12-12; ships only after the owner's in-game Mutilate check): the off hand must be a
+	-- dagger too. Client data says part of it: SpellMisc Attributes_3 0x400 (needs an off-hand weapon) on 1329, 399956,
+	-- 1241582, 1241584 (1.60.1.71037), and SpellEquippedItems' dagger mask; whether that mask covers the off hand is the
+	-- in-game question.
 	mainDagger = {
-		ASSASSINATION = { from = 40, spells = { 1329, 1310707, 399956, 1241582, 1241584 }, reason = ns.N("Mutilate needs a dagger") },
+		ASSASSINATION = { from = 40, spells = { 1329, 1310707, 399956, 1241582, 1241584 }, bothHands = true,
+			reason = ns.N("Mutilate needs a dagger in each hand") },
 	},
 	equip = { weapons = { 0, 2, 3, 4, 7, 13, 15, 16, 18 }, armor = { 0, 1, 2 }, noHoldable = true },
 	gear = { armor = "cloth, leather",
 		weapons = "one-handed axes, maces and swords, fist weapons, daggers",
 		ranged = "bows, guns, crossbows, thrown",
-		note = ns.N("Assassination's main hand lists only daggers once you know Mutilate (from level 40 in a preview): Mutilate needs a dagger. Subtlety is simmed with daggers too: its Ambush opener needs one in the main hand, which the scores can't see. Your ranged weapon is scored on its stats only.") },
+		note = ns.N("Assassination's main hand and off hand list only daggers once you know Mutilate (from level 40 in a preview): Mutilate needs a dagger in each hand. Subtlety is simmed with daggers too: its Ambush opener needs one in the main hand, which the scores can't see. Your ranged weapon is scored on its stats only.") },
 }
 
 -- Each class's `equip` is the item data's filter (pipeline/items/classes.go; a Go test keeps them equal):
@@ -366,15 +371,22 @@ function Classes.armorType(kind, equipLoc)
 end
 
 local ARMOR_KEY = { [3] = "mail", [4] = "plate" } -- names in the item data's meta.armorFrom
+-- The proficiency spells a trainer teaches at those levels (ticket T39, 2026-12-12; client data, SpellName.csv of
+-- 1.60.1.71037: 8737 "Mail", 750 "Plate Mail").
+Classes.ARMOR_SPELL = { [3] = 8737, [4] = 750 }
 
 -- The heaviest armor type (2 leather .. 4 plate; never cloth) the class (Classes[token]) wears at `level`, by its trainer
 -- levels (meta.armorFrom: mail = 40 for a Shaman or Hunter, plate = 40 for a Warrior or Paladin); nil when unknown.
-function Classes.heaviestArmor(info, level, meta)
+-- knows (optional, the player's own level only): spellID -> true/false/nil (Client.knowsSpell). A type whose spell the
+-- character hasn't learned yet (false) doesn't count, so the one below is "own" until they visit the trainer (T39);
+-- nil (the client can't tell) keeps the trainer level.
+function Classes.heaviestArmor(info, level, meta, knows)
 	if not (info and info.equip) then return nil end
 	local from = meta and meta.armorFrom or {}
 	for t = 4, 2, -1 do
 		local at = ARMOR_KEY[t] and from[ARMOR_KEY[t]]
-		if listed(info.equip.armor, t) and not (at and level and level < at) then return t end
+		local unlearned = knows and Classes.ARMOR_SPELL[t] and knows(Classes.ARMOR_SPELL[t]) == false
+		if listed(info.equip.armor, t) and not (at and level and level < at) and not unlearned then return t end
 	end
 	return nil
 end
@@ -388,10 +400,10 @@ local MARGIN_SPECS = { PALADIN = { RETRIBUTION = true }, DRUID = { FERAL_CAT = t
 Classes.ARMOR_NAME = { "cloth", "leather", "mail", "plate" } -- armor types stay English (Locales/roRO.lua)
 
 -- { own = heaviest type, ratio = MARGIN } for a spec the rule covers, or nil.
-function Classes.marginArmor(token, spec, level, meta)
+function Classes.marginArmor(token, spec, level, meta, knows)
 	local specs = MARGIN_SPECS[token]
 	if not (specs and specs[spec]) then return nil end
-	local own = Classes.heaviestArmor(Classes[token], level, meta)
+	local own = Classes.heaviestArmor(Classes[token], level, meta, knows)
 	return own and { own = own, ratio = Classes.MARGIN } or nil
 end
 
@@ -412,14 +424,27 @@ local OWN_LABEL = {
 -- The spec's own armor at a level: { [subclassID] = true } for the heaviest type the class wears by then and
 -- the one below it (never cloth), and the line's label; nil for specs not in OWN_ARMOR_SPECS.
 -- meta: the class item data's meta (armorFrom: trainer levels, e.g. mail = 40 for a Shaman).
-function Classes.ownArmor(token, spec, level, meta)
+function Classes.ownArmor(token, spec, level, meta, knows)
 	local specs, info = OWN_ARMOR_SPECS[token], Classes[token]
 	if not (specs and info and info.equip) or (specs ~= true and not specs[spec]) then return nil end
-	local heaviest = Classes.heaviestArmor(info, level, meta)
+	local heaviest = Classes.heaviestArmor(info, level, meta, knows)
 	if not heaviest then return nil end
 	local own = { [heaviest] = true }
 	if heaviest > 2 then own[heaviest - 1] = true end
 	return own, OWN_LABEL[heaviest]
+end
+
+-- True when the dagger rule whose reason this is covers the off hand too (mainDagger rules with bothHands, T38).
+function Classes.bothHandsDagger(reason)
+	if reason == nil then return false end
+	for _, info in pairs(Classes) do
+		if type(info) == "table" and type(info.mainDagger) == "table" then
+			for _, rule in pairs(info.mainDagger) do
+				if rule.bothHands and rule.reason == reason then return true end
+			end
+		end
+	end
+	return false
 end
 
 function Classes.canEquip(token, item)
