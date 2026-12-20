@@ -495,7 +495,7 @@ do
       if e.name == name then return e end
     end
   end
-  for _, name in ipairs({ "Greater Arcane Elixir", "Elixir of Holy Power", "Brilliant Wizard Oil", "Major Mana Potion" }) do
+  for _, name in ipairs({ "Greater Arcane Elixir", "Elixir of Holy Power", "Wizard Oil", "Major Mana Potion" }) do
     T.eq("prot paladin: " .. name, get("PROTECTION", "PALADIN", name) ~= nil, true)
     T.eq("prot warrior: no " .. name, get("PROTECTION", "WARRIOR", name), nil)
   end
@@ -504,7 +504,7 @@ do
   T.eq("prot paladin: no Flask of Supreme Power", get("PROTECTION", "PALADIN", "Flask of Supreme Power"), nil)
   -- Owner, PR #114: Ret plans Supreme Power, Lobster Stew and Wizard Oil; Ret and Enhancement drink mana and
   -- runes in place of some Frenzy (cat's shares); Marksmanship takes Flask of Distilled Wisdom.
-  for _, name in ipairs({ "Flask of Supreme Power", "Lobster Stew", "Brilliant Wizard Oil" }) do
+  for _, name in ipairs({ "Flask of Supreme Power", "Lobster Stew", "Wizard Oil" }) do
     T.eq("ret: " .. name, get("RETRIBUTION", "PALADIN", name) ~= nil, true)
   end
   for _, sc in ipairs({ { "RETRIBUTION", "PALADIN" }, { "ENHANCEMENT", "SHAMAN" }, { "ENHANCEMENT_DW", "SHAMAN" } }) do
@@ -516,14 +516,20 @@ do
   end
   T.eq("fury: Frenzy share kept", get("FURY", "WARRIOR", "Major Frenzy Potion").perPull, 0.55)
   T.eq("fury: no mana potion", get("FURY", "WARRIOR", "Major Mana Potion"), nil)
-  T.eq("enhancement: no Wizard Oil", get("ENHANCEMENT", "SHAMAN", "Brilliant Wizard Oil"), nil)
+  T.eq("enhancement: no Wizard Oil", get("ENHANCEMENT", "SHAMAN", "Wizard Oil"), nil)
   T.eq("marksmanship: Flask of Distilled Wisdom", get("MARKSMANSHIP", "HUNTER", "Flask of Distilled Wisdom") ~= nil, true)
   T.eq("beast mastery: no Flask of Distilled Wisdom", get("BEAST_MASTERY", "HUNTER", "Flask of Distilled Wisdom"), nil)
-  -- Healers (owner, PR #114): Brilliant Mana Oil, always planned; no Wizard Oil to outscore it.
-  local mana = get("HOLY", "PRIEST", "Brilliant Mana Oil")
+  -- Healers (owner, PR #114): Lesser Mana Oil (the Brilliant oils are Zandalar, not in game: owner 2026-12-13), always planned; no Wizard Oil to outscore it.
+  local mana = get("HOLY", "PRIEST", "Lesser Mana Oil")
   T.eq("healer: Mana Oil always", mana and mana.always, true)
-  T.eq("healer: no Wizard Oil", get("HOLY", "PRIEST", "Brilliant Wizard Oil"), nil)
-  T.eq("caster: Wizard Oil", get("FIRE", "MAGE", "Brilliant Wizard Oil") ~= nil, true)
+  T.eq("healer: no Wizard Oil", get("HOLY", "PRIEST", "Wizard Oil"), nil)
+  T.eq("caster: Wizard Oil", get("FIRE", "MAGE", "Wizard Oil") ~= nil, true)
+  -- Zandalar Tribe consumables are not in game yet (data/Excluded.lua; owner 2026-12-13, upstream #1533).
+  for _, spec in ipairs({ { "FIRE", "MAGE" }, { "HOLY", "PRIEST" }, { "RETRIBUTION", "PALADIN" } }) do
+    for _, name in ipairs({ "Brilliant Wizard Oil", "Brilliant Mana Oil", "Mageblood Elixir" }) do
+      T.eq(spec[1] .. ": no " .. name, get(spec[1], spec[2], name), nil)
+    end
+  end
   T.eq("ret: Greater Arcane Elixir", get("RETRIBUTION", "PALADIN", "Greater Arcane Elixir") ~= nil, true)
   T.eq("ret: Elixir of Holy Power", get("RETRIBUTION", "PALADIN", "Elixir of Holy Power") ~= nil, true)
   T.eq("enhancement: Greater Arcane Elixir", get("ENHANCEMENT", "SHAMAN", "Greater Arcane Elixir") ~= nil, true)

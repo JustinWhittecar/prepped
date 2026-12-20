@@ -45,6 +45,17 @@ T.eq("hammer in the Druid's items", hammer and hammer.raid, "hyjal")
 T.eq("hammer's source", hammer and ns.SlotPanel.sourcesText(hammer), "Boss: Gharalis the Abyssal (Hyjal Summit)")
 T.eq("plate isn't", items[272403], nil)
 T.eq("not unavailable: the filter decides", Core.unavailableItems()[HAMMER], nil)
+-- Tier 1 (#201): a token piece names its token and boss; a crafted piece (Malleable Essence of Nature, a raid reagent)
+-- is raid loot too, not unavailable, with db.json's stats over SimGear's armor-only record.
+local COVER, KILT = 280977, 273888 -- Grovekeeper Cover (helm token, Onyxia), Grovekeeper Kilt (Leatherworking)
+T.eq("cover in the Druid's items", items[COVER] and items[COVER].raid, "onyxia")
+T.eq("cover's source", items[COVER] and ns.SlotPanel.sourcesText(items[COVER]), "Corrupted Helm of the Warden, Onyxia")
+T.eq("kilt: raid loot", items[KILT] and items[KILT].raid, "hyjal")
+T.eq("kilt: not unavailable", Core.unavailableItems()[KILT], nil)
+T.eq("kilt: db.json's stats", items[KILT] and items[KILT].stats.Strength, 18)
+T.eq("kilt's source", items[KILT] and ns.SlotPanel.sourcesText(items[KILT]), "Crafted: Leatherworking 300")
+T.eq("kilt: behind the profession filter too", Core.bisOptions(SPEC).tagged.profession[KILT], true)
+T.eq("a raid-reagent craft that isn't Tier 1 stays unavailable", Core.unavailableItems()[279250], true) -- Idol of Swiftness
 
 local function choice(inv, id)
   for _, c in ipairs(Core.pickChoices(SPEC, inv, 1000) or {}) do if c.id == id then return c end end

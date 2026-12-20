@@ -33,8 +33,11 @@
 -- of one stat conflict, seen in game 2026-11-23), food (one Well Fed), extra (one food with no Well Fed:
 -- Dragonbreath Chili), weapon (one oil, stone or poison per hand: a dual-wielder's off hand gets its own row,
 -- Consumables.forSpec), potion (stock only).
--- Not listed yet: the Natural flasks (their bonus counts only in the raid zones) and the Blasted Lands
--- buffs (not confirmed on Forever).
+-- The Natural flasks' 2% counts only in Mount Hyjal, Hyjal Summit and The Barrow Deeps (not Onyxia's Lair): it is
+-- listed as always there, as prepped-sim's reference fight is in Hyjal Summit (owner 2026-12-14). Values from
+-- upstream wowsims/forever v1.0.52 (spells 1293740-1293743; 10 expertise rating = 1%). Swiftness's 2% haste has no
+-- SimGear stat, so it scores its Stamina only.
+-- Not listed yet: the Blasted Lands buffs (not confirmed on Forever).
 local _, ns = ...
 
 local H, M = 3600, 60
@@ -66,6 +69,10 @@ ns.ConsumableCatalog = {
   { id = 13510, name = "Flask of the Titans", family = "flask", stats = { Stamina = 120 }, duration = 2 * H, persists = true },
   { id = 13512, name = "Flask of Supreme Power", family = "flask", stats = { SpellPower = 150 }, duration = 2 * H, persists = true, roles = CASTER, specs = RET },
   { id = 13511, name = "Flask of Distilled Wisdom", family = "flask", stats = { Intellect = 133 }, duration = 2 * H, persists = true, roles = SPELL, specs = MM },
+  { id = 274273, name = "Flask of Natural Accuracy", family = "flask", stats = { Stamina = 30, MeleeHit = 2, SpellHit = 2 }, duration = 2 * H, persists = true },
+  { id = 274274, name = "Flask of Natural Aggression", family = "flask", stats = { Stamina = 30, MeleeCrit = 2, SpellCrit = 2 }, duration = 2 * H, persists = true },
+  { id = 274275, name = "Flask of Natural Precision", family = "flask", stats = { Stamina = 30, Expertise = 20 }, duration = 2 * H, persists = true, roles = MELEE },
+  { id = 274276, name = "Flask of Natural Swiftness", family = "flask", stats = { Stamina = 30 }, duration = 2 * H, persists = true },
 
   -- Agility
   { id = 13452, name = "Elixir of the Mongoose", family = "buff", stats = { Agility = 25, MeleeCrit = 2 }, duration = 30 * M },
@@ -151,6 +158,11 @@ ns.ConsumableCatalog = {
   -- #114), always planned as Mageblood is, since no healer weight values its mana.
   { id = 20749, name = "Brilliant Wizard Oil", family = "weapon", stats = { SpellPower = 36, HealingPower = 36, SpellCrit = 1 }, duration = 30 * M, roles = CASTER, specs = PALADIN_SPELL },
   { id = 20748, name = "Brilliant Mana Oil", family = "weapon", stats = { Mp5 = 15, HealingPower = 30 }, duration = 30 * M, roles = HEALER, always = HEALER },
+  -- The Brilliant oils are Zandalar Tribe recipes, not in game yet (data/Excluded.lua); the vendor oils stand in, as
+  -- upstream's presets do (wowsims/forever #1533). Stats are upstream's (v1.0.52): Wizard Oil 24 spell damage and
+  -- healing, Lesser Mana Oil 20 healing and 10 mana per 5 sec.
+  { id = 20750, name = "Wizard Oil", family = "weapon", stats = { SpellPower = 24, HealingPower = 24 }, duration = 30 * M, roles = CASTER, specs = PALADIN_SPELL },
+  { id = 20747, name = "Lesser Mana Oil", family = "weapon", stats = { Mp5 = 10, HealingPower = 20 }, duration = 30 * M, roles = HEALER, always = HEALER },
   -- Rogue poisons: a poison is the weapon's temporary enchant, as a stone is, so a Rogue's hands take poisons
   -- and no stone. Forever tooltips (nether.wowhead.com/forever/tooltip/item/<id>, read 2026-12-09): Instant
   -- Poison VI "lasts for 30 minutes", 20% a strike, 91-121 Nature, 250 charges; Deadly Poison IV 30 minutes, 30% a
