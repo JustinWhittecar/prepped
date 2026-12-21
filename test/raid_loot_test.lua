@@ -92,14 +92,13 @@ T.eq("justice shoulders: Sentinel, Kathris", D[280929] and D[280929].sources[1].
 T.eq("justice shoulders: Hyjal", D[280929] and D[280929].raid, "hyjal")
 T.eq("glory chest: Harbinger, The Wild King", D[280902] and D[280902].sources[1].text, "Corrupted Chestguard of the Harbinger, The Wild King")
 T.eq("demonheart boots: Harbinger, Tracker Stillwind", D[280889] and D[280889].sources[1].text, "Corrupted Boots of the Harbinger, Tracker Stillwind")
--- Gloves and Legs: Wowhead lists no boss yet. A drop, no boss named, as trash is, under Barrow Deeps (owner 2026-12-13:
--- probably its three bosses not yet open).
+-- Gloves and Legs: Ravus and Darlissa, and Sonya Darkhallow's chest (wowsims v1.0.115, Method; 2026-12-21).
 local gloves = D[280893]
-T.eq("wildstalker gloves: a drop", gloves and gloves.sources[1].type, "drop")
-T.eq("wildstalker gloves: the token alone", gloves and gloves.sources[1].text, "Corrupted Gloves of the Warden")
+T.eq("wildstalker gloves: a boss", gloves and gloves.sources[1].type, "boss")
+T.eq("wildstalker gloves: token and boss", gloves and gloves.sources[1].text, "Corrupted Gloves of the Warden, Ravus and Darlissa")
 T.eq("wildstalker gloves: under Barrow Deeps", gloves and gloves.raid, "barrow")
 T.eq("demonheart legs: under Barrow Deeps", D[280886] and D[280886].raid, "barrow")
-T.eq("demonheart legs: the token alone", D[280886] and D[280886].sources[1].text, "Corrupted Leggings of the Harbinger")
+T.eq("demonheart legs: token and boss", D[280886] and D[280886].sources[1].text, "Corrupted Leggings of the Harbinger, Sonya Darkhallow")
 -- A crafted piece: its profession at 300, raid loot (Malleable Essence of Nature), its stats db.json's.
 local kilt = D[273888]
 T.eq("kilt: Grovekeeper Ferocity", kilt and kilt.setID, 2115)
@@ -170,6 +169,20 @@ T.eq("nothing to add: items itself", R.withLoot(simgear, {}, "DRUID"), simgear)
 local promise = D[278498]
 T.eq("db drop: Astraea's Promise from Vaelorian", promise and promise.raid .. " " .. promise.sources[1].name, "hyjal Vaelorian")
 T.eq("db drop: origin", promise and promise.sources[1].origin, "wowsims")
+-- Quel'Serrar: Onyxia's breath fires the blade, so it is her loot, with db.json's stats over SimGear's older ones.
+local quel = D[18348]
+T.eq("Quel'Serrar", quel and quel.raid .. " " .. quel.sources[1].text, "onyxia Treated Ancient Blade, Onyxia")
+local war = R.withLoot({ [18348] = { name = "Quel'Serrar", slot = "INVTYPE_WEAPONMAINHAND", stats = { MainHandDps = 47.25, Stamina = 11 },
+  sources = { { type = "quest", id = 7509, name = "The Forging of Quel'Serrar", zone = "Onyxia's Lair" } } } }, { [18348] = quel }, "WARRIOR")
+T.eq("Quel'Serrar: behind Onyxia's filter", war[18348].raid, "onyxia")
+T.eq("Quel'Serrar: the quest replaced", #war[18348].sources, 1)
+T.eq("Quel'Serrar: db.json's stats", war[18348].stats.Stamina, 13)
+-- The last Barrow Deeps bosses: db.json's npc under the encounter's name, its chest under the boss, and Method's page.
+local function drop(id) local it = D[id]; return it and it.raid .. " " .. it.sources[1].name .. " " .. it.sources[1].origin end
+T.eq("Idol of Primal Attraction", drop(278969), "barrow Ravus and Darlissa wowsims")
+T.eq("Signet of Darkhallow: the chest is Sonya's", drop(278981), "barrow Sonya Darkhallow wowsims")
+T.eq("Inverted Stopwatch", drop(278975), "barrow Del'lynar Songwood method")
+T.eq("Vanguard Greathelm: a council, not trash", drop(279490), "hyjal Council of Thorns wowsims")
 -- db.json's npc "Kathris" takes Wowhead's longer name, so one boss reads one way.
 local kathris = 0
 for _, it in pairs(D) do
