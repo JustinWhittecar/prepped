@@ -58,6 +58,7 @@ arg = { [0] = "tools/smoke.lua", "Hunter", "-" }
 local ok, err = pcall(dofile, "tools/smoke.lua")
 print = realPrint
 assert(ok, err)
+T.simgearWeights(_G.PREPPED_NS)
 local core = _G.PREPPED_NS.Core
 local function rangedTodo(spec)
   for _, s in ipairs(core.measure(spec).readiness.steps) do

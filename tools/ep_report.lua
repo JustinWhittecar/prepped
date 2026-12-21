@@ -4,7 +4,7 @@
 --   luajit tools/ep_report.lua --ep <file or dir>  that EP instead, in data/sim's shape (repeatable); read as PROVISIONAL
 --   --class Druid     one class        --out <file.tsv>  every BiS pick and pick-menu line that changes
 --   --partial         go on when a spec that should have EP has none
--- Four views a spec: default filters, every filter on, every raid ticked, and an AoE setup (weights only: no AoE sims).
+-- Four views a spec, each also with the enchants and consumables a bare character is told to get: default filters, every filter on, every raid ticked, and an AoE setup (weights only: no AoE sims).
 -- PREPPED_TEST_DATA=backup reads Prepped's snapshot, as CI does. Fails on missing, unreadable or half-read EP.
 local L = dofile("tools/ep_lib.lua")
 
@@ -100,6 +100,19 @@ local function see(spec, view)
       end
     end
   end
+  -- The to-do list as a bare character has it: the enchant for every row and the consumables.
+  if not view.aoe then
+    out.plan = {}
+    Core.setSpec(spec)
+    Core.changed(true)
+    local v = Core.compute()
+    local enchants = 0
+    for _, step in ipairs(v.state.todos) do
+      if step.kind == "enchant" then out.plan[#out.plan + 1], enchants = step.label, enchants + 1 end
+    end
+    assert(enchants > 0, spec .. ": no enchant to-dos read")
+    for _, r in ipairs(v.consumableRows or {}) do out.plan[#out.plan + 1] = r.item.name end
+  end
   out.sim = not view.aoe and Core.simFor(spec, out.set) or nil
   out.weigh = Core.weigher(spec, out.set)
   return out
@@ -187,6 +200,21 @@ for _, spec in ipairs(ns.Spec.specsOf(token)) do
         end
       end
       say(("  [%s] BiS: %s"):format(view[1], #swaps == 0 and "same" or table.concat(swaps, "; ")))
+      if before.plan then
+        local function only(x, y)
+          local has, t = {}, {}
+          for _, n in ipairs(y) do has[n] = true end
+          for _, n in ipairs(x) do if not has[n] then t[#t + 1] = n end end
+          return t
+        end
+        local gone, new = only(before.plan, after.plan), only(after.plan, before.plan)
+        if #gone + #new > 0 then
+          say(("    enchants and consumables: %s -> %s"):format(#gone > 0 and table.concat(gone, ", ") or "none",
+            #new > 0 and table.concat(new, ", ") or "none"))
+          for _, n in ipairs(gone) do say(table.concat({ "@", class, spec, view[1], "", "to-do", "", n, "yes", "no" }, "\t")) end
+          for _, n in ipairs(new) do say(table.concat({ "@", class, spec, view[1], "", "to-do", "", n, "no", "yes" }, "\t")) end
+        end
+      end
       if total > 0 then
         table.sort(big, function(p, q) if p.d ~= q.d then return p.d > q.d end return p.s < q.s end)
         local top = {}

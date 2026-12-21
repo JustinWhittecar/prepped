@@ -65,6 +65,13 @@ function T.simgearGlobal(class) -- class as in the folder name, e.g. "Druid"
   return _G.SimGearForeverData
 end
 
+-- Scores a loaded addon with SimGear's weights: takes the sim runs' own (EP, EP.lua) away, for tests that pin picks and
+-- values those weights give, so a sim run landing new EP doesn't move them.
+function T.simgearWeights(ns)
+  dofile("tools/ep_lib.lua").apply(ns.SimRankings, nil)
+  ns.Core.changed(true)
+end
+
 function T.done()
   print(string.format("%s: %d passed, %d failed", arg and arg[0] or "?", T.passed, T.failed))
   if T.failed > 0 then os.exit(1) end
