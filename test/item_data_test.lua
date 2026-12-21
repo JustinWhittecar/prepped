@@ -57,12 +57,14 @@ T.eq("phase 2 rank gear left out (Grand Marshal's Longsword)", all[12584], nil)
 T.eq("Lionheart Helm binds on equip", all[12640].bind, 2)
 T.eq("Lionheart Helm: crafted", first(12640).type .. " " .. first(12640).name, "crafted Blacksmithing")
 T.eq("Blackhand's Breadth: percent stats read", all[13965].stats.MeleeCrit, 1)
+T.eq("Girdle of Living Granite: haste", all[278268].stats.Haste, 20)
+T.eq("Don Julio's Band: each side's vendors", first(19325).faction .. " " .. all[19325].sources[3].faction, "Alliance Horde")
 T.eq("Premier High Warlord's Blade: Horde", all[272452].side, "Horde")
 T.eq("Premier High Warlord's Blade: PvP", all[272452].pvp, true)
 T.eq("Premier Grand Marshal's Tome of Power: Alliance", all[278158].side, "Alliance")
 T.eq("Champion's Leggings (a world drop) isn't PvP gear", all[7539].pvp, nil)
 T.eq("Champion's Leggings: no side", all[7539].side, nil)
-T.eq("Highlander's Plate Girdle: reputation first", first(20041).type .. " " .. first(20041).faction .. " " .. first(20041).standing,
+T.eq("Highlander's Plate Girdle: reputation first", first(20041).type .. " " .. first(20041).repFaction .. " " .. first(20041).standing,
   "reputation 509 5")
 
 -- Enchants: the whole pool, and the ones SimGear's table and db.json both have agree on what they are for.
@@ -132,7 +134,7 @@ T.eq("raid drop: the boss and zone", src(1).name .. ", " .. src(1).zone, "Test B
 T.eq("trash drop: no name", src(2).name, nil)
 T.eq("dungeon drop: no raid instance", src(2).instance, nil)
 T.eq("world drop", src(3).type, "world")
-T.eq("vendor before PvP", src(4).type .. " " .. src(4).side .. " " .. src(4, 2).type, "vendor Horde pvp")
+T.eq("vendor before PvP", src(4).type .. " " .. src(4).faction .. " " .. src(4, 2).type, "vendor Horde pvp")
 T.eq("sold: not PvP-only", items[4].pvp, nil)
 T.eq("rank name: Alliance", items[5].side, "Alliance")
 T.eq("rank name: PvP-only", items[5].pvp, true)

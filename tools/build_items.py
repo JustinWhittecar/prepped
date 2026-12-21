@@ -27,13 +27,14 @@ dagger, sources), plus:
   pvp         true for gear only PvP gives: every db.json source is "pvp". Not for gear that binds on equip: db.json marks
               world drops named like rank gear ("Champion's Wall Shield") pvp too.
   sources     { type, ... } per db.json source, most useful first, all origin "wowsims":
-                reputation  faction (its ID), standing (the client's: 4 Friendly .. 7 Exalted), side
-                vendor      id, name, zone, side      quest  id, name, zone, side
+                reputation  repFaction (its ID), standing (the client's: 4 Friendly .. 7 Exalted), faction
+                vendor      id, name, zone, faction   quest  id, name, zone, faction
                 crafted     name (the profession), spell
                 drop        id, name (the npc, a chest, or nil for trash), zone, difficulty (1 dungeon, 2 raid),
                             instance = "raid" at difficulty 2
                 world       a world drop            pvp    PvP vendors
-              db.json has no drop chances, reagents, PvP ranks or Warsong Gulch standings (data/ItemFacts.lua has those).
+              faction is the source's side, "Alliance" or "Horde", when only that side has it.
+              db.json has no drop chances, quest levels, reagents, PvP ranks or Warsong Gulch standings (data/ItemFacts.lua has those).
 Stats are build_raid_loot.py's: the item's unconditional ones. A random-suffix item has its base stats only, as SimGear's
 records do: Prepped reads the suffix of an item you own from the game.
 
@@ -406,17 +407,17 @@ def sources(db, item):
                 if v.get("difficulty") == 2:
                     rec["instance"] = "raid"
         elif kind == "soldBy":
-            rec = {"type": "vendor", "id": v["npcId"], "name": v["npcName"], "zone": zone, "side": FACTION_SIDE.get(v.get("faction"))}
+            rec = {"type": "vendor", "id": v["npcId"], "name": v["npcName"], "zone": zone, "faction": FACTION_SIDE.get(v.get("faction"))}
         elif kind == "quest":
-            rec = {"type": "quest", "id": v["id"], "name": v["name"], "zone": zone, "side": FACTION_SIDE.get(v.get("faction"))}
+            rec = {"type": "quest", "id": v["id"], "name": v["name"], "zone": zone, "faction": FACTION_SIDE.get(v.get("faction"))}
         elif kind == "crafted":
             if v["profession"] not in PROFESSIONS:
                 fail("item %d: no name for db.json's profession %d" % (item["id"], v["profession"]))
             rec = {"type": "crafted", "name": PROFESSIONS[v["profession"]], "spell": v["spellId"]}
         elif kind == "rep":
             # db.json counts standings from 1 (Hated), the client from 0.
-            rec = {"type": "reputation", "faction": v["repFactionId"], "standing": v["repLevel"] - 1,
-                   "side": FACTION_SIDE.get(v.get("factionId"))}
+            rec = {"type": "reputation", "repFaction": v["repFactionId"], "standing": v["repLevel"] - 1,
+                   "faction": FACTION_SIDE.get(v.get("factionId"))}
         elif kind == "pvp":
             if item.get("bindType") == 2:
                 continue  # a world drop named like rank gear
