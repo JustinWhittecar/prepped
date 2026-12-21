@@ -4,6 +4,8 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.0-beta] - 2026-12-20
+
 ### Added
 
 - Tier 1: every class's raid and crafted Tier 1 pieces are in BiS, the pick menu and the sim's raid case. A token
