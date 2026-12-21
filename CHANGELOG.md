@@ -4,18 +4,22 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.3-beta] - 2026-12-21
+
 ### Added
 
 - 78 missing raid drops: everything from Ravus and Darlissa, Del'lynar Songwood, Sonya Darkhallow and Umbrinoth in the
   Barrow Deeps, plus some from Nythus, the Council of Thorns, the Wild King and Onyxia. Tier 1 gloves and legs now name
   their bosses.
 - The Head of Onyxia rewards (Dragonslayer's Signet, Onyxia Tooth Pendant, Onyxia Blood Talisman), under Onyxia's Lair.
+- The new items are estimated from stat weights (marked ~) until this week's sim rerun ranks them.
 
 ### Fixed
 
 - Quel'Serrar no longer counts as pre-raid gear: forging it needs Onyxia, so it's under Onyxia's Lair.
 - Tanks and healers: an item the sim didn't rank no longer shows as an upgrade over a ranked item with better stats, such
   as Drakefire Amulet over Horn of Ve'han.
+- Feral cat: Idol of Primal Attraction and Idol of the Dream no longer read as worth nothing.
 
 ## [0.18.2-beta] - 2026-12-21
 
