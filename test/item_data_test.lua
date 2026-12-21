@@ -80,7 +80,7 @@ for _, r in ipairs(old) do
     T.eq("enchant " .. r.name .. ": weapon damage", got.damage, r.damage)
   end
 end
-T.eq("enchants: 160 of SimGear's 176 matched", matched, 160)
+T.eq("enchants: all of SimGear's 176 matched", matched, 176)
 
 -- The tool's refusals: a message, a failed exit, and nothing written.
 local function run(cmd)
