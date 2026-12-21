@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Changed
+
+- Enchants the sim can't tell apart (they differ by less than 0.05% of your DPS) share the to-do, e.g. "Agility or
+  Strength on neck", and wearing any of them counts as done. Before, the to-do flipped between them from one sim
+  rerun to the next.
+
 ## [0.18.0-beta] - 2026-12-20
 
 ### Added

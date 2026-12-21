@@ -529,6 +529,31 @@ function Sim.enchantTarget(options, skipNexus)
   return best
 end
 
+-- The options that tie target (Sim.enchantTarget's): simmed ones whose gap to it would read "+0.0%" of the run's
+-- figure (under minGain of it, Readiness.MIN_GAIN), target included, a Nexus Crystal enchant skipped when skipNexus
+-- (owner 2026-12-20). A rerun's noise can reorder these, so the to-do names them all. Returns { [id] = true } and
+-- their names, sorted; nil when target ties nothing.
+function Sim.enchantTies(options, target, run, skipNexus, minGain)
+  local best = Sim.best(run)
+  if not (target and best and best > 0) then return nil end
+  local ids, names = {}, {}
+  for _, o in ipairs(options or {}) do
+    if not o.estimated and o.gain and not (skipNexus and o.nexus) and (target.gain - o.gain) / best < minGain then
+      ids[o.id] = true
+      names[#names + 1] = o.name
+    end
+  end
+  if #names < 2 then return nil end
+  table.sort(names)
+  return ids, names
+end
+
+-- "A or B", "A, B or C".
+function Sim.orList(names)
+  if #names < 2 then return names[1] end
+  return table.concat(names, ", ", 1, #names - 1) .. " or " .. names[#names]
+end
+
 -- BiS from the sim: best (a case's best set, { [inv] = id }) with picks ({ [inv] = id }) over it, as Bis.pick's
 -- locked items. items: { [id] = { slot } }. hidden(id): true for an item the player's filters hide (the reference
 -- case stands in for a filter combination no case lists), left for the weights to fill. Returns locked and fromSim
