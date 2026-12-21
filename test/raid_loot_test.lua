@@ -169,6 +169,14 @@ T.eq("nothing to add: items itself", R.withLoot(simgear, {}, "DRUID"), simgear)
 local promise = D[278498]
 T.eq("db drop: Astraea's Promise from Vaelorian", promise and promise.raid .. " " .. promise.sources[1].name, "hyjal Vaelorian")
 T.eq("db drop: origin", promise and promise.sources[1].origin, "wowsims")
+-- Quel'Serrar: Onyxia's breath fires the blade, so it is her loot, with db.json's stats over SimGear's older ones.
+local quel = D[18348]
+T.eq("Quel'Serrar", quel and quel.raid .. " " .. quel.sources[1].text, "onyxia Treated Ancient Blade, Onyxia")
+local war = R.withLoot({ [18348] = { name = "Quel'Serrar", slot = "INVTYPE_WEAPONMAINHAND", stats = { MainHandDps = 47.25, Stamina = 11 },
+  sources = { { type = "quest", id = 7509, name = "The Forging of Quel'Serrar", zone = "Onyxia's Lair" } } } }, { [18348] = quel }, "WARRIOR")
+T.eq("Quel'Serrar: behind Onyxia's filter", war[18348].raid, "onyxia")
+T.eq("Quel'Serrar: the quest replaced", #war[18348].sources, 1)
+T.eq("Quel'Serrar: db.json's stats", war[18348].stats.Stamina, 13)
 -- The last Barrow Deeps bosses: db.json's npc under the encounter's name, its chest under the boss, and Method's page.
 local function drop(id) local it = D[id]; return it and it.raid .. " " .. it.sources[1].name .. " " .. it.sources[1].origin end
 T.eq("Idol of Primal Attraction", drop(278969), "barrow Ravus and Darlissa wowsims")

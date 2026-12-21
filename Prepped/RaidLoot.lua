@@ -34,8 +34,8 @@ end
 -- own (Prepped's replaces SimGear's unconfirmed one for the same boss); one SimGear also has from outside a raid (a vendor, a quest) isn't raid loot to the filters, so it stays
 -- counted whatever they say. A craft from a raid reagent (reagents: data/Excluded.lua's RaidReagents) is raid loot.
 -- A record marked ownStats takes its own stats over SimGear's (Tier 1's crafted pieces: SimGear lists armor alone);
--- a record's setID (Tier 1: SimGear has no such set) is kept. A record marked turnIn (the Head of Onyxia's rewards)
--- is raid loot though SimGear's source is a quest, and its source, the head and its boss, replaces that quest.
+-- a record's setID (Tier 1: SimGear has no such set) is kept. A record marked turnIn (the Head of Onyxia's rewards, Quel'Serrar)
+-- is raid loot though SimGear's source is a quest, and its source, the item turned in and its boss, replaces that quest.
 -- A new table, since SimGear's are shared; items itself when nothing changes.
 function RaidLoot.withLoot(items, records, token, reagents)
   local changed

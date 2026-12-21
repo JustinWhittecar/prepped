@@ -11,6 +11,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
   their bosses.
 - The Head of Onyxia rewards (Dragonslayer's Signet, Onyxia Tooth Pendant, Onyxia Blood Talisman), under Onyxia's Lair.
 
+### Fixed
+
+- Quel'Serrar no longer counts as pre-raid gear: forging it needs Onyxia, so it's under Onyxia's Lair.
+
 ## [0.18.2-beta] - 2026-12-21
 
 ### Changed

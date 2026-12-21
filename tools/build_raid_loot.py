@@ -32,8 +32,8 @@ speed, dagger), plus:
   raid                 the raid's filter: "onyxia", "hyjal" or "barrow"
   sources              { type = "boss" (or "drop" for trash), origin = "wowhead", name, zone, instance = "raid" }; a Tier 1
                        piece's names its token (text), a crafted one's is { type = "crafted", origin = "wowsims", name, skill }
-  setID, ownStats      Tier 1 only (above)
-  turnIn               the reward of a quest a raid drop starts (TURN_INS): its source names the drop and boss, as a
+  setID, ownStats      Tier 1 only (above), and ownStats on TURN_IN_OWN_STATS
+  turnIn               the reward of a quest that needs a raid boss (TURN_INS): its source names the drop and boss, as a
                        Tier 1 piece's does, in place of SimGear's quest
 Stats are each item's unconditional ones: bonuses against one creature type (mobTypeStats) and in-zone stats
 (areaStats) are left out, and item effects (procs, on-use) aren't scored from stats: the sim values them. db.json's
@@ -76,8 +76,12 @@ TOKEN_BOSS = {"Helm": ("Onyxia", "Onyxia's Lair"), "Pauldrons": ("Kathris the Ha
 # db.json's npc or chest -> the encounter's name, where one isn't a prefix of the other.
 ENCOUNTER = {"Ravus": "Ravus and Darlissa", "Darlissa": "Ravus and Darlissa", "Cache of the Warden": "Sonya Darkhallow",
              "Valdrus Blackthorne": "The Wild King"}
-# Rewards of a quest a raid drop starts: item -> (the drop, its boss, its raid). They read like a token's pieces.
+# Rewards of a quest only a raid boss lets you finish: item -> (what's turned in, its boss, its raid). They read like a
+# token's pieces. Quel'Serrar: its blade is fired in Onyxia's breath and tempered in her blood (the client's item texts).
 TURN_INS = {i: ("Head of Onyxia", "Onyxia", "Onyxia's Lair") for i in (18403, 18404, 18406)}
+TURN_INS[18348] = ("Treated Ancient Blade", "Onyxia", "Onyxia's Lair")
+# Turn-ins whose SimGear record is older than db.json's: 0.24.0 has Quel'Serrar at item level 65, the game 70.
+TURN_IN_OWN_STATS = {18348}
 # wowsims proto Profession -> its name.
 PROFESSIONS = {2: "Blacksmithing", 8: "Leatherworking", 11: "Tailoring"}
 CRAFT_SKILL = 300
@@ -225,6 +229,8 @@ def record(item, raid, sources, tier=False, turn_in=False):
             parts.append("ownStats = true")
     if turn_in:
         parts.append("turnIn = true")
+        if item["id"] in TURN_IN_OWN_STATS:
+            parts.append("ownStats = true")
     parts.append("stats = { " + ", ".join("%s = %s" % (k, num(st[k])) for k in sorted(st)) + " }")
     srcs = []
     for s in sources:
