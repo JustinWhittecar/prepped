@@ -14,6 +14,8 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 ### Fixed
 
 - Quel'Serrar no longer counts as pre-raid gear: forging it needs Onyxia, so it's under Onyxia's Lair.
+- Tanks and healers: an item the sim didn't rank no longer shows as an upgrade over a ranked item with better stats, such
+  as Drakefire Amulet over Horn of Ve'han.
 
 ## [0.18.2-beta] - 2026-12-21
 
