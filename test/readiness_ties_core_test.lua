@@ -28,10 +28,8 @@ local function check(ns, spec)
   local legs = at["Lesser Arcanum of Voracity (Agility) on legs"]
   T.eq(spec .. ": both arcanum to-dos", head ~= nil and legs ~= nil, true)
   T.eq(spec .. ": the arcanum ties, head before legs", head and legs and head < legs, true)
-  -- Agility on neck and on back tie too; back's spell (1219587) is below neck's (1249059). A sim target's spell is
-  -- the slot's own recipe, not the first recipe for its enchant ID (neck's +5 Agility shares boots' enchant).
-  T.eq(spec .. ": Agility on back before Agility on neck", at["Agility on back"] and at["Agility on neck"]
-    and at["Agility on back"] < at["Agility on neck"], true)
+  -- The back/neck Agility tie this checked went away with the 2026-12-20 rerun (v1.0.104): the cat's neck enchant is
+  -- now Strength. Ties left in the data are still checked by spell ID below.
   -- Adjacent steps with the same rounded gain are in the rule's order.
   for i = 2, #steps do
     local a, b = steps[i - 1], steps[i]
