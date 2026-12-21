@@ -21,6 +21,11 @@ ns.EffectOverrides = {
   -- core abilities (Claw and Rake -2 energy; Maul and Swipe -2 rage), each only in its own form.
   [22397] = { ap = { FERAL_CAT = 20 } }, -- Idol of Ferocity
   [23198] = { ap = { FERAL_BEAR = 30 } }, -- Idol of Brutality
+  -- Two more cat idols, from wowsims v1.0.75 (2026-12-21, 3 min, 20,000 iterations, a level 63 boss that isn't a Demon):
+  -- +22.4 and +17.1 DPS over an empty relic slot, against Ferocity's +5.7, at Ferocity's AP per DPS. At 0 points they
+  -- read "~0%" of BiS and fell behind the items the sim's search starts from.
+  [278969] = { ap = { FERAL_CAT = 79 } }, -- Idol of Primal Attraction (Ravus and Darlissa): Shred extends Rake
+  [220606] = { ap = { FERAL_CAT = 60 } }, -- Idol of the Dream (Enchanting): Rip lasts 2 s longer
   -- Restoration's idols, as healing power: Prepped's estimates, assuming a 1,000-point Regrowth and
   -- Swiftmend and about 0.4 healing per second per point of healing power. Idol of Synthesis (Pix
   -- Xizzix): ~2 heal-over-time effects take ~2 s off each Swiftmend's cooldown, ~10 more healing

@@ -50,6 +50,11 @@ local data = T.load({}, "data/Overrides.lua").EffectOverrides
 local FEROCITY, BRUTALITY = data[22397], data[23198]
 T.eq("Idol of Ferocity: cat", FEROCITY and E.value(FEROCITY, "FERAL_CAT", WS, {}, score) > 0, true)
 T.eq("Idol of Ferocity: nothing for bear", FEROCITY and E.value(FEROCITY, "FERAL_BEAR", WS, {}, score), 0)
+for _, id in ipairs({ 278969, 220606 }) do -- Primal Attraction, the Dream: above Ferocity for cat, nothing for bear
+  local idol = { slot = "INVTYPE_RELIC", stats = {} }
+  T.eq("cat idol " .. id .. ": above Ferocity", E.value(data[id], "FERAL_CAT", WS, idol, score) > E.value(FEROCITY, "FERAL_CAT", WS, {}, score), true)
+  T.eq("cat idol " .. id .. ": nothing for bear", E.value(data[id], "FERAL_BEAR", WS, idol, score), 0)
+end
 T.eq("Idol of Brutality: bear", BRUTALITY and E.value(BRUTALITY, "FERAL_BEAR", WS, {}, score) > 0, true)
 T.eq("Idol of Brutality: nothing for cat", BRUTALITY and E.value(BRUTALITY, "FERAL_CAT", WS, {}, score), 0)
 local HWS = { HealingPower = 1 }

@@ -413,6 +413,39 @@ local function nearRow(sim, inv, id)
   return nil
 end
 
+-- What an estimate is measured from in a tank's or healer's run, whose rows rank whole items: per slot, its raced items
+-- as { points, delta (0 for a tie) }. weigh(id): weight points, nil for an unknown item. Not the hands (a two-hander's
+-- points and a one-hander's don't compare), and nil for a DPS run, whose rows are the items weights score badly.
+function Sim.anchors(run, weigh)
+  if not (run and (run.role == "tank" or run.role == "healer")) then return nil end
+  local out = {}
+  for inv, rows in pairs(run.slots or {}) do
+    if inv ~= 16 and inv ~= 17 then
+      out[inv] = {}
+      for _, r in ipairs(rows) do
+        local p = weigh(r[1])
+        if p then table.insert(out[inv], { points = p, delta = r[3] and 0 or r[2] }) end
+      end
+    end
+  end
+  return out
+end
+
+-- An unraced item's estimated difference from the best set: the lowest its weight points give it from any raced item
+-- that has at least as many. Measured from the best item alone, the weights can miss how far the sim put the others
+-- behind it, and an item with fewer stats than a raced one read as an upgrade over it (Drakefire Amulet over Horn of
+-- Ve'han). nil without anchors, or with no raced item above it.
+local function anchored(sim, inv, points)
+  local low
+  for _, a in ipairs(sim.anchors and sim.anchors[LIST[inv] or inv] or {}) do
+    if a.points >= points then
+      local d = a.delta + (points - a.points) * sim.perPoint
+      if not low or d < low then low = d end
+    end
+  end
+  return low
+end
+
 -- item against target in slot inv (each { id, points }): { diff (DPS), tie, estimated }. Both ranked: the
 -- difference of their rows, ≈ when the item's row is and the target is a best-set item (its row at 0 or ≈).
 -- Otherwise estimated: the weight points' difference at sim.perPoint DPS each. nil when it can't be told.
@@ -432,6 +465,10 @@ function Sim.versus(sim, inv, item, target)
   end
   if not (sim.perPoint and item.points and target.points) then return nil end
   local diff = (item.points - target.points) * sim.perPoint
+  if b and not a then
+    local low = anchored(sim, inv, item.points)
+    if low then diff = math.min(diff, low - (b.tie and 0 or b.delta)) end
+  end
   -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
   -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS). capped: it was.
   if b and not a and diff > 0 then return { diff = 0, estimated = true, capped = true } end
@@ -527,6 +564,31 @@ function Sim.enchantTarget(options, skipNexus)
     if not o.estimated and o.gain and not (skipNexus and o.nexus) and (not best or o.gain > best.gain) then best = o end
   end
   return best
+end
+
+-- The options that tie target (Sim.enchantTarget's): simmed ones whose gap to it would read "+0.0%" of the run's
+-- figure (under minGain of it, Readiness.MIN_GAIN), target included, a Nexus Crystal enchant skipped when skipNexus
+-- (owner 2026-12-20). A rerun's noise can reorder these, so the to-do names them all. Returns { [id] = true } and
+-- their names, sorted; nil when target ties nothing.
+function Sim.enchantTies(options, target, run, skipNexus, minGain)
+  local best = Sim.best(run)
+  if not (target and best and best > 0) then return nil end
+  local ids, names = {}, {}
+  for _, o in ipairs(options or {}) do
+    if not o.estimated and o.gain and not (skipNexus and o.nexus) and (target.gain - o.gain) / best < minGain then
+      ids[o.id] = true
+      names[#names + 1] = o.name
+    end
+  end
+  if #names < 2 then return nil end
+  table.sort(names)
+  return ids, names
+end
+
+-- "A or B", "A, B or C".
+function Sim.orList(names)
+  if #names < 2 then return names[1] end
+  return table.concat(names, ", ", 1, #names - 1) .. " or " .. names[#names]
 end
 
 -- BiS from the sim: best (a case's best set, { [inv] = id }) with picks ({ [inv] = id }) over it, as Bis.pick's

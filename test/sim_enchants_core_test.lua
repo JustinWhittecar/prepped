@@ -127,6 +127,31 @@ do
   T.eq("no row lists a name twice", dup, nil)
 end
 
+-- Enchants whose gap to the sim's top would read "+0.0%" of the run's DPS (under Readiness.MIN_GAIN, 0.3 DPS of 600
+-- here) tie (owner 2026-12-20): the to-do names them all, alphabetically, so a rerun's noise can't flip it.
+simWith({ [2] = { { 856, 3.2 }, { 904, 3.1 }, { 8218, 0.3 } } })
+T.eq("tie: neck to-do names both", todo(2), "Agility or Strength on neck")
+simWith({ [2] = { { 856, 3.2 }, { 904, 2.8 } } })
+T.eq("no tie past +0.0%: the top alone", todo(2), "Strength on neck")
+simWith({ [10] = { { 8206, 12 }, { 2564, 11.9 }, { 2563, 11.8 } } })
+T.eq("three-way tie", todo(10), "Greater Agility, Superior Agility or Superior Strength on hands")
+ns.cdb.filters.nexus = true
+ns.Core.changed(true)
+T.eq("tie, no Nexus: Nexus enchants left out", todo(10), "Greater Agility on hands")
+ns.cdb.filters.nexus = nil
+-- Wearing either tied enchant: the slot is done.
+simWith({ [2] = { { 856, 3.2 }, { 904, 3.1 } } })
+local neck
+for id, item in pairs(ns.Core.data().items) do
+  if item.slot == "INVTYPE_NECK" and (not neck or id < neck) then neck = id end
+end
+_G.GetInventoryItemID = function(u, inv) if inv == 2 then return neck end return itemID(u, inv) end
+_G.GetInventoryItemLink = function(u, inv) if inv == 2 then return "item:" .. neck .. ":904:::::::60" end return itemLink(u, inv) end
+ns.Core.changed(true)
+T.eq("worn tied Agility: no to-do", todo(2), nil)
+T.eq("worn tied Agility: row full", row("neck").pct, 1)
+_G.GetInventoryItemID, _G.GetInventoryItemLink = itemID, itemLink
+
 ns.SimRankings = {}
 ns.Core.changed(true)
 T.eq("data removed: weights again", todo(10), "Superior Agility on hands")

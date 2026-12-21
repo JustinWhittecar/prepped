@@ -29,6 +29,10 @@ local TO_UPSTREAM = {
   -- dodge/parry reduction at 10 rating per percent (sim/core/base_stats_auto_gen.go:12). 18 of the 19 items both
   -- have agree 1:1 (db.json stat 21, 2026-12-09).
   Expertise = { StatExpertiseRating = 1 },
+  -- Haste (SimGear 0.24, its T49) is rating on both sides: SimGear keeps ITEM_MOD_HASTE_RATING as it is, upstream has
+  -- StatHasteRating (proto/common.proto:245). The 4 items both have agree 1:1 (db.json stat 19, v1.0.75, 2026-12-16;
+  -- Shard of the Defiler 17142: 150 and 150).
+  Haste = { StatHasteRating = 1 },
   -- Weapon DPS is the weapon's damage, which upstream keeps outside its stats.
   MainHandDps = {}, OffHandDps = {}, TwoHandDps = {}, RangedDps = {},
 }
@@ -95,8 +99,9 @@ end
 -- with every filter on and showFiltered, so what a filter hides is kept, tagged `filters` with every filter's name.
 -- raids ({ [raid] = true }, X.raids): the raids ticked, whose drops are candidates too; any other raid's are left out.
 -- Each: { id, name, slot, weightRank (1 = best in the slot by Prepped's weights), filters, stats (upstream's),
--- setID (opts.sets: the item set it is in), twoHand, unique (opts.unique: its unique-equipped group, so the search
--- wears at most one of it), raid (raid loot: its raid's filter; a candidate only where that raid is ticked) }.
+-- setID (opts.sets: the item set it is in; else the item's own, data/RaidLoot.lua's Tier 1), twoHand, unique
+-- (opts.unique: its unique-equipped group, so the search wears at most one of it), raid (raid loot: its raid's filter;
+-- a candidate only where that raid is ticked) }.
 function X.candidates(Bis, opts, raids)
   local o = {}
   for k, v in pairs(opts) do o[k] = v end
@@ -118,7 +123,7 @@ function X.candidates(Bis, opts, raids)
       if not otherRaid and not (g[1] == 17 and c.item.slot == "INVTYPE_WEAPONOFFHAND" and not opts.dualWield) then
         rank = rank + 1
         out[#out + 1] = { id = c.id, name = c.item.name, slot = g[2], weightRank = rank, filters = filtersOf(c.id, c.item, opts.tagged),
-          stats = X.stats(c.item.stats or {}), setID = setOf[c.id],
+          stats = X.stats(c.item.stats or {}), setID = setOf[c.id] or c.item.setID,
           twoHand = c.item.slot == "INVTYPE_2HWEAPON" or nil, unique = opts.unique and opts.unique[c.id] or nil,
           raid = c.item.raid }
       end

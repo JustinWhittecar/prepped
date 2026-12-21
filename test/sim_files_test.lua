@@ -8,8 +8,9 @@ local T = dofile("test/lib.lua")
 local DPS = { "BALANCE", "FERAL_CAT", "BEAST_MASTERY", "MARKSMANSHIP", "SURVIVAL", "SURVIVAL_MELEE", "ARCANE", "FIRE",
   "FROST", "RETRIBUTION", "SHADOW", "ASSASSINATION", "COMBAT", "SUBTLETY", "ELEMENTAL", "ENHANCEMENT", "AFFLICTION",
   "DEMONOLOGY", "DESTRUCTION", "ARMS", "FURY" }
--- The healer specs prepped-sim sims (its heal/specmap.json, milestone 5): Priest only. Their runs name their class.
-local HEALERS = { "HOLY", "DISCIPLINE" }
+-- The healer specs prepped-sim sims (its heal/specmap.json, milestone 5): Priest, and Holy Paladin (owner 2026-12-14),
+-- filed as PALADIN_HOLY since HOLY is the Priest's. Their runs name their class.
+local HEALERS = { "HOLY", "DISCIPLINE", "PALADIN_HOLY" }
 for _, spec in ipairs(HEALERS) do DPS[#DPS + 1] = spec end
 -- The tank specs prepped-sim ranks (its tank/specs.json, milestone 4): every tank (owner, 2026-12-10). Warrior and
 -- Paladin share the PROTECTION spec key, so their files are <CLASS>_PROTECTION (prepped-sim #39).
@@ -55,9 +56,9 @@ for _, spec in ipairs(DPS) do
     if k ~= spec then T.eq(spec .. ".lua leaves " .. k .. " alone", v, before[k]) end
   end
 end
--- Cat's run (the 2026-12-11 raid rerun, upstream v1.0.37).
+-- Cat's run (the 2026-12-20 weekly rerun, upstream v1.0.104).
 local cat = ns.SimRankings.FERAL_CAT
-T.eq("cat's run is there", cat and cat.preraid and cat.preraid.single and cat.preraid.single.upstream, "v1.0.37")
+T.eq("cat's run is there", cat and cat.preraid and cat.preraid.single and cat.preraid.single.upstream, "v1.0.104")
 T.eq("cat's best head", cat and cat.preraid.single.cases[1].best[1], 226792)
 
 T.done()

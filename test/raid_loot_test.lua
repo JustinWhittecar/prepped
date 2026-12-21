@@ -6,7 +6,7 @@ local D, R = ns.RaidLootData, ns.RaidLoot
 
 -- The generator's output for known items -----------------------------------------------------------------------------
 -- Abysswalker Greathammer: a two-hand mace (client weapon subclass 5), Strength and Stamina, its DPS from its damage
--- (177-266) and speed (3.6), as SimGear keeps a two-hander's. Its bonus against demons isn't unconditional: left out.
+-- (193-290 since hotfix push 114977, 2026-12-14) and speed (3.6), as SimGear keeps a two-hander's. Its bonus against demons isn't unconditional: left out.
 local hammer = D[280206]
 T.eq("hammer: name", hammer and hammer.name, "Abysswalker Greathammer")
 T.eq("hammer: raid", hammer and hammer.raid, "hyjal")
@@ -15,9 +15,9 @@ T.eq("hammer: weapon", hammer and hammer.classID, 2)
 T.eq("hammer: two-hand mace", hammer and hammer.subclassID, 5)
 T.eq("hammer: speed", hammer and hammer.speed, 3.6)
 T.eq("hammer: level", hammer and hammer.req, 60)
-T.eq("hammer: Strength", hammer and hammer.stats.Strength, 26)
-T.eq("hammer: Stamina", hammer and hammer.stats.Stamina, 24)
-T.near("hammer: DPS", hammer and hammer.stats.TwoHandDps, (177 + 266) / 2 / 3.6, 1e-5)
+T.eq("hammer: Strength", hammer and hammer.stats.Strength, 27)
+T.eq("hammer: Stamina", hammer and hammer.stats.Stamina, 25)
+T.near("hammer: DPS", hammer and hammer.stats.TwoHandDps, (193 + 290) / 2 / 3.6, 1e-5)
 T.eq("hammer: no attack power (demons only)", hammer and hammer.stats.AttackPower, nil)
 T.eq("hammer: any class", hammer and hammer.classes, nil)
 local src = hammer and hammer.sources[1]
@@ -32,18 +32,25 @@ T.eq("seed: Stamina", seed and seed.stats.Stamina, 10)
 T.eq("seed: Defense", seed and seed.stats.Defense, 10)
 T.eq("seed: nothing else", seed and next(seed.stats, next(seed.stats, next(seed.stats))), nil)
 T.eq("seed: Bandalar", seed and seed.sources[1].name, "Bandalar")
--- Eskhandar's Collar (Onyxia): crit and dodge as SimGear keeps them, percent (14 and 12 rating each).
+-- Eskhandar's Collar (Onyxia): crit as SimGear keeps it, percent (14 rating); push 114977 (2026-12-14) swapped its
+-- dodge for 22 attack power.
 local collar = D[18205]
 T.eq("collar: raid", collar and collar.raid, "onyxia")
 T.eq("collar: zone", collar and collar.sources[1].zone, "Onyxia's Lair")
 T.eq("collar: melee crit", collar and collar.stats.MeleeCrit, 1)
 T.eq("collar: spell crit", collar and collar.stats.SpellCrit, 1)
-T.eq("collar: dodge", collar and collar.stats.Dodge, 1)
+T.eq("collar: attack power", collar and collar.stats.AttackPower, 22)
+T.eq("collar: no dodge now", collar and collar.stats.Dodge, nil)
+-- Legguards of Bitter Cold (Barrow Deeps): its 1% crit is in db.json's pseudoStats, not its stats.
+local legs = D[278611]
+T.eq("legguards: melee crit", legs and legs.stats.MeleeCrit, 1)
+T.eq("legguards: spell crit", legs and legs.stats.SpellCrit, 1)
+T.eq("legguards: Strength as before", legs and legs.stats.Strength, 26)
 -- A wand: ranged slot, its DPS as ranged DPS; spell damage and healing alike is one SpellPower.
 local wand = D[278226]
 T.eq("wand: slot", wand and wand.slot, "INVTYPE_RANGEDRIGHT")
 T.eq("wand: subclass", wand and wand.subclassID, 19)
-T.eq("wand: spell power", wand and wand.stats.SpellPower, 13)
+T.eq("wand: spell power", wand and wand.stats.SpellPower, 14)
 T.eq("wand: not healing too", wand and wand.stats.HealingPower, nil)
 T.eq("wand: ranged DPS", wand and wand.stats.RangedDps ~= nil, true)
 -- Valiant's Waistguard: plate, Warriors only.
@@ -56,6 +63,52 @@ T.eq("token left out", D[279024], nil)
 local n = { onyxia = 0, hyjal = 0, barrow = 0 }
 for _, r in pairs(D) do n[r.raid] = n[r.raid] + 1 end
 T.eq("every raid has loot", n.onyxia > 0 and n.hyjal > 0 and n.barrow > 0, true)
+
+-- Tier 1 (#201): db.json's sets 2098-2115, ten pieces each, one class each. -------------------------------------------
+local tier, perSet = 0, {}
+for _, r in pairs(D) do
+  if r.setID then
+    tier = tier + 1
+    perSet[r.setID] = (perSet[r.setID] or 0) + 1
+    local k = 0
+    for _ in pairs(r.classes or {}) do k = k + 1 end
+    if k ~= 1 then T.eq("tier piece for one class: " .. r.name, k, 1) end
+  end
+end
+T.eq("Tier 1: 180 pieces", tier, 180)
+for set = 2098, 2115 do T.eq("Tier 1: set " .. set .. " has ten", perSet[set], 10) end
+-- A raid piece: its token's boss is its raid and source, the token named (Warden: Hunter, Mage, Druid).
+local cover = D[280977]
+T.eq("cover: Grovekeeper Raiment", cover and cover.setID, 2112)
+T.eq("cover: druids only", cover and cover.classes.DRUID and not cover.classes.MAGE, true)
+T.eq("cover: ilvl", cover and cover.ilvl, 70)  -- hotfixes to 12-16: Tier 1 heads 68 -> 70
+T.eq("cover: helm token from Onyxia", cover and cover.raid, "onyxia")
+T.eq("cover: boss", cover and cover.sources[1].type .. " " .. cover.sources[1].name, "boss Onyxia")
+T.eq("cover: token", cover and cover.sources[1].text, "Corrupted Helm of the Warden, Onyxia")
+T.eq("cover: healing beside the damage", cover and cover.stats.HealingPower, 34)
+T.eq("cover: its stats are its own", cover and cover.ownStats, nil)
+-- Sentinel (Paladin, Rogue, Priest) and Harbinger (Warrior, Shaman, Warlock), from Hyjal's bosses.
+T.eq("justice shoulders: Sentinel, Kathris", D[280929] and D[280929].sources[1].text, "Corrupted Pauldrons of the Sentinel, Kathris the Haunted")
+T.eq("justice shoulders: Hyjal", D[280929] and D[280929].raid, "hyjal")
+T.eq("glory chest: Harbinger, The Wild King", D[280902] and D[280902].sources[1].text, "Corrupted Chestguard of the Harbinger, The Wild King")
+T.eq("demonheart boots: Harbinger, Tracker Stillwind", D[280889] and D[280889].sources[1].text, "Corrupted Boots of the Harbinger, Tracker Stillwind")
+-- Gloves and Legs: Ravus and Darlissa, and Sonya Darkhallow's chest (wowsims v1.0.115, Method; 2026-12-21).
+local gloves = D[280893]
+T.eq("wildstalker gloves: a boss", gloves and gloves.sources[1].type, "boss")
+T.eq("wildstalker gloves: token and boss", gloves and gloves.sources[1].text, "Corrupted Gloves of the Warden, Ravus and Darlissa")
+T.eq("wildstalker gloves: under Barrow Deeps", gloves and gloves.raid, "barrow")
+T.eq("demonheart legs: under Barrow Deeps", D[280886] and D[280886].raid, "barrow")
+T.eq("demonheart legs: token and boss", D[280886] and D[280886].sources[1].text, "Corrupted Leggings of the Harbinger, Sonya Darkhallow")
+-- A crafted piece: its profession at 300, raid loot (Malleable Essence of Nature), its stats db.json's.
+local kilt = D[273888]
+T.eq("kilt: Grovekeeper Ferocity", kilt and kilt.setID, 2115)
+T.eq("kilt: ilvl", kilt and kilt.ilvl, 60)
+T.eq("kilt: crafted", kilt and kilt.sources[1].type .. " " .. kilt.sources[1].name .. " " .. kilt.sources[1].skill,
+  "crafted Leatherworking 300")
+T.eq("kilt: under Hyjal", kilt and kilt.raid, "hyjal")
+T.eq("kilt: its own stats", kilt and kilt.ownStats, true)
+T.eq("kilt: Strength", kilt and kilt.stats.Strength, 18)
+T.eq("kilt: Agility", kilt and kilt.stats.Agility, 14)
 
 -- Into a class's items ------------------------------------------------------------------------------------------------
 -- Who can equip it: SimGear's class rules (a Mage wears no plate and swings no mace) and the item's own class list.
@@ -94,9 +147,47 @@ T.eq("the same boss isn't listed twice", #mage[5001].sources, 1)
 T.eq("SimGear's source first", mage[5001].sources[1].chance, 0.1)
 T.eq("sold elsewhere: not raid loot", mage[5002].raid, nil)
 T.eq("sold elsewhere: the boss added", mage[5002].sources[2] and mage[5002].sources[2].name, "Bandalar")
+-- A Tier 1 craft SimGear has with armor alone: a craft from a raid reagent is raid loot, and takes the record's stats
+-- and set; its craft isn't listed twice. Without the reagent list it's a craft like any other.
+local REAGENTS = { [274030] = "Malleable Essence of Nature" }
+local simgearKilt = { [273888] = { name = "Grovekeeper Kilt", slot = "INVTYPE_LEGS", ilvl = 61, stats = { Armor = 164 },
+  sources = { { type = "crafted", name = "Leatherworking", skill = 300, reagents = { { 274030, 5 }, { 15407, 4 } } } } } }
+local withKilt = R.withLoot(simgearKilt, { [273888] = kilt }, "DRUID", REAGENTS)[273888]
+T.eq("craft: raid loot", withKilt.raid, "hyjal")
+T.eq("craft: the record's stats", withKilt.stats.Strength, 18)
+T.eq("craft: the record's set", withKilt.setID, 2115)
+T.eq("craft: SimGear's own fields kept", withKilt.ilvl, 61)
+T.eq("craft: one source", #withKilt.sources, 1)
+T.eq("craft: SimGear's", withKilt.sources[1].reagents ~= nil, true)
+T.eq("craft: no reagent list, not raid loot", R.withLoot(simgearKilt, { [273888] = kilt }, "DRUID")[273888].raid, nil)
 local druid = R.withLoot(simgear, records, "DRUID")
 T.eq("druid: the hammer", druid[5003] and druid[5003].raid, "hyjal")
-T.eq("druid: its own record", druid[5003] and druid[5003].stats.Strength, 26)
+T.eq("druid: its own record", druid[5003] and druid[5003].stats.Strength, 27)
 T.eq("nothing to add: items itself", R.withLoot(simgear, {}, "DRUID"), simgear)
+
+-- Gear db.json drops in a raid that Wowhead's lists lack (v1.0.75's raid_boss_drops): its boss is db.json's npc.
+local promise = D[278498]
+T.eq("db drop: Astraea's Promise from Vaelorian", promise and promise.raid .. " " .. promise.sources[1].name, "hyjal Vaelorian")
+T.eq("db drop: origin", promise and promise.sources[1].origin, "wowsims")
+-- Quel'Serrar: Onyxia's breath fires the blade, so it is her loot, with db.json's stats over SimGear's older ones.
+local quel = D[18348]
+T.eq("Quel'Serrar", quel and quel.raid .. " " .. quel.sources[1].text, "onyxia Treated Ancient Blade, Onyxia")
+local war = R.withLoot({ [18348] = { name = "Quel'Serrar", slot = "INVTYPE_WEAPONMAINHAND", stats = { MainHandDps = 47.25, Stamina = 11 },
+  sources = { { type = "quest", id = 7509, name = "The Forging of Quel'Serrar", zone = "Onyxia's Lair" } } } }, { [18348] = quel }, "WARRIOR")
+T.eq("Quel'Serrar: behind Onyxia's filter", war[18348].raid, "onyxia")
+T.eq("Quel'Serrar: the quest replaced", #war[18348].sources, 1)
+T.eq("Quel'Serrar: db.json's stats", war[18348].stats.Stamina, 13)
+-- The last Barrow Deeps bosses: db.json's npc under the encounter's name, its chest under the boss, and Method's page.
+local function drop(id) local it = D[id]; return it and it.raid .. " " .. it.sources[1].name .. " " .. it.sources[1].origin end
+T.eq("Idol of Primal Attraction", drop(278969), "barrow Ravus and Darlissa wowsims")
+T.eq("Signet of Darkhallow: the chest is Sonya's", drop(278981), "barrow Sonya Darkhallow wowsims")
+T.eq("Inverted Stopwatch", drop(278975), "barrow Del'lynar Songwood method")
+T.eq("Vanguard Greathelm: a council, not trash", drop(279490), "hyjal Council of Thorns wowsims")
+-- db.json's npc "Kathris" takes Wowhead's longer name, so one boss reads one way.
+local kathris = 0
+for _, it in pairs(D) do
+  for _, s in ipairs(it.sources or {}) do if s.name == "Kathris" then kathris = kathris + 1 end end
+end
+T.eq("db drop: no short Kathris", kathris, 0)
 
 T.done()

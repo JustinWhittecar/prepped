@@ -45,6 +45,23 @@ T.eq("hammer in the Druid's items", hammer and hammer.raid, "hyjal")
 T.eq("hammer's source", hammer and ns.SlotPanel.sourcesText(hammer), "Boss: Gharalis the Abyssal (Hyjal Summit)")
 T.eq("plate isn't", items[272403], nil)
 T.eq("not unavailable: the filter decides", Core.unavailableItems()[HAMMER], nil)
+-- Tier 1 (#201): a token piece names its token and boss; a crafted piece (Malleable Essence of Nature, a raid reagent)
+-- is raid loot too, not unavailable, with db.json's stats over SimGear's armor-only record.
+local COVER, KILT = 280977, 273888 -- Grovekeeper Cover (helm token, Onyxia), Grovekeeper Kilt (Leatherworking)
+T.eq("cover in the Druid's items", items[COVER] and items[COVER].raid, "onyxia")
+T.eq("cover's source", items[COVER] and ns.SlotPanel.sourcesText(items[COVER]), "Corrupted Helm of the Warden, Onyxia")
+T.eq("kilt: raid loot", items[KILT] and items[KILT].raid, "hyjal")
+T.eq("kilt: not unavailable", Core.unavailableItems()[KILT], nil)
+T.eq("kilt: db.json's stats", items[KILT] and items[KILT].stats.Strength, 18)
+T.eq("kilt's source", items[KILT] and ns.SlotPanel.sourcesText(items[KILT]), "Crafted: Leatherworking 300")
+T.eq("kilt: behind the profession filter too", Core.bisOptions(SPEC).tagged.profession[KILT], true)
+-- The Head of Onyxia's rewards: Onyxia's loot, named like a token's piece, though SimGear lists a quest.
+local PENDANT = 18404 -- Onyxia Tooth Pendant
+T.eq("pendant: raid loot", items[PENDANT] and items[PENDANT].raid, "onyxia")
+T.eq("pendant: not unavailable", Core.unavailableItems()[PENDANT], nil)
+T.eq("pendant's source", items[PENDANT] and ns.SlotPanel.sourcesText(items[PENDANT]), "Head of Onyxia, Onyxia")
+T.eq("pendant: SimGear's stats kept", items[PENDANT] and items[PENDANT].stats.Agility, 7)
+T.eq("a raid-reagent craft that isn't Tier 1 stays unavailable", Core.unavailableItems()[279250], true) -- Idol of Swiftness
 
 local function choice(inv, id)
   for _, c in ipairs(Core.pickChoices(SPEC, inv, 1000) or {}) do if c.id == id then return c end end
@@ -76,17 +93,21 @@ T.eq("hyjal: BiS still has every slot", report.slots[1] ~= nil and report.slots[
 -- The raid case the sim publishes: the reference case's filters plus every raid. Any raid ticked reads it.
 local run = Sim.run(ns.SimRankings, SPEC)
 local ref = run.cases[1]
-local key = "barrow+darkmoon+hyjal+onyxia+profession+pvp"
+local key = "barrow+hyjal+onyxia+profession+pvp"
 local COLLAR = 18205 -- Eskhandar's Collar (Onyxia's Lair): a neck
 T.eq("collar in the Druid's items", items[COLLAR] and items[COLLAR].raid, "onyxia")
-T.eq("the reference case's filters", ref.filters[1], "darkmoon+profession+pvp")
+-- The reference hides PvP and profession items and keeps Darkmoon's (prepped-sim SPEC §4); a case can list more than
+-- one key when their best sets match, so this asks for the reference's own key, not the first one listed.
+local refKey = false
+for _, k in ipairs(ref.filters) do refKey = refKey or k == "profession+pvp" end
+T.eq("the reference case's filters", refKey, true)
 local best = {}
 for inv, id in pairs(ref.best) do best[inv] = id end
 best[16], best[2] = HAMMER, COLLAR
 local raidCase = { filters = { key }, best = best,
   near = { { diff = -0.01, swap = { [2] = COLLAR } } } } -- a near tie on the Onyxia neck, for what you might wear
 table.insert(run.cases, raidCase)
-f.onyxia, f.barrow, f.darkmoon, f.profession, f.pvp = true, true, true, true, true
+f.onyxia, f.barrow, f.darkmoon, f.profession, f.pvp = true, true, false, true, true
 Core.settingsChanged()
 set = Core.weightSetFor(SPEC)
 T.eq("every raid and the reference's filters: the sim", set.sim ~= nil, true)

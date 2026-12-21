@@ -25,26 +25,26 @@ local function planOf(spec)
 end
 local function first(t) local k = next(t or {}) return k end
 
--- Ret (owner, PR #114): Flask of Supreme Power, Lobster Stew and Brilliant Wizard Oil; mana potions and runes.
+-- Ret (owner, PR #114): Flask of Supreme Power, Lobster Stew and Wizard Oil (Brilliant is Zandalar, not in game: owner 2026-12-13); mana potions and runes.
 local ret = planOf("RETRIBUTION")
 T.eq("ret flask", first(ret.flask), "Flask of Supreme Power")
 T.eq("ret food", first(ret.food), "Lobster Stew")
-T.eq("ret weapon", first(ret.weapon), "Brilliant Wizard Oil")
+T.eq("ret weapon", first(ret.weapon), "Wizard Oil")
 T.eq("ret mana potions", ret.potion["Major Mana Potion"] and ret.potion["Major Mana Potion"].need, 7)
 T.eq("ret runes", ret.potion["Demonic or Dark Rune"] and ret.potion["Demonic or Dark Rune"].need, 9)
 T.eq("ret Frenzy cut to make room", ret.potion["Major Frenzy Potion"] and ret.potion["Major Frenzy Potion"].need, 4)
 
 -- Prot: threat consumables, mana potions and runes beside them.
 local prot = planOf("PROTECTION")
-T.eq("prot weapon", first(prot.weapon), "Brilliant Wizard Oil")
+T.eq("prot weapon", first(prot.weapon), "Wizard Oil")
 T.eq("prot GAE", prot.buff["Greater Arcane Elixir"] ~= nil, true)
 T.eq("prot Holy Power", prot.buff["Elixir of Holy Power"] ~= nil, true)
 T.eq("prot mana potions", prot.potion["Major Mana Potion"] and prot.potion["Major Mana Potion"].need, 6)
 T.eq("prot runes", prot.potion["Demonic or Dark Rune"] and prot.potion["Demonic or Dark Rune"].need, 9)
 
--- Holy: Brilliant Mana Oil (always planned for healers), Mageblood, no Greater Arcane Elixir.
+-- Holy: Lesser Mana Oil (Brilliant is Zandalar, not in game) (always planned for healers), Mageblood, no Greater Arcane Elixir.
 local holy = planOf("HOLY")
-T.eq("holy weapon", first(holy.weapon), "Brilliant Mana Oil")
+T.eq("holy weapon", first(holy.weapon), "Lesser Mana Oil")
 T.eq("holy Mageblood", holy.buff["Greater Mageblood Elixir"] ~= nil, true)
 T.eq("holy no GAE", holy.buff["Greater Arcane Elixir"], nil)
 
