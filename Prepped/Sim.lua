@@ -240,6 +240,94 @@ function Sim.ep(run)
     upstream = run.epUpstream, drift = drift, threat = threat }
 end
 
+-- A run's set bonus and item effect worths (prepped-sim's setValues and effects, prepped#271 Phase 4): what stats can't
+-- state, to replace SimGear's setBonusSims and effects and data/Overrides.lua's. Data only: nothing uses them yet.
+-- { sets = { [set ID] = { [pieces] = value } } (a bonus on its own, on top of the set's smaller ones), effects =
+-- { [item ID] = value } (beyond the item's plain stats), metric = "dps" or "tmi", gear, upstream, perEP = what one
+-- Sim.ep point is worth in metric (nil: unknown; v / perEP is in points), perThreatEP = the same for a tank's threat },
+-- as copies. value = { v = in metric, more is better (a tank's: TMI taken off), se = its standard error, threat =
+-- { v, se } in TPS, a tank's only }. An ID that isn't there wasn't measured; v = 0 was, and does nothing.
+-- nil for a run without them (healers, runs before Phase 4) or with any field not in that shape.
+local function valueSE(x)
+  if type(x) ~= "table" or not finite(x.v) or not finite(x.se) or x.se < 0 then return nil end
+  return { v = x.v, se = x.se }
+end
+local function worthValue(x, tank)
+  local out = valueSE(x)
+  if not out or (x.threat ~= nil) ~= tank then return nil end
+  if tank then
+    out.threat = valueSE(x.threat)
+    if not out.threat then return nil end
+  end
+  return out
+end
+local function id(k) return type(k) == "number" and k >= 1 and k % 1 == 0 end
+function Sim.worth(run)
+  if type(run) ~= "table" or not EP_METRICS[run.worthMetric] or type(run.worthGear) ~= "string"
+    or type(run.worthUpstream) ~= "string" or type(run.setValues) ~= "table" or type(run.effects) ~= "table" then
+    return nil
+  end
+  local tank = run.worthMetric == "tmi"
+  for _, per in ipairs({ "worthPerEP", "worthPerThreatEP" }) do
+    if run[per] ~= nil and not (finite(run[per]) and run[per] > 0) then return nil end
+  end
+  local function values(from)
+    if type(from) ~= "table" then return nil end
+    local out = {}
+    for k, x in pairs(from) do
+      out[k] = id(k) and worthValue(x, tank) or nil
+      if not out[k] then return nil end
+    end
+    return out
+  end
+  local sets = {}
+  for setID, bonuses in pairs(run.setValues) do
+    sets[setID] = id(setID) and values(bonuses) or nil
+    if not sets[setID] then return nil end
+  end
+  local effects = values(run.effects)
+  if not effects then return nil end
+  return { sets = sets, effects = effects, metric = run.worthMetric, gear = run.worthGear, upstream = run.worthUpstream,
+    perEP = run.worthPerEP, perThreatEP = run.worthPerThreatEP }
+end
+
+-- Upstream's item sets (data/wowsims/ItemSets.lua, written by prepped-sim's cmd/sets; prepped#271 Phase 4), to replace
+-- SimGear's. Data only: nothing uses them yet, and the .toc doesn't load the file. data: ns.ItemSets.
+-- { upstream = the tag, sets = { [set ID] = { name, items = { item IDs }, bonuses = { { n = pieces, stats = { [upstream
+-- stat name] = amount }, effect = true when only a sim can value it (Sim.worth) }, ... } } } }, as copies; a bonus with
+-- no stats and no effect is one upstream models nothing for. nil for no data, or any of it not in that shape.
+function Sim.itemSets(data)
+  if type(data) ~= "table" or type(data.upstream) ~= "string" or type(data.sets) ~= "table" or not next(data.sets) then
+    return nil
+  end
+  local sets = {}
+  for setID, s in pairs(data.sets) do
+    if not id(setID) or type(s) ~= "table" or type(s.name) ~= "string" or type(s.items) ~= "table" or #s.items == 0
+      or type(s.bonuses) ~= "table" then
+      return nil
+    end
+    local set = { name = s.name, items = {}, bonuses = {} }
+    for i, item in ipairs(s.items) do
+      if not id(item) then return nil end
+      set.items[i] = item
+    end
+    for i, b in ipairs(s.bonuses) do
+      if type(b) ~= "table" or not id(b.n) or (b.effect ~= nil and b.effect ~= true)
+        or (b.stats ~= nil and type(b.stats) ~= "table") then
+        return nil
+      end
+      local stats = {}
+      for k, v in pairs(b.stats or {}) do
+        if type(k) ~= "string" or not (k:match("^Stat%u%w*$") or k:match("^PseudoStat%u%w*$")) or not finite(v) then return nil end
+        stats[k] = v
+      end
+      set.bonuses[i] = { n = b.n, stats = stats, effect = b.effect }
+    end
+    sets[setID] = set
+  end
+  return { upstream = data.upstream, sets = sets }
+end
+
 -- The best set's figure in its metric: dps, or a healer's hps.
 function Sim.best(run)
   return run and run[Sim.metric(run).field]
