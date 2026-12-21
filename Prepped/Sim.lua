@@ -270,13 +270,19 @@ function Sim.shareText(diff, ref, estimated)
   return (estimated and "~" or "") .. s .. "%"
 end
 
+-- Which side of the slot's BiS an item is on, where its BiS has no worth to take a share of (a relic no stat weight
+-- values). An estimate of 0 is an item the sim didn't rank and the weights see nothing in: below, never above (#251).
+function Sim.sideText(diff, estimated)
+  return (diff < 0 or (estimated and diff == 0)) and "below BiS" or "above BiS"
+end
+
 -- An item's slot panel cell (and the pick menu's note), on the tooltip's scale for every metric: its share of the
 -- slot's BiS (Sim.shareText on ref, the slot BiS's worth from Sim.slotRef; "below BiS" or "above BiS" without one),
 -- "≈ BiS" for a tie. belowFloor: a tank's item under the threat floor (Sim.versus), never ranked: "Low threat".
 function Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
   if belowFloor then return "Low threat" end
   if tie then return "≈ BiS" end
-  return Sim.shareText(diff, ref, estimated) or (diff < 0 and "below BiS" or "above BiS")
+  return Sim.shareText(diff, ref, estimated) or Sim.sideText(diff, estimated)
 end
 
 -- A difference against BiS, the figure an upgrade's gain is worded in. In a relative metric (DPS, a tank's TMI) a
@@ -526,8 +532,9 @@ function Sim.versus(sim, inv, item, target)
     if low then diff = math.min(diff, low - (b.tie and 0 or b.delta)) end
   end
   -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
-  -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS). capped: it was.
-  if b and not a and diff > 0 then return { diff = 0, estimated = true, capped = true } end
+  -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS), nor as good as one
+  -- the weights see nothing in (#251: a relic). capped: it was.
+  if b and not a and (diff > 0 or (diff == 0 and target.points <= 0)) then return { diff = 0, estimated = true, capped = true } end
   return { diff = diff, estimated = true }
 end
 

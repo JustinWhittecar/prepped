@@ -201,6 +201,8 @@ T.eq("one scale: sim", TT.line("Cat", { sim = true, diff = -18, ref = 120, dps =
 T.eq("one scale: weights", TT.line("Resto", { pct = 0.14 }), "Prepped (Resto): 14% of BiS")
 -- The same basis: an estimate reads exactly what the weights line would (38 of the BiS's 40 points: 95%).
 r = simEval(999, 38, 104, 30)
+T.eq("unraced item, a BiS with no worth: below",
+  TT.line(nil, { sim = true, diff = 0, estimated = true, gainDPS = 0, dps = 600, run = {} }):match("%a+ BiS"), "below BiS")
 T.eq("estimate = weights share", ns.Sim.shareText(r.diff, r.ref), TT.line(nil, { pct = 38 / 40 }):match("(%d+%%)"))
 -- No worth to measure against (no DPS per point): the line says which side of BiS, with no figure.
 T.eq("no slot worth: below", TT.line(nil, { sim = true, diff = -18, dps = 600 }), "Prepped: below BiS")
