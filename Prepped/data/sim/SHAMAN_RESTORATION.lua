@@ -1,0 +1,2 @@
+-- No sim rankings for SHAMAN_RESTORATION yet: Prepped ranks it by weights. prepped-sim's run for the spec replaces this file
+-- (emit.Lua), which then sets ns.SimRankings.SHAMAN_RESTORATION. Listed in Prepped.toc so the replacement loads.

@@ -33,6 +33,18 @@ T.eq("paladin reads PALADIN_HOLY", S.run(holy, "HOLY", "preraid", "group", "PALA
 T.eq("priest still reads HOLY", S.run(holy, "HOLY", "preraid", "group", "PRIEST").hps, 1)
 T.eq("paladin healer profiles", table.concat(S.healerProfiles(holy, "HOLY", "PALADIN") or {}, ","), "group")
 
+-- Restoration Shaman's run is filed as SHAMAN_RESTORATION and has the group profile alone (prepped-sim #37): a shaman reads
+-- it whatever the setup's stored Tank switch says (a switch from another spec stays on the setup), a druid never does.
+local resto = { SHAMAN_RESTORATION = { preraid = { group = { class = "SHAMAN", role = "healer", hps = 3 } } } }
+T.eq("shaman reads SHAMAN_RESTORATION", S.run(resto, "RESTORATION", "preraid", "group", "SHAMAN").hps, 3)
+T.eq("druid gets no shaman run", S.has(resto, "RESTORATION", "DRUID"), false)
+T.eq("shaman healer profiles", table.concat(S.healerProfiles(resto, "RESTORATION", "SHAMAN") or {}, ","), "group")
+T.eq("shaman encounter", S.encounter(resto, "RESTORATION", "SHAMAN", nil), "group")
+T.eq("shaman encounter, Tank ticked", S.encounter(resto, "RESTORATION", "SHAMAN", { healProfile = "tank" }), "group")
+T.eq("one profile: no switch", S.switch(resto, "RESTORATION", "SHAMAN"), "none")
+T.eq("one profile: no switch text", S.switchText("RESTORATION", { healProfile = "tank", aoe = true }, "none"), "")
+T.eq("druid keeps the AoE switch", S.switch(resto, "RESTORATION", "DRUID"), "aoe")
+
 -- Whether a spec has sim rankings at all (any run its class may read), for the weights menu's default.
 T.eq("has: priest holy", S.has(all, "HOLY", "PRIEST"), true)
 T.eq("has: paladin holy", S.has(all, "HOLY", "PALADIN"), false)

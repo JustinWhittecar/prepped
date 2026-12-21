@@ -92,24 +92,29 @@ local function pct(x)
 end
 
 -- The encounter a setup (or nil: a spec's own profile, no setup) reads: a spec with healer runs its healing-demand
--- profile (Sim.healerProfile: the setup's healProfile, else the spec's default); any other the setup's AoE switch's
--- ("aoe") or single target.
+-- profile (its only one, else Sim.healerProfile: the setup's healProfile, else the spec's default); any other the
+-- setup's AoE switch's ("aoe") or single target.
 function Sim.encounter(all, spec, class, setup)
-  if Sim.healerProfiles(all, spec, class) then return Sim.healerProfile(spec, setup and setup.healProfile) end
+  local profiles = Sim.healerProfiles(all, spec, class)
+  if profiles and #profiles == 1 then return profiles[1] end
+  if profiles then return Sim.healerProfile(spec, setup and setup.healProfile) end
   return (setup and setup.aoe == true) and "aoe" or "single"
 end
 
 -- The switch a setup row offers for the spec: "tank" (rank against the tank healer's demand, not the group's) for a
--- spec with healer runs, else "aoe" (AoE pulls). Both are stored on the setup (healProfile, aoe).
+-- spec with healer runs, "none" when those have one profile (Restoration Shaman: group), else "aoe" (AoE pulls). Both
+-- are stored on the setup (healProfile, aoe).
 function Sim.switch(all, spec, class)
-  return Sim.healerProfiles(all, spec, class) and "tank" or "aoe"
+  local profiles = Sim.healerProfiles(all, spec, class)
+  if not profiles then return "aoe" end
+  return #profiles == 1 and "none" or "tank"
 end
 
 -- A setup's switch in words, for /prep setup: ", tank healer" or ", group healer" (default by spec), ", AoE", or "".
 -- aoeRun: the spec has an AoE run; without one an AoE setup ranks by weights, and says so (#88).
 function Sim.switchText(spec, setup, switch, aoeRun)
   if switch == "tank" then return ", " .. Sim.healerProfile(spec, setup and setup.healProfile) .. " healer" end
-  if not (setup and setup.aoe) then return "" end
+  if switch == "none" or not (setup and setup.aoe) then return "" end
   return aoeRun and ", AoE" or ", AoE (weights, no sim yet)"
 end
 
