@@ -33,6 +33,8 @@ speed, dagger), plus:
   sources              { type = "boss" (or "drop" for trash), origin = "wowhead", name, zone, instance = "raid" }; a Tier 1
                        piece's names its token (text), a crafted one's is { type = "crafted", origin = "wowsims", name, skill }
   setID, ownStats      Tier 1 only (above)
+  turnIn               the reward of a quest a raid drop starts (TURN_INS): its source names the drop and boss, as a
+                       Tier 1 piece's does, in place of SimGear's quest
 Stats are each item's unconditional ones: bonuses against one creature type (mobTypeStats) and in-zone stats
 (areaStats) are left out, and item effects (procs, on-use) aren't scored from stats: the sim values them. db.json's
 stats map to SimGear's as tools/simexport_lib.lua's TO_UPSTREAM maps them back (checked against every item both have).
@@ -74,6 +76,8 @@ TOKEN_BOSS = {"Helm": ("Onyxia", "Onyxia's Lair"), "Pauldrons": ("Kathris the Ha
 # db.json's npc or chest -> the encounter's name, where one isn't a prefix of the other.
 ENCOUNTER = {"Ravus": "Ravus and Darlissa", "Darlissa": "Ravus and Darlissa", "Cache of the Warden": "Sonya Darkhallow",
              "Valdrus Blackthorne": "The Wild King"}
+# Rewards of a quest a raid drop starts: item -> (the drop, its boss, its raid). They read like a token's pieces.
+TURN_INS = {i: ("Head of Onyxia", "Onyxia", "Onyxia's Lair") for i in (18403, 18404, 18406)}
 # wowsims proto Profession -> its name.
 PROFESSIONS = {2: "Blacksmithing", 8: "Leatherworking", 11: "Tailoring"}
 CRAFT_SKILL = 300
@@ -201,7 +205,7 @@ def num(v):
     return str(int(v)) if v == int(v) else repr(round(v, 6))
 
 
-def record(item, raid, sources, tier=False):
+def record(item, raid, sources, tier=False, turn_in=False):
     slot, cls, sub = kind(item)
     opt = item.get("scalingOptions", {}).get("0", {})
     st = stats(item, slot)
@@ -219,6 +223,8 @@ def record(item, raid, sources, tier=False):
         parts.append("setID = %d" % item["setId"])
         if any(s[0] == "crafted" for s in sources):
             parts.append("ownStats = true")
+    if turn_in:
+        parts.append("turnIn = true")
     parts.append("stats = { " + ", ".join("%s = %s" % (k, num(st[k])) for k in sorted(st)) + " }")
     srcs = []
     for s in sources:
@@ -285,6 +291,11 @@ def main(loot_path, db_path):
                     effects.append(item["id"])
             if src not in found[item["id"]][2]:
                 found[item["id"]][2].append(src)
+    for id, (drop, boss, raid_name) in TURN_INS.items():
+        if id in found or not any("quest" in s for s in by_id[id].get("sources") or []):
+            sys.exit("turn-in %d: a raid drop too, or no quest in db.json" % id)
+        found[id] = (by_id[id], RAIDS[raid_name], [("boss", boss, raid_name, drop + ", " + boss, "wowsims")])
+        counts[raid_name] += 1
     # Tier 1: where Wowhead lists a token under a boss, it must be the boss TOKEN_BOSS names.
     for raid_name, bosses in loot.items():
         for boss, items in bosses.items():
@@ -324,7 +335,7 @@ def main(loot_path, db_path):
             lines.append(record(*tier[id], tier=True))
             continue
         item, raid, sources = found[id]
-        lines.append(record(item, raid, sources))
+        lines.append(record(item, raid, sources, turn_in=id in TURN_INS))
     lines.append("}")
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

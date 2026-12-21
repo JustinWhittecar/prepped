@@ -9,6 +9,7 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 - 78 missing raid drops: everything from Ravus and Darlissa, Del'lynar Songwood, Sonya Darkhallow and Umbrinoth in the
   Barrow Deeps, plus some from Nythus, the Council of Thorns, the Wild King and Onyxia. Tier 1 gloves and legs now name
   their bosses.
+- The Head of Onyxia rewards (Dragonslayer's Signet, Onyxia Tooth Pendant, Onyxia Blood Talisman), under Onyxia's Lair.
 
 ## [0.18.2-beta] - 2026-12-21
 

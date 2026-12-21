@@ -15,9 +15,6 @@ ns.Excluded = {
   -- raid kill
   [18398] = "MC: Hydraxian quest needs Molten Core drops", -- Tidal Loop
   [18399] = "MC: Hydraxian quest needs Molten Core drops", -- Ocean's Breeze
-  [18403] = "Onyxia: head quest", -- Dragonslayer's Signet
-  [18404] = "Onyxia: head quest", -- Onyxia Tooth Pendant
-  [18406] = "Onyxia: head quest", -- Onyxia Blood Talisman
   [19019] = "MC: Thunderfury needs Molten Core drops", -- Thunderfury, Blessed Blade of the Windseeker
   [19366] = "BWL: Nefarian head quest", -- Master Dragonslayer's Orb
   [19383] = "BWL: Nefarian head quest", -- Master Dragonslayer's Medallion

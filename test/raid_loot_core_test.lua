@@ -55,6 +55,12 @@ T.eq("kilt: not unavailable", Core.unavailableItems()[KILT], nil)
 T.eq("kilt: db.json's stats", items[KILT] and items[KILT].stats.Strength, 18)
 T.eq("kilt's source", items[KILT] and ns.SlotPanel.sourcesText(items[KILT]), "Crafted: Leatherworking 300")
 T.eq("kilt: behind the profession filter too", Core.bisOptions(SPEC).tagged.profession[KILT], true)
+-- The Head of Onyxia's rewards: Onyxia's loot, named like a token's piece, though SimGear lists a quest.
+local PENDANT = 18404 -- Onyxia Tooth Pendant
+T.eq("pendant: raid loot", items[PENDANT] and items[PENDANT].raid, "onyxia")
+T.eq("pendant: not unavailable", Core.unavailableItems()[PENDANT], nil)
+T.eq("pendant's source", items[PENDANT] and ns.SlotPanel.sourcesText(items[PENDANT]), "Head of Onyxia, Onyxia")
+T.eq("pendant: SimGear's stats kept", items[PENDANT] and items[PENDANT].stats.Agility, 7)
 T.eq("a raid-reagent craft that isn't Tier 1 stays unavailable", Core.unavailableItems()[279250], true) -- Idol of Swiftness
 
 local function choice(inv, id)
