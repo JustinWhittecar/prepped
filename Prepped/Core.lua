@@ -829,7 +829,8 @@ Core.simFor = simFor
 -- Whether a spec has sim rankings for this class (any Pre-raid run), so its default weights choice is the sim.
 function Core.simmed(spec) return ns.Sim.has(ns.SimRankings, spec, classToken()) end
 
--- The switch a setup row offers for a spec (Sim.switch): "tank" for a simmed healer, else "aoe".
+-- The switch a setup row offers for a spec (Sim.switch): "tank" for a simmed healer ("none" if it has one profile), else
+-- "aoe".
 function Core.setupSwitch(spec) return ns.Sim.switch(ns.SimRankings, spec, classToken()) end
 
 -- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.

@@ -657,7 +657,7 @@ function UI.setupTable(parent, top)
     for _, e in ipairs(Core.equipmentSets()) do worn[e.name:lower()] = true end
     local y = top - 16
     local n = 0
-    local healers = 0 -- rows whose box is the tank healer switch, for the column's header
+    local healers, boxes = 0, 0 -- rows whose box is the tank healer switch, and with any box, for the column's header
     t.profiles = {}
     for i = 1, math.min(#setups, SETUP_MAX) do
       local st = setups[i]
@@ -688,11 +688,12 @@ function UI.setupTable(parent, top)
         r.aoe:SetChecked(st.aoe == true)
         r.aoe:SetScript("OnClick", function(self) st.aoe = self:GetChecked() and true or nil; Core.settingsChanged() end)
       end
-      r.aoe:Show()
+      if r.switch ~= "none" then boxes = boxes + 1 end
+      r.aoe:SetShown(r.switch ~= "none")
       r.name:Show(); r.spec:Show(); r.weights:Show()
       y = y - SETUP_ROW
     end
-    head.aoe:SetText(healers == 0 and "AoE" or healers == n and "Tank" or "AoE/Tank")
+    head.aoe:SetText(healers == 0 and "AoE" or healers == boxes and "Tank" or "AoE/Tank")
     -- The row for any other gear: the talent group's spec (chosen, or "detect") and its weights.
     local r = row(n + 1)
     r.place(y)
