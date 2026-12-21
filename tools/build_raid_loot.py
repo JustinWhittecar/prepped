@@ -131,11 +131,11 @@ DPS_KEY = {"INVTYPE_2HWEAPON": "TwoHandDps", "INVTYPE_WEAPON": "MainHandDps", "I
 # wowsims proto Stat index -> SimGear stats, each with the client rating per point (SimGear's Stats.RATING_PER_POINT:
 # one crit or hit rating line counts for melee and spells alike). Healing (4), spell damage (5), ranged attack power
 # (15) and bonus armor (28) are handled in stats(). Not in SimGear's stats, so left out: nature damage (10), spell
-# penetration (12), feral attack power (16), haste (19), armor penetration (20), resistances (32-36), health per 5 (39).
+# penetration (12), feral attack power (16), armor penetration (20), resistances (32-36), health per 5 (39).
 STAT = {0: (("Strength",), 1), 1: (("Agility",), 1), 2: (("Stamina",), 1), 3: (("Intellect",), 1),
         6: (("ArcanePower",), 1), 7: (("FirePower",), 1), 8: (("FrostPower",), 1), 9: (("HolyPower",), 1),
         11: (("ShadowPower",), 1), 13: (("Spirit",), 1), 14: (("AttackPower",), 1),
-        17: (("MeleeHit", "SpellHit"), 10), 18: (("MeleeCrit", "SpellCrit"), 14), 21: (("Expertise",), 1),
+        17: (("MeleeHit", "SpellHit"), 10), 18: (("MeleeCrit", "SpellCrit"), 14), 19: (("Haste",), 1), 21: (("Expertise",), 1),
         22: (("Defense",), 1), 23: (("Block",), 5), 24: (("BlockValue",), 1), 25: (("Dodge",), 12),
         26: (("Parry",), 15), 27: (("Armor",), 1), 31: (("Mp5",), 1)}
 

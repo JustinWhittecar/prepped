@@ -29,6 +29,16 @@ ignore:
   - art
   - docs
   - run_tests.sh
+  # wowsims/forever's item data (#271): not loaded yet, so not shipped yet.
+  - PreppedData_Druid
+  - PreppedData_Hunter
+  - PreppedData_Mage
+  - PreppedData_Paladin
+  - PreppedData_Priest
+  - PreppedData_Rogue
+  - PreppedData_Shaman
+  - PreppedData_Warlock
+  - PreppedData_Warrior
   - README.md
   - .pkgmeta
   - .gitignore
