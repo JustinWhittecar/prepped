@@ -242,100 +242,12 @@ local function applySets(bis, ranked, sets)
   recordSets(bis, sets, ids)
 end
 
--- Tier 0.5 packs: each hand-in quest rewards one pack of your choice (Wowhead Forever, quest 84170:
--- "You will be able to choose one of these rewards"), and SimGear's source note names the pack a
--- piece is in ("in the Unstoppable Gloves and Belt Set"). Returns the quest's name and the pack, or nil.
-function Bis.packOf(item)
-  for _, src in ipairs(type(item.sources) == "table" and item.sources or {}) do
-    local pack = src.type == "quest" and src.note and src.note:match("^in the (.+ Set)$")
-    if pack then return src.name, pack end
-  end
-end
-
--- One pack per quest: where the picks hold pieces of two packs of one quest, every pack of it is
--- tried, its slots refilled with that pack's piece or the best item from elsewhere, and the outfit
--- worth most (items plus set bonuses) is kept. Your picks (locked, not opts.simLocked) decide the
--- pack; two picks of yours from different packs stay as they are. Items you own all wear together.
-local function applyPacks(bis, ranked, opts)
-  if opts.owned then return end
-  local sets, ids = opts.sets, setIDs(opts.sets)
-  local function hard(slot) local b = bis[slot]; return b and b.locked and not (opts.simLocked and opts.simLocked[slot]) end
-  local quests = {}
-  for slot = 1, 18 do
-    local b = bis[slot]
-    local quest, pack
-    if b then quest, pack = Bis.packOf(b.item) end
-    if quest then
-      local q = quests[quest] or { packs = {}, n = 0, hard = {}, nHard = 0 }
-      quests[quest] = q
-      if not q.packs[pack] then q.packs[pack], q.n = true, q.n + 1 end
-      if hard(slot) and not q.hard[pack] then q.hard[pack], q.nHard = true, q.nHard + 1 end
-    end
-  end
-  local names = {}
-  -- Two packs of one quest, and not both your picks.
-  for quest, q in pairs(quests) do if q.n > 1 and q.nHard < 2 then names[#names + 1] = quest end end
-  table.sort(names)
-  for _, quest in ipairs(names) do
-    local q, tries = quests[quest], {}
-    for pack in pairs(q.hard) do tries[#tries + 1] = pack end
-    if #tries == 0 then
-      -- Every pack of the quest the candidates offer, not only the two in the picks.
-      local seen = {}
-      for _, list in pairs(ranked) do
-        for _, c in ipairs(list) do
-          local cq, cp = Bis.packOf(c.item)
-          if cq == quest and not seen[cp] then seen[cp], tries[#tries + 1] = true, cp end
-        end
-      end
-    end
-    table.sort(tries)
-    -- The slots to refill: each holds one of this quest's pieces and isn't your pick.
-    local open = {}
-    for _, list in pairs(ranked) do
-      local slot = #list.slots == 1 and list.slots[1]
-      local cur = slot and bis[slot]
-      if cur and Bis.packOf(cur.item) == quest and not hard(slot) then open[#open + 1] = { slot = slot, list = list } end
-    end
-    table.sort(open, function(x, y) return x.slot < y.slot end)
-    local bestPicks, bestValue
-    for _, pack in ipairs(tries) do
-      -- Per slot: this pack's best piece and the best item from elsewhere; every mix of the two is
-      -- weighed, since a set bonus can make the pack's weaker piece the better one.
-      local choices = {}
-      for i, o in ipairs(open) do
-        local mine, other
-        for _, c in ipairs(o.list) do
-          local cq, cp = Bis.packOf(c.item)
-          if cq == quest then
-            if cp == pack and not mine then mine = c end
-          elseif not other then other = c end
-          if mine and other then break end
-        end
-        choices[i] = { mine or false, other or false }
-      end
-      for mask = 0, 2 ^ #open - 1 do
-        local trial, m = {}, mask
-        for slot = 1, 18 do trial[slot] = bis[slot] end
-        for i, o in ipairs(open) do
-          trial[o.slot] = choices[i][m % 2 + 1] or nil
-          m = math.floor(m / 2)
-        end
-        local v = outfitValue(trial, sets, ids)
-        if not bestValue or v > bestValue + 1e-9 then bestPicks, bestValue = trial, v end
-      end
-    end
-    if bestPicks then for slot = 1, 18 do bis[slot] = bestPicks[slot] end end
-  end
-  recordSets(bis, sets, ids)
-end
-
 -- Hit caps (prepped-sim#48, HitCaps.lua): opts.hitCap, the spec's cap from its sim run. Item points count hit
 -- linearly, so per-slot picks stack it past the cap; this pass swaps single items (and the weapons) while the whole
 -- outfit gains: item points, every set's bonus and the cap's correction for the outfit's gear hit. Only swaps that
 -- change the outfit's hit are tried, and only while it is past the first breakpoint. Each round makes
 -- the one swap that gains most, so trading one big hit item beats two small trades. Your picks and the sim's slots
--- (locked) stay, their hit counted. A tier 0.5 piece never joins a second pack of its quest. Records
+-- (locked) stay, their hit counted. Records
 -- bis.hit = { gear, base, need, cap } (need: the cap the gear needs, caps[1] - base, in force for the weapons).
 local function applyHitCap(bis, ranked, weapons, opts)
   local hit = opts.hitCap
@@ -349,19 +261,6 @@ local function applyHitCap(bis, ranked, weapons, opts)
     local t = 0
     for slot = 1, 18 do t = t + h(b[slot]) end
     return t
-  end
-  -- The quest whose other pack a piece would join, if any (applyPacks' rule).
-  local function packClash(b, slot, c)
-    local quest, pack = Bis.packOf(c.item)
-    if not quest then return false end
-    for s = 1, 18 do
-      local o = s ~= slot and b[s]
-      if o then
-        local q, p = Bis.packOf(o.item)
-        if q == quest and p ~= pack then return true end
-      end
-    end
-    return false
   end
   local function free(slot) local b = bis[slot]; return not (b and b.locked) end
   -- The most a piece can add through set bonuses: every bonus of every set it is in.
@@ -432,7 +331,7 @@ local function applyHitCap(bis, ranked, weapons, opts)
             local clash = partner and (c.id == partner.id or (c.item.name and c.item.name == partner.item.name)
               or (group and opts.unique[partner.id] == group))
             -- Only an item that could gain: its own points, the hit it frees and its set bonuses at most.
-            if not (cur and c.id == cur.id) and not clash and not packClash(bis, slot, c)
+            if not (cur and c.id == cur.id) and not clash
               and (not cur or c.points + wHit * h(cur) + (slack[c.id] or 0) + 1e-9 >= cur.points) then
               try({ [slot] = c })
             end
@@ -563,8 +462,7 @@ end
 -- bonuses = {{count, points}}}}: bonuses in the spec's points), speeds and daggers ({[id] = ...}: SimGear's
 -- extras, for weapon speed, Bis.scored), mainDagger (the reason a non-dagger can't be the main hand, or nil:
 -- SimGear's Spec.mainDagger), score (function(id, item, offHand): an item's points from elsewhere, sim
--- rankings, in place of the weights), simLocked ({[inv] = true}: locked slots that are the sim's choice, not
--- yours, which the tier 0.5 pack rule may change), hitCap (the spec's hit cap from its sim run, HitCaps.lua: hit past
+-- rankings, in place of the weights), hitCap (the spec's hit cap from its sim run, HitCaps.lua: hit past
 -- it stops counting, applyHitCap; weights only, not with score).
 -- Returns {[inventory slot] = { id, item, points }}, plus sets = {[setID] = {count, points}}, and with hitCap
 -- hit = { gear, base, need, cap }.
@@ -600,7 +498,6 @@ function Bis.pick(opts)
   for inv, c in pairs(pinned) do if inv ~= 16 and inv ~= 17 then bis[inv] = c end end
   pickWeapons(bis, weapons, opts, pinned[16], pinned[17])
   applySets(bis, ranked, opts.sets)
-  applyPacks(bis, ranked, opts)
   -- Hit caps price weight points, so not with opts.score (sim rankings: their rows already race the cap).
   if opts.hitCap and not opts.score then
     applyHitCap(bis, ranked, weapons, opts)

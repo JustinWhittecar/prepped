@@ -39,8 +39,8 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
   weights until there's an AoE sim); a Holy or Discipline Priest's **Tank** box ranks gear for
   healing the tank.
 - **Tier 0.5 hand-ins**, every class and both factions: a tier 0.5 piece names the quest that gives
-  it, and its to-do lists the dungeon set pieces you still need to hand in. BiS takes one reward pack
-  per quest. The hand-in items get a tooltip line so they don't get vendored.
+  it, and its to-do lists the dungeon set pieces you still need to hand in. The hand-in items get a
+  tooltip line so they don't get vendored.
 - **A consumable plan** sized to your raid night length (3 hours by default). Buffs of the same stat
   don't stack, so you choose one per stat. Flask, food and weapon buffs are one choice each; a
   dual-wielder gets the weapon buff on both hands, Rogues get Instant and Deadly Poison. Winterspring
