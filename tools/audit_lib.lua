@@ -43,4 +43,38 @@ function A.flags(item)
   return out
 end
 
+-- The runs an audit makes: { class, faction, known (smoke.lua's PREPPED_KNOWN) }, both sides or one. Warriors, Rogues and
+-- Hunters train Dual Wield (674), and an Assassination rogue knows Mutilate (1329: daggers only). A Shaman has Dual Wield
+-- from talents alone, so Enhancement is run again with it: only (the spec that run is for) and label (its name there).
+local CLASSES = { "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior" }
+local KNOWN = { Hunter = "674", Rogue = "674,1329", Warrior = "674" }
+function A.passes(faction)
+  local out = {}
+  for _, side in ipairs(faction and { faction } or { "Alliance", "Horde" }) do
+    for _, class in ipairs(CLASSES) do out[#out + 1] = { class = class, faction = side, known = KNOWN[class] or "" } end
+    out[#out + 1] = { class = "Shaman", faction = side, known = "674", only = "ENHANCEMENT", label = "ENHANCEMENT dual wield" }
+  end
+  return out
+end
+
+-- An item's pickers: who["WARRIOR PROTECTION"] = { Alliance = true }. By class, since PROTECTION, HOLY and RESTORATION
+-- are two classes' specs each.
+function A.addPick(who, token, spec, faction)
+  local key = token .. " " .. spec
+  who[key] = who[key] or {}
+  who[key][faction] = true
+end
+
+-- The pickers in words, sorted; the side named where only one of the sides run picks the item.
+function A.pickText(who, sides)
+  local out = {}
+  for key, on in pairs(who) do
+    local n, side = 0, nil
+    for s in pairs(on) do n, side = n + 1, s end
+    out[#out + 1] = key .. (n < sides and (" (" .. side .. ")") or "")
+  end
+  table.sort(out)
+  return table.concat(out, ", ")
+end
+
 return A
