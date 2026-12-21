@@ -4,7 +4,7 @@
 --   python3 -I tools/build_items.py --report <db.json> --lua-out <dir> > /dev/null
 --   luajit tools/compare_bis.lua <dir> [Class]
 -- <dir> holds build_items.py's <Class>.lua files (PreppedDbItems). db.json is upstream's item database at the tag
--- prepped-sim pins: git -C <wowsims/forever> show v1.0.57:assets/database/db.json > db.json
+-- prepped-sim pins: git -C <wowsims/forever> show v1.0.111:assets/database/db.json > db.json
 -- Run from the repo root. Prints markdown: per spec, the slots whose BiS changes, the item that leaves and the one that
 -- takes its place, and why (missing upstream, unavailable from db.json's sources, scores differently, new upstream...).
 --
@@ -138,7 +138,8 @@ if arg[1] == "--class" then
     return score(p0, p1) .. "; " .. srcText(i1)
   end
 
-  realPrint(table.concat({ "#input", class, dbPath, dbCount, backupCount }, "\t"))
+  local snap = backup[token].snapshot or {}
+  realPrint(table.concat({ "#input", class, dbPath, dbCount, backupCount, tostring(snap.simgearVersion) }, "\t"))
   for _, spec in ipairs(ns.Spec.specsOf(token)) do
     local b, a = before[spec] or {}, after[spec] or {}
     local changed = 0
@@ -184,7 +185,7 @@ if only then classes = { only } end
 for _, class in ipairs(classes) do loadDb(dir, class) end -- fail before any child runs
 
 print("# Weights BiS: PreppedBackup against db.json items (Phase 0, #271)\n")
-print("SimGear 0.20.0 weights (the snapshot's) both sides; every filter off; weights only, hit caps on; Alliance level 60.\n")
+print("SimGear's weights (the snapshot's) both sides; every filter off; weights only, hit caps on; Alliance level 60.\n")
 local summary = {}
 local status = 0
 for _, class in ipairs(classes) do
@@ -205,7 +206,7 @@ for _, class in ipairs(classes) do
     status = 1
     print("FAILED to run: " .. table.concat(other, " / ") .. "\n")
   else
-    print(string.format("- db items: `%s` (%s items); backup: `PreppedBackup_%s/Data.lua` (%s items)\n", inputs[3], inputs[4], class, inputs[5]))
+    print(string.format("- db items: `%s` (%s items); backup: `PreppedBackup_%s/Data.lua` (%s items, SimGear %s)\n", inputs[3], inputs[4], class, inputs[5], inputs[6]))
     for _, s in ipairs(specs) do
       print(string.format("**%s**: %d slot%s change%s", s.spec, s.n, s.n == 1 and "" or "s", s.n == 1 and "s" or ""))
       summary[#summary + 1] = { class = class, spec = s.spec, n = s.n }

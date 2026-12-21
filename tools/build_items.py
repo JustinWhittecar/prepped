@@ -16,10 +16,10 @@ and epic items db.json gives no source, and the harvested Forever items (data/Fo
   --lua-out DIR             also writes DIR/<Class>.lua: the class's db.json items in SimGear's item shape
                             (PreppedDbItems = { [id] = record }), for tools/compare_bis.lua. Refused inside the repo.
 
-The inputs, at the wowsims/forever tag prepped-sim pins (v1.0.57 at the time of writing):
-  git -C <wowsims/forever> show v1.0.57:assets/database/db.json > db.json
-  git -C <wowsims/forever> show v1.0.57:assets/database/leftover_db.json > leftover_db.json
-  git -C <wowsims/forever> show v1.0.57:assets/database/item_first_seen.json > item_first_seen.json
+The inputs, at the wowsims/forever tag prepped-sim pins (v1.0.111 on 2026-12-21; prepped-sim's UPSTREAM_TAG):
+  git -C <wowsims/forever> show v1.0.111:assets/database/db.json > db.json
+  git -C <wowsims/forever> show v1.0.111:assets/database/leftover_db.json > leftover_db.json
+  git -C <wowsims/forever> show v1.0.111:assets/database/item_first_seen.json > item_first_seen.json
 Every input is printed with its row count, and a missing or empty one stops the run (exit 1).
 
 The item shape and stat mapping are tools/build_raid_loot.py's (loaded from beside this file). A db.json candidate is
