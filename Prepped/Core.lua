@@ -804,6 +804,14 @@ local function setupWeigher(spec, set)
 end
 Core.setupWeigher = setupWeigher
 
+-- Whether an item is worth its stats alone to a weight set (Sim.estimates' plain): nothing simmed or hand-set for it, no
+-- set it belongs to.
+local function plainFor(set, items)
+  local inSet, fx = {}, set.ws.effects or {}
+  for _, s in pairs(Core.data().sets or {}) do for _, id in ipairs(s.items or {}) do inSet[id] = true end end
+  return function(id) return not fx[id] and not inSet[id] and not (items[id] and items[id].setID) end
+end
+
 -- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
 -- point, for items the sim didn't rank) }, or nil without them. With a near tie in force (it is in BiS),
 -- also near (Sim.near's alternative) and best (the filter case's best set), for Sim.versus.
@@ -816,12 +824,15 @@ local function simFor(spec, set)
       if not items[id] then return nil end
       return weigh(id, nil, inv == 17)
     end, setupWeigher(spec, set)) }
-    set.simInfo.anchors = ns.Sim.anchors(set.sim, function(id) return weigh(id) end)
+    local byID = function(id) return weigh(id) end
+    set.simInfo.anchors = ns.Sim.anchors(set.sim, byID)
+    set.simInfo.estimates = ns.Sim.estimates(set.sim, set.simInfo.perPoint, byID,
+      function(id) return items[id] and items[id].stats end, plainFor(set, items))
   end
   local near, case = nearFor(set)
   if not near then return set.simInfo end
-  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, anchors = set.simInfo.anchors, near = near,
-    best = case.best }
+  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, anchors = set.simInfo.anchors, estimates = set.simInfo.estimates,
+    near = near, best = case.best }
 end
 Core.simFor = simFor
 

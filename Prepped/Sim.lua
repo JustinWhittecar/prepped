@@ -477,7 +477,7 @@ end
 
 -- What an estimate is measured from in a tank's or healer's run, whose rows rank whole items: per slot, its raced items
 -- as { points, delta (0 for a tie) }. weigh(id): weight points, nil for an unknown item. Not the hands (a two-hander's
--- points and a one-hander's don't compare), and nil for a DPS run, whose rows are the items weights score badly.
+-- points and a one-hander's don't compare), and nil for a DPS run (Sim.estimates).
 function Sim.anchors(run, weigh)
   if not (run and (run.role == "tank" or run.role == "healer")) then return nil end
   local out = {}
@@ -491,6 +491,56 @@ function Sim.anchors(run, weigh)
     end
   end
   return out
+end
+
+-- What an estimate is measured from in a DPS run: per armor or jewelry slot, { base, rows }. The best set's item can be
+-- worth more than its points (it completes a set, or carries a proc), so the slot's plain rows say what points are worth
+-- there: an item's difference from the best set is base + its points x perPoint, base the average over those rows (nil
+-- under MIN_PLAIN of them: measured from the best item, as before). rows: every raced item, for held below.
+-- weigh(id): weight points; stats(id): its stats, nil for an unknown item; plain(id): its worth is its stats alone (no
+-- simmed or hand-set effect, no set). nil for a tank's or healer's run (Sim.anchors).
+local MIN_PLAIN = 3
+function Sim.estimates(run, perPoint, weigh, stats, plain)
+  if not (run and perPoint) or run.role == "tank" or run.role == "healer" then return nil end
+  local out = { weigh = weigh, stats = stats }
+  for inv, rows in pairs(run.slots or {}) do
+    if inv < 16 and inv ~= 13 then
+      local e, sum, n = { rows = {} }, 0, 0
+      for _, r in ipairs(rows) do
+        local p, st = weigh(r[1]), stats(r[1])
+        if p and st then
+          e.rows[#e.rows + 1] = { id = r[1], points = p, stats = st }
+          if plain(r[1]) then sum, n = sum + (r[3] and 0 or r[2]) - p * perPoint, n + 1 end
+        end
+      end
+      if n >= MIN_PLAIN then e.base = sum / n end
+      out[inv] = e
+    end
+  end
+  return out
+end
+
+-- The lowest of the raced items an unraced one beats in no stat, each as Sim.versus puts it against the target's row b:
+-- the item can't be worth more. nil without one, or when item.points aren't its stats' on file (another suffix roll).
+local function held(sim, e, inv, item, b)
+  local mine = sim.estimates.stats(item.id)
+  local own = mine and next(mine) and sim.estimates.weigh(item.id)
+  if not own or math.abs(own - item.points) > 1e-6 then return nil end
+  local low
+  for _, r in ipairs(e.rows) do
+    if r.points >= item.points then
+      local under = true
+      for k, v in pairs(mine) do
+        if type(v) == "number" and v > (r.stats[k] or 0) then under = false; break end
+      end
+      if under then
+        local a = Sim.row(sim.run, inv, r.id)
+        local d = a.tie and (b.delta == 0 or b.tie) and 0 or a.delta - b.delta
+        if not low or d < low then low = d end
+      end
+    end
+  end
+  return low
 end
 
 -- An unraced item's estimated difference from the best set: the lowest its weight points give it from any raced item
@@ -530,6 +580,12 @@ function Sim.versus(sim, inv, item, target)
   if b and not a then
     local low = anchored(sim, inv, item.points)
     if low then diff = math.min(diff, low - (b.tie and 0 or b.delta)) end
+    local e = sim.estimates and sim.estimates[LIST[inv] or inv]
+    if e then
+      if e.base then diff = e.base + item.points * sim.perPoint - (b.tie and 0 or b.delta) end
+      local top = held(sim, e, inv, item, b)
+      if top and top <= 0 and diff >= top then return { diff = top, estimated = true, capped = true } end
+    end
   end
   -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
   -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS), nor as good as one

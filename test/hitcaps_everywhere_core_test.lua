@@ -120,7 +120,13 @@ T.eq("sim tooltip: estimated", simCap.estimated, true)
 local set = Core.weightSetFor(SPEC)
 local weigh, sim = Core.weigher(SPEC, set), Core.simFor(SPEC, set)
 local target = Core.specContext(SPEC).bisIDs[unranked.inv]
-T.near("sim tooltip: the estimate reads the weigher's points", simCap.diff, (weigh(unranked.id) - weigh(target)) * sim.perPoint, 1e-6)
+-- The slot's plain rows measure it (Sim.estimates); from the best item where there are too few.
+local function estimate()
+  local e, b = sim.estimates[unranked.inv == 12 and 11 or unranked.inv], ns.Sim.row(run, unranked.inv, target)
+  if not (e and e.base) then return (weigh(unranked.id) - weigh(target)) * sim.perPoint end
+  return e.base + weigh(unranked.id) * sim.perPoint - (b.tie and 0 or b.delta)
+end
+T.near("sim tooltip: the estimate reads the weigher's points", simCap.diff, estimate(), 1e-6)
 
 -- The slot panel's estimate for a worn item the sim didn't rank reads the same points.
 worn = { [unranked.inv] = unranked.id }
@@ -128,8 +134,7 @@ v = view(nil, FURY_HIT)
 for _, rr in ipairs(ns.SlotPanel.build(v).rows) do if rr.inv == unranked.inv then row3 = rr end end
 set = Core.weightSetFor(SPEC)
 weigh, sim = Core.weigher(SPEC, set), Core.simFor(SPEC, set)
-T.near("slot panel: the sim estimate reads the weigher's points", row3.simDiff,
-  (weigh(unranked.id) - weigh(v.slotData.bis[unranked.inv].id)) * sim.perPoint, 1e-6)
+T.near("slot panel: the sim estimate reads the weigher's points", row3.simDiff, estimate(), 1e-6)
 
 -- With the sim's rankings, wearing the sim's best set (10% melee hit, past 8%) is still full gear marks: BiS loses the
 -- same hit.
