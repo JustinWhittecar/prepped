@@ -883,6 +883,8 @@ function Core.pickChoices(spec, inv, n)
   -- With sim rankings: ordered by the sim, each with its difference from Prepped's BiS as the slot panel words it.
   local sim, weigh = simFor(spec, set), weigher(spec, set)
   if sim then opts.score = simScore(spec, set) end
+  -- Relics often all tie (the sim sees no difference): the BiS first among them (#251).
+  if sim and auto and auto.item.slot == "INVTYPE_RELIC" then opts.prefer = { [auto.id] = true } end
   local cands = ns.Bis.candidates(opts, inv)
   -- Weights with a hit cap (prepped-sim#48): each item's hit on top of the rest of Prepped's BiS's, as the tooltip's
   -- "% of BiS" prices it, and ordered by that.

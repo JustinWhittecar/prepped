@@ -180,7 +180,7 @@ local function simLine(who, r, arrow, wornText)
     if words then notes[#notes + 1] = words end
     if r.estimated then notes[#notes + 1] = "estimated from weights" end
     local share = S.shareText(r.diff, r.ref, r.estimated)
-    s = s .. (share and (share .. " of BiS") or (r.diff < 0 and "below BiS" or "above BiS"))
+    s = s .. (share and (share .. " of BiS") or S.sideText(r.diff, r.estimated))
     if #notes > 0 then s = s .. " (" .. table.concat(notes, ", ") .. ")" end
   end
   if r.worn then
