@@ -157,7 +157,7 @@ T.eq("no raid case in the run: the set says why", Core.weightSetFor(SPEC).simMis
 
 -- BiS is cached by the ticked filters, the raids included: ticking one without a full refresh still changes it.
 f.onyxia, f.barrow, f.hyjal, f.darkmoon, f.profession = nil, nil, nil, nil, nil
-ns.cdb.weights[SPEC] = "mythicsim" -- weights only, so the sim's best set doesn't hold the slots
+ns.cdb.weights[SPEC] = "custom" -- weights only, so the sim's best set doesn't hold the slots
 Core.settingsChanged()
 local before = Core.bisReport(SPEC).slots[16]
 T.eq("weights, no raid: no raid weapon", before and items[before.id].raid, nil)

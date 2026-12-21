@@ -3,7 +3,7 @@
 -- talent group and talents, instance, PREPPED_BACKUP data modes); what happens to them is this file's M_* knobs:
 --   M_CLASS (Druid...)  M_SPEC (auto | talents | <SPEC>: chosen for the active group)
 --   M_GEAR (naked | partial: every other BiS slot | bis | bisfull: BiS, BiS enchants and the planned consumables)
---   M_FILTERS (none | all: every "Obtainable" filter on)  M_WEIGHTS (<preset> | custom | custom-anchor0)
+--   M_FILTERS (none | all: every "Obtainable" filter on)  M_WEIGHTS (custom | custom-anchor0)
 --   M_SCRIPT (levelup: ding one level | swapgroup: swap talent group mid-session)
 -- Prints "RESULT\t<combo>\t<k=v ...>" (always with ran=1 when it got through) and one "ISSUE\t<combo>\t<kind>\t<detail>"
 -- per problem found. Run from the repo root.
@@ -63,7 +63,7 @@ local function runTimers()
 end
 if filterMode == "all" then for _, k in ipairs({ "reputation", "profession", "pvp", "darkmoon", "juju", "nexus" }) do ns.cdb.filters[k] = true end end
 if filterMode == "all" then ns.Core.settingsChanged() runTimers() end
--- M_WEIGHTS: <preset id> | custom (SimGear's in AP) | custom-zero (every stat typed 0) | custom-anchor0 (anchor stat 0)
+-- M_WEIGHTS: custom (SimGear's in AP) | custom-zero (every stat typed 0) | custom-anchor0 (anchor stat 0)
 local wmode = E("M_WEIGHTS", "")
 if wmode ~= "" and forced then
   ns.cdb.weights[forced] = wmode:match("^custom") and "custom" or wmode

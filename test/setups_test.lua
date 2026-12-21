@@ -3,12 +3,12 @@ local ns = T.load({}, "Setups.lua")
 local S = ns.Setups
 
 -- A setup ties an equipment set (by name) to a spec and a weight choice: a feral druid's MEOW (cat),
--- RAWRBEAR (bear, SimGear's survival weights) and RAWRTHREAT (bear, MythicSim's threat weights).
+-- RAWRBEAR (bear, the default weights) and RAWRTHREAT (bear, Custom threat weights).
 local function list()
   return {
     { name = "MEOW", spec = "FERAL_CAT" },
     { name = "RAWRBEAR", spec = "FERAL_BEAR" },
-    { name = "RAWRTHREAT", spec = "FERAL_BEAR", weights = "mythicsim" },
+    { name = "RAWRTHREAT", spec = "FERAL_BEAR", weights = "custom" },
   }
 end
 
@@ -57,11 +57,11 @@ local function parseSpec(word)
   local m = { cat = "FERAL_CAT", bear = "FERAL_BEAR" }
   return m[word:lower()]
 end
-local function weightIds(spec) return { simgear = true, mythicsim = true, sixtysim = true, custom = true } end
-local p = S.parse("RAWRTHREAT bear mythicsim", parseSpec, weightIds)
+local function weightIds(spec) return { simgear = true, custom = true } end
+local p = S.parse("RAWRTHREAT bear custom", parseSpec, weightIds)
 T.eq("name", p.name, "RAWRTHREAT")
 T.eq("spec", p.spec, "FERAL_BEAR")
-T.eq("weights", p.weights, "mythicsim")
+T.eq("weights", p.weights, "custom")
 p = S.parse("Big Cat Gear cat", parseSpec, weightIds)
 T.eq("name with spaces", p.name, "Big Cat Gear")
 T.eq("no weights -> the spec's own choice", p.weights, nil)
@@ -75,13 +75,13 @@ T.eq("no name", S.parse("bear", parseSpec, weightIds), nil)
 -- Adding: a new setup gets the next free id (picks and the like are stored under it, so it never
 -- changes); adding a name that exists (any case) updates that setup and keeps its id.
 local l = list()
-S.migrate(l, function(spec) return spec == "FERAL_CAT" and "sixtysim" or "simgear" end)
+S.migrate(l, function(spec) return spec == "FERAL_CAT" and "custom" or "simgear" end)
 T.eq("migrate gives ids", l[1].id .. "," .. l[2].id .. "," .. l[3].id, "1,2,3")
-T.eq("migrate fills the spec's choice", l[1].weights, "sixtysim")
-T.eq("migrate keeps named weights", l[3].weights, "mythicsim")
-local again = S.add(l, { name = "rawrthreat", spec = "FERAL_BEAR", weights = "sixtysim" })
+T.eq("migrate fills the spec's choice", l[1].weights, "custom")
+T.eq("migrate keeps named weights", l[3].weights, "custom")
+local again = S.add(l, { name = "rawrthreat", spec = "FERAL_BEAR", weights = "simgear" })
 T.eq("existing name updated, not added", #l, 3)
-T.eq("updated weights", l[3].weights, "sixtysim")
+T.eq("updated weights", l[3].weights, "simgear")
 T.eq("kept its id", again.id, 3)
 local pew = S.add(l, { name = "PEW", spec = "BALANCE", weights = "simgear" })
 T.eq("added", #l, 4)

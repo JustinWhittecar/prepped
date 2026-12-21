@@ -51,8 +51,8 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
   default) or everywhere.
 - **Attunement blockers**: a `Blocked:` line for Onyxia while you lack the Drakefire Amulet, with
   progress through the quest chain for your faction.
-- **Stat weights per spec**: the sim rankings where a sim exists, else SimGear's simmed weights; the
-  MythicSim or Sixtysim preset (Feral); or your own. Choosing other weights sets the sim aside for
+- **Stat weights per spec**: the sim rankings where a sim exists, else SimGear's simmed
+  weights; or your own. Choosing other weights sets the sim aside for
   that spec or setup.
 - **Spec detection** from talents for each talent group, with a manual override.
 - **Below level 60** Prepped plans your pre-raid BiS instead of scoring readiness (see "Below level
@@ -103,7 +103,7 @@ tabs; the window opens on the one you used last.
 | `/prep weights` | Show the stat weights in use |
 | `/prep weights <stat> <value>` | Set one weight in your Custom set and switch to it (`/prep weights simgear` switches back) |
 | `/prep setup` | List your setups: equipment sets that each score as a spec with its own weights and picks. A setup with AoE ticked reads `AoE (weights, no sim yet)` while its spec has no AoE sim. The options window's Gear tab does the same |
-| `/prep setup <equipment set> <spec> [weights]` | Add or change a setup, e.g. `/prep setup RAWRTHREAT bear mythicsim`. While that set is worn, Prepped scores that spec and weights with that setup's own slot and consumable picks. The set you last equipped from the equipment manager (or `/equipset`) is the one scored, even with a piece swapped by hand; before you've equipped one, the set with the most pieces on counts; item tooltips show your other setups too, each against its own equipment set. A new setup starts from a copy of the spec's weights and picks. `/prep setup remove <equipment set>` removes one |
+| `/prep setup <equipment set> <spec> [weights]` | Add or change a setup, e.g. `/prep setup RAWRTHREAT bear custom`. While that set is worn, Prepped scores that spec and weights with that setup's own slot and consumable picks. The set you last equipped from the equipment manager (or `/equipset`) is the one scored, even with a piece swapped by hand; before you've equipped one, the set with the most pieces on counts; item tooltips show your other setups too, each against its own equipment set. A new setup starts from a copy of the spec's weights and picks. `/prep setup remove <equipment set>` removes one |
 | `/prep pick` | List your picks: slots where you chose your own target instead of Prepped's BiS |
 | `/prep pick <slot> <item link>` or `/prep pick <slot> auto` | Make an item your target for a slot (say a cheaper BoE), or go back to Prepped's BiS. Slots: head neck shoulder back chest wrist hands waist legs feet ring1 ring2 trinket1 trinket2 mainhand offhand ranged. Right-clicking a row in the slot panel does the same from a menu |
 | `/prep equip` | Put on the best gear in your bags for the spec Prepped is scoring (the Equip best button under the slot panel does the same). Bind-on-equip items stay in your bags; out of combat and from level 60 only |
@@ -196,10 +196,8 @@ Prepped is free software under the **GNU GPL, version 3 or later** (see `LICENSE
   code is copied unmodified into `Prepped/vendor/SimGear/` under the **MIT licence**. See the
   `LICENSE` and `README` files there. SimGear's item data is derived from cMaNGOS and is GPL-3.0-or-later.
 - **[MythicSim](https://mythicsim.com/wow-forever/)**: SimGear's stat weights and set bonus values
-  come from MythicSim sims. The "MythicSim" weight preset is converted from its level-60 feral
-  stat-priority pages, and the hand-set effect values in `data/Overrides.lua` are calibrated to them.
-- **[Sixtysim](https://sixtysim.com/)** (WoWSims Forever): the "Sixtysim" weight preset is converted
-  from its level-60 feral stat pages.
+  come from MythicSim sims. The hand-set effect values in `data/Overrides.lua` are calibrated to
+  its level-60 feral stat-priority pages.
 - **[cMaNGOS classic-db](https://github.com/cmangos/classic-db)** (GPL-3.0), commit `ec4f596146`:
   the reputation, profession and Darkmoon Faire lists (`data/Lists.lua`), the attunement quest chains
   and the excluded-item review.

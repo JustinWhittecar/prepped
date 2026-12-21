@@ -147,7 +147,7 @@ Sim.METRICS = {
     legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in DPS from the sim with the rest of the "
       .. "best set equipped, where the BiS counts as its weight points at the sim's DPS per point; the slot's details "
       .. "give the DPS difference. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, "
-      .. "estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
+      .. "estimated from stat weights. Readiness gain (green) is in weight points, as Prep % is.",
   },
   hps = {
     unit = "HPS", field = "hps", relative = false, legend = "% of BiS",
@@ -156,7 +156,7 @@ Sim.METRICS = {
       .. "points at the sim's HPS per point; the slot's details give the HPS difference. The sim heals the demand "
       .. "measured from UBRS boss kills: a model of healing against measured demand, not a full healing sim. Sets that "
       .. "last the fight on mana and heal the whole demand rank by how much more they could heal. ≈ BiS: within the "
-      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness "
+      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat weights. Readiness "
       .. "gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       return tostring(run.encounter) .. " vs " .. tostring(run.demand) .. ". Model: healing against measured demand, "
@@ -171,8 +171,8 @@ Sim.METRICS = {
       .. "best set on, tanking a boss built from UBRS boss kills, where the BiS counts as its weight points at the sim's "
       .. "TMI per point (TMI: a measure of the damage spikes a tank takes, net of healing; lower is better). 70% means "
       .. "30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS in those kills isn't "
-      .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from "
-      .. "SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
+      .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat "
+      .. "weights. Readiness gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (UBRS boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
@@ -734,7 +734,7 @@ function Sim.score(sim, best, weigh)
 end
 
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
--- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
+-- player chose Custom over the sim. side: the player's faction; a run ranked for the other one (its
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
 -- missing: "aoe" when an AoE setup found no AoE run to read (#88), "raid" when a raid is ticked and the run has no
 -- raid case (Sim.case: data from before them), so it says why it's on weights.

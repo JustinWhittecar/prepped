@@ -494,9 +494,9 @@ local function weightSet(spec, choice, pkey)
     ws.weights = epWeights
     ws.source = { kind = "ep", name = "wowsims/forever " .. ep.upstream, maxLevel = raw.source.maxLevel, from = raw.source }
   end
-  -- Weights the player chose (a preset or Custom, in AP units) replace the default ones, scaled to SimGear's
-  -- points so its simmed trinkets and set bonuses keep their worth (data/Weights.lua).
-  local chosen = ns.Weights.resolve(choice, spec, ns.WeightPresets, { [spec] = ns.cdb.customWeights[pkey] }, base)
+  -- Weights the player typed (Custom, in AP units) replace the default ones, scaled to SimGear's
+  -- points so its simmed trinkets and set bonuses keep their worth.
+  local chosen = ns.Weights.resolve(choice, ns.cdb.customWeights[pkey], base)
   if chosen then
     ws.weights = ns.Weights.scaled(chosen.weights, raw.weights or {})
     ws.source = { kind = "chosen", name = chosen.name, maxLevel = raw.source.maxLevel, from = raw.source }
@@ -506,7 +506,7 @@ local function weightSet(spec, choice, pkey)
   local area = ns.Effects.area(ns.AreaEffects, spec, aoe and ns.AREA_TARGETS or 1, ns.AREA_AP)
   ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
     function(stats) return ns.Score.value(stats, ws) end)
-  -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; a preset or Custom
+  -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; Custom
   -- sets them aside. An AoE setup reads the AoE run, a healer its profile's; a run naming another class, none.
   -- A raid ticked and a run with no raid case (Sim.case: none, data from before them) ranks by weights, as a spec with
   -- no run does.

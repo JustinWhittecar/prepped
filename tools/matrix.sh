@@ -68,14 +68,13 @@ done
 for fac in Alliance Horde; do
   for g in naked bisfull; do add "M_CLASS=Shaman PREPPED_FACTION=$fac PREPPED_KNOWN=674 M_SPEC=ENHANCEMENT M_GEAR=$g"; done
 done
-# Every "Obtainable" filter on; Custom weights (SimGear's, and the anchor stat typed 0); the feral presets.
+# Every "Obtainable" filter on; Custom weights (SimGear's, and the anchor stat typed 0).
 for line in "${SPECS[@]}"; do
   read -r class specs <<<"$line"
   first=${specs%% *}
   add "M_CLASS=$class PREPPED_FACTION=Horde M_SPEC=$first M_GEAR=bisfull M_FILTERS=all"
   for w in custom custom-anchor0; do add "M_CLASS=$class M_SPEC=$first M_GEAR=bisfull M_WEIGHTS=$w"; done
 done
-for s in FERAL_CAT FERAL_BEAR; do for w in mythicsim sixtysim; do add "M_CLASS=Druid M_SPEC=$s M_GEAR=bisfull M_WEIGHTS=$w"; done; done
 
 planned=$(wc -l <"$PLAN")
 echo "player matrix: $planned combinations, test data ${PREPPED_TEST_DATA:-simgear}, $(nproc) at a time"

@@ -8,7 +8,7 @@ local SavedVars = {}
 ns.SavedVars = SavedVars
 
 -- The shape this version saves. Unversioned data (before 0.14) counts as 0.
-SavedVars.SCHEMA = 2
+SavedVars.SCHEMA = 3
 
 SavedVars.DB_DEFAULTS = { showTracker = true, scale = 1, buffBar = "instances", tooltip = true }
 SavedVars.CHAR_DEFAULTS = { collapsed = true, raidHours = 3, trackConsumables = true }
@@ -117,7 +117,7 @@ local CHAR_RULES = {
   groupSpec = mapOf("number", is("string")),     -- talent group -> SimGear spec, chosen or confirmed
   filters = mapOf("string", is("boolean")),      -- [filter] = true: left out (Jujus by default)
   consumables = mapOf("string", mapOf("string", isAny({ number = true, string = true }))), -- [profile][slot] = item ID, "class:<id>" or "none"
-  weights = mapOf("string", is("string")),       -- [spec] = a preset id or "custom" (nil: SimGear's)
+  weights = mapOf("string", is("string")),       -- [spec] = "custom" (nil: the default)
   customWeights = mapOf("string", mapOf("string", is("number"))), -- [profile] = { [stat] = AP units }
   picks = mapOf("string", mapOf("number", is("number"))),         -- [profile][inventory slot] = item ID
   setups = setupList,                            -- { id, name = equipment set, spec, weights, aoe }
@@ -144,8 +144,6 @@ SavedVars.STEPS = {
     db.buffsDungeon = nil -- the old dungeon check: 5-player dungeons now follow the buff bar setting
     -- Jujus were forced out as "unconfirmed" (0.1 to 0.6); now the "juju" filter, ticked by default.
     if cdb.filters then cdb.filters.unconfirmed = nil end
-    -- Weight choices renamed since (raidready -> mythicsim, 0.5).
-    for spec, choice in pairs(cdb.weights or {}) do cdb.weights[spec] = ns.Weights.migrate(choice) end
     -- Setups saved before ids, or before each carried its weights.
     if cdb.setups then
       ns.Setups.migrate(cdb.setups, function(spec) return cdb.weights and cdb.weights[spec] or "simgear" end)
@@ -159,6 +157,11 @@ SavedVars.STEPS = {
     if (cdb.schema or 0) >= 2 then return end
     cdb.filters = cdb.filters or {}
     if cdb.filters.pvp == nil then cdb.filters.pvp = false end
+  end,
+  -- 3: the MythicSim and Sixtysim weight presets are gone (#271): what used one is on the default. Custom stays.
+  function(_, cdb)
+    for spec, choice in pairs(cdb.weights or {}) do if choice ~= "custom" then cdb.weights[spec] = nil end end
+    for _, st in ipairs(cdb.setups or {}) do if st.weights ~= "custom" then st.weights = "simgear" end end
   end,
 }
 

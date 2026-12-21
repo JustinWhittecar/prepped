@@ -257,7 +257,7 @@ if arg[4] then
     for _, s in ipairs(ns.Spec.specsOf(token)) do if s ~= arg[4] then ns.cdb.groupSpec[1] = s break end end
   end
 end
--- PREPPED_WEIGHTS=<choice> (mythicsim, sixtysim, custom...): score the spec in arg 4 with those weights.
+-- PREPPED_WEIGHTS=custom: score the spec in arg 4 with those weights.
 if os.getenv("PREPPED_WEIGHTS") and arg[4] then ns.cdb.weights[arg[4]] = os.getenv("PREPPED_WEIGHTS") end
 fire("PLAYER_ENTERING_WORLD")
 runTimers()

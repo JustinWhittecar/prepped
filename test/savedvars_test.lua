@@ -39,7 +39,7 @@ do
   T.eq("0.1: unconfirmed filter gone", cdb.filters.unconfirmed, nil)
   T.eq("0.1: Jujus left out by default", cdb.filters.juju, true)
   T.eq("0.1: PvP filter kept", cdb.filters.pvp, true)
-  T.eq("0.1: raidready weights now mythicsim", cdb.weights.FERAL_CAT, "mythicsim")
+  T.eq("0.1: the old preset gone: the default", cdb.weights.FERAL_CAT, nil)
   T.eq("0.1: Raid Ready import flag gone", cdb.importedRaidReady, nil)
   T.eq("0.1: raid hours kept", cdb.raidHours, 4)
   T.eq("0.1: tracker open kept", cdb.collapsed, false)
@@ -69,7 +69,7 @@ do
   T.eq("0.5: Jujus left out", cdb.filters.juju, true)
   T.eq("0.5: reputation filter kept", cdb.filters.reputation, true)
   T.eq("0.5: PvP filter never touched stays off", cdb.filters.pvp, false)
-  T.eq("0.5: mythicsim kept", cdb.weights.FERAL_CAT, "mythicsim")
+  T.eq("0.5: mythicsim gone: the default", cdb.weights.FERAL_CAT, nil)
   T.eq("0.5: custom kept", cdb.weights.FERAL_BEAR, "custom")
   T.eq("0.5: custom weights kept", cdb.customWeights.FERAL_BEAR.Stamina, 2)
   T.eq("0.5: pick kept", cdb.picks.FERAL_CAT[16], 943)
@@ -82,7 +82,7 @@ do
   T.eq("setups: second id", cdb.setups[2].id, 2)
   T.eq("setups: lastId", cdb.setups.lastId, 2)
   T.eq("setups: cat weights from its spec", cdb.setups[1].weights, "simgear")
-  T.eq("setups: bear weights from its spec, renamed", cdb.setups[2].weights, "mythicsim")
+  T.eq("setups: bear weights from its spec, the preset gone", cdb.setups[2].weights, "simgear")
 end
 
 -- 0.11: today's shape. Unticked Jujus stay unticked; setups, picks, harvest and vendors as they were.
@@ -111,7 +111,7 @@ do
   local db2, cdb2, notes = SV.load(db, cdb)
   T.eq("reload: same table", db2, db)
   T.eq("reload: buff bar kept", db2.buffBar, "always")
-  T.eq("reload: weights", cdb2.weights.FERAL_CAT, "mythicsim")
+  T.eq("reload: weights", cdb2.weights.FERAL_CAT, nil)
   T.eq("reload: nothing reset", #notes, 0)
 end
 
@@ -119,7 +119,22 @@ end
 do
   local _, cdb = SV.load({ schema = SV.SCHEMA, buffBar = "always" }, { filters = { unconfirmed = true }, weights = { FERAL_CAT = "raidready" } })
   T.eq("char behind account: unconfirmed gone", cdb.filters.unconfirmed, nil)
-  T.eq("char behind account: weights renamed", cdb.weights.FERAL_CAT, "mythicsim")
+  T.eq("char behind account: the preset gone", cdb.weights.FERAL_CAT, nil)
+end
+
+-- 3: the MythicSim and Sixtysim presets are gone (#271). Choices of them move to the default; Custom weights stay as typed.
+do
+  local _, cdb = SV.load({ schema = 2 }, { schema = 2, weights = { FERAL_CAT = "sixtysim", FERAL_BEAR = "custom" },
+    customWeights = { FERAL_BEAR = { AttackPower = 1, Agility = 1.43 } },
+    setups = { lastId = 3, { id = 1, name = "A", spec = "FERAL_BEAR", weights = "mythicsim", aoe = true },
+      { id = 2, name = "B", spec = "FERAL_BEAR", weights = "custom" }, { id = 3, name = "C", spec = "FERAL_CAT", weights = "simgear" } } })
+  T.eq("presets gone: spec on the default", cdb.weights.FERAL_CAT, nil)
+  T.eq("presets gone: Custom choice kept", cdb.weights.FERAL_BEAR, "custom")
+  T.eq("presets gone: Custom values kept", cdb.customWeights.FERAL_BEAR.Agility, 1.43)
+  T.eq("presets gone: setup on the default", cdb.setups[1].weights, "simgear")
+  T.eq("presets gone: the rest of the setup kept", cdb.setups[1].aoe, true)
+  T.eq("presets gone: Custom setup kept", cdb.setups[2].weights, "custom")
+  T.eq("presets gone: schema", cdb.schema, SV.SCHEMA)
 end
 
 -- "Exclude PvP rank items" (#72) starts ticked only for characters new to Prepped: one whose PreppedCharDB the
