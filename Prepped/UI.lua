@@ -379,12 +379,12 @@ local function hoverLabel(parent, label, x, y, w, tip)
 end
 
 -- Stat weights ---------------------------------------------------------------------------------------
--- A profile's SimGear weights, its weight choice and its Custom weights (AP units), or nil without data.
+-- A profile's default weights (wowsims' or SimGear's), its weight choice and its Custom weights (AP units), or nil without data.
 -- p: { key (where its Custom weights are stored), spec, choice, label }.
 local function weightState(p)
   if not p then return nil end
   local set = Core.weightSetFor(p.spec, p.choice, p.key)
-  local simgear = set and set.raw and set.raw.weights
+  local simgear = set and set.base
   if not simgear then return nil end
   local custom = ns.Weights.resolve("custom", p.spec, ns.WeightPresets, { [p.spec] = ns.cdb.customWeights[p.key] }, simgear).weights
   return { spec = p.spec, key = p.key, simgear = simgear, choice = p.choice, custom = custom, label = p.label }
@@ -1442,7 +1442,7 @@ function UI.weights(arg)
   local spec, d = Core.spec(), Core.data()
   local set = spec and Core.weightSetFor(spec)
   if not (set and d) then Core.print("weights: no SimGear data for this spec yet"); return end
-  local simgear = set.raw.weights or {}
+  local simgear = set.base
   local function current() return set.weights and set.weights.weights or ns.Weights.inAP(simgear) end
   arg = arg or ""
   for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do
