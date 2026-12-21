@@ -6,19 +6,20 @@ sim: prepped-sim docs/SPEC.md §7.
 
 Inputs:
   loot.json  { raid name: { boss name: [ {id, chaser} ] } } from Wowhead's Forever raid guides. Bosses whose loot
-             Wowhead doesn't list yet have empty lists; "Trash Drops" is the raid's trash.
+             Wowhead doesn't list yet have empty lists; "Trash Drops" is the raid's trash. An entry from another list
+             names it in "origin": "method" is Method's phase 1 raid loot page, for drops neither Wowhead's guides nor
+             db.json place (2026-12-21: Del'lynar, and parts of Sonya, Umbrinoth, Nythus and the Council).
   db.json    wowsims/forever's item database (assets/database/db.json) at its newest release tag (owner 2026-12-13:
-             always the latest release; prepped-sim's pin follows it). Last built from v1.0.75 (hotfixes to 12-16: Tier 1 heads and chests raised):
+             always the latest release; prepped-sim's pin follows it). Last built from v1.0.115 (its Barrow Deeps drops: Darlissa, Umbrinoth, the Cache of the Warden):
              git -C <wowsims/forever> fetch origin --tags
-             git -C <wowsims/forever> show v1.0.75:assets/database/db.json > db.json
+             git -C <wowsims/forever> show v1.0.115:assets/database/db.json > db.json
 Items db.json lacks (tier tokens, recipes, books) aren't gear and are left out, as is anything with no equip slot.
 
 Tier 1 (#201): db.json's item sets 2098-2115 (Manaflare, Grimstitch, Demonheart, Wildstalker, Glory x2, Conviction x2,
 Justice x3, Spiritcaller x3, Grovekeeper x4), ten pieces each, none in Wowhead's loot lists:
-  raid pieces (ilvl 65, no source in db.json): a token drops, and its quest gives a piece of the class's choice. Each
-             piece's raid and source are its token's boss (TOKEN_BOSS, Wowhead's tier token table); its token is the
-             piece's slot (TOKEN_SLOT) and class group (TOKEN_GROUP). A token whose boss Wowhead doesn't list ("-") gets
-             a "drop" source as trash does (no boss named), under UNKNOWN_TOKEN_RAID.
+  raid pieces (ilvl 65): a token drops, and its quest gives a piece of the class's choice. Each piece's raid and
+             source are its token's boss (TOKEN_BOSS), which must be the one db.json gives the piece, if any; its token
+             is the piece's slot (TOKEN_SLOT) and class group (TOKEN_GROUP).
   crafted    (ilvl 60, db.json's crafted source): its profession, skill 300, from Malleable Essence of Nature (a raid
              reagent: data/Excluded.lua's RaidReagents), so raid loot too, under TIER_RAID. Their stats are db.json's
              (ownStats: SimGear lists them with armor alone).
@@ -55,9 +56,6 @@ TIER_SETS = range(2098, 2116)
 # The raid filter for the crafted Tier 1 pieces (Malleable Essence of Nature is disenchanted from Hyjal Summit or Barrow
 # Deeps loot). Hyjal Summit: three of the four known token bosses are there, and the reagent's tooltip names it first.
 TIER_RAID = "Hyjal Summit"
-# The raid filter for the Legs and Gloves tokens, whose boss Wowhead doesn't list ("-"): The Barrow Deeps, whose last
-# three bosses haven't opened yet (owner 2026-12-13: those tokens are probably theirs).
-UNKNOWN_TOKEN_RAID = "The Barrow Deeps"
 # Token per slot and class group: the client's names (ItemSparse, build 71346), IDs 279024-279042 (279027 isn't one).
 # The groups per Wowhead's Hyjal and Barrow guides: Warden = Hunter, Mage, Druid; Sentinel = Paladin, Rogue, Priest;
 # Harbinger = Warrior, Shaman, Warlock.
@@ -68,10 +66,14 @@ GROUPS = ("Warden", "Sentinel", "Harbinger")
 TOKEN_SLOT = {5: ("Chestguard", 279024), 3: ("Pauldrons", 279028), 1: ("Helm", 279031), 7: ("Gloves", 279034),
               9: ("Leggings", 279037), 10: ("Boots", 279040)}
 # Token boss per Wowhead's tier token table (Hyjal Summit and Barrow Deeps loot guides, 2026-12-13; SimGear's AtlasLoot
-# data agrees: Onyxia 279031-279033, Kathris 279028-279030, Tracker Stillwind 279040-279042). None: "-" (not known).
+# data agrees: Onyxia 279031-279033, Kathris 279028-279030, Tracker Stillwind 279040-279042). Gloves and Leggings: Wowhead's
+# item pages (Ravus), db.json (Ravus; the Cache of the Warden, Sonya's chest) and Method's page agree, 2026-12-21.
 TOKEN_BOSS = {"Helm": ("Onyxia", "Onyxia's Lair"), "Pauldrons": ("Kathris the Haunted", "Hyjal Summit"),
               "Chestguard": ("The Wild King", "Hyjal Summit"), "Boots": ("Tracker Stillwind", "Hyjal Summit"),
-              "Leggings": None, "Gloves": None}
+              "Leggings": ("Sonya Darkhallow", "The Barrow Deeps"), "Gloves": ("Ravus and Darlissa", "The Barrow Deeps")}
+# db.json's npc or chest -> the encounter's name, where one isn't a prefix of the other.
+ENCOUNTER = {"Ravus": "Ravus and Darlissa", "Darlissa": "Ravus and Darlissa", "Cache of the Warden": "Sonya Darkhallow",
+             "Valdrus Blackthorne": "The Wild King"}
 # wowsims proto Profession -> its name.
 PROFESSIONS = {2: "Blacksmithing", 8: "Leatherworking", 11: "Tailoring"}
 CRAFT_SKILL = 300
@@ -84,6 +86,12 @@ def token(item):
     return first + GROUPS.index(group), "Corrupted %s of the %s" % (word, group)
 
 
+def drop_boss(drop, npc_name):
+    """The boss (or chest, or council) a db.json drop names, or None for trash."""
+    boss = npc_name.get(drop.get("npcId")) or drop.get("otherName")
+    return None if boss == "Trash" else boss
+
+
 def tier_sources(item):
     """(raid name, sources) for a Tier 1 piece: its token's boss, or its craft."""
     craft = [s["crafted"] for s in item.get("sources") or [] if "crafted" in s]
@@ -91,9 +99,7 @@ def tier_sources(item):
         return TIER_RAID, [("crafted", PROFESSIONS[craft[0]["profession"]])]
     tid, tname = token(item)
     boss = TOKEN_BOSS[tname.split()[1]]
-    if boss:
-        return boss[1], [("boss", boss[0], boss[1], tname + ", " + boss[0])]
-    return UNKNOWN_TOKEN_RAID, [("drop", tname, UNKNOWN_TOKEN_RAID, tname)]
+    return boss[1], [("boss", boss[0], boss[1], tname + ", " + boss[0])]
 
 
 # wowsims ItemType (armor and jewelry) -> equip location.
@@ -243,8 +249,9 @@ def main(loot_path, db_path):
         raid = RAIDS[raid_name]
         counts.setdefault(raid_name, 0)
         for boss, items in bosses.items():
-            src = ("drop", "trash", raid_name) if boss == TRASH else ("boss", boss, raid_name)
             for entry in items:
+                origin = entry.get("origin", "wowhead")
+                src = (("drop", "trash") if boss == TRASH else ("boss", boss)) + (raid_name, None, origin)
                 item = by_id.get(entry["id"])
                 if not item or not kind(item):
                     skipped.append(entry["id"])
@@ -256,18 +263,19 @@ def main(loot_path, db_path):
                 if item.get("itemEffects") and entry["id"] not in effects:
                     effects.append(entry["id"])
     # Gear db.json drops in a raid that Wowhead's lists lack (upstream's raid_boss_drops: v1.0.75 added 24 Hyjal
-    # Summit items). Its boss is db.json's npc; with none named it is a trash drop.
+    # Summit items). Its boss is db.json's npc, or its otherName (the Council of Thorns, a chest); with neither, or
+    # "Trash", it is a trash drop. Tier 1 pieces have their own sources, below.
     added = []
     for item in sorted(by_id.values(), key=lambda it: it["id"]):
-        if item["id"] in found or not kind(item):
+        if item["id"] in found or not kind(item) or item.get("setId") in TIER_SETS:
             continue
         for d in (s["drop"] for s in item.get("sources", []) if "drop" in s):
             raid_name = RAID_ZONES.get(d.get("zoneId"))
             if not raid_name or raid_name not in loot:
                 continue
-            boss = npc_name.get(d.get("npcId"))
+            boss = drop_boss(d, npc_name)
             # Wowhead's name where it is db.json's npc's longer form ("Kathris" is "Kathris the Haunted").
-            boss = next((b for b in loot[raid_name] if boss and b.startswith(boss + " ")), boss)
+            boss = ENCOUNTER.get(boss) or next((b for b in loot[raid_name] if boss and b.startswith(boss + " ")), boss)
             src = ("boss", boss, raid_name, None, "wowsims") if boss else ("drop", "trash", raid_name, None, "wowsims")
             if item["id"] not in found:
                 found[item["id"]] = (item, RAIDS[raid_name], [])
@@ -289,6 +297,11 @@ def main(loot_path, db_path):
     for item in by_id.values():
         if item.get("setId") in TIER_SETS and kind(item):
             raid_name, sources = tier_sources(item)
+            for d in (s["drop"] for s in item.get("sources") or [] if "drop" in s):
+                boss = drop_boss(d, npc_name)
+                boss = ENCOUNTER.get(boss, boss)
+                if RAID_ZONES.get(d.get("zoneId")) != raid_name or not boss or not sources[0][1].startswith(boss):
+                    sys.exit("Tier 1 piece %d: db.json says %s, TOKEN_BOSS %s" % (item["id"], boss, sources[0][1]))
             if item["id"] in found:
                 sys.exit("Tier 1 piece %d is in Wowhead's lists too" % item["id"])
             tier[item["id"]] = (item, RAIDS[raid_name], sources)

@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- 78 missing raid drops: everything from Ravus and Darlissa, Del'lynar Songwood, Sonya Darkhallow and Umbrinoth in the
+  Barrow Deeps, plus some from Nythus, the Council of Thorns, the Wild King and Onyxia. Tier 1 gloves and legs now name
+  their bosses.
+
 ## [0.18.2-beta] - 2026-12-21
 
 ### Changed
