@@ -1,9 +1,9 @@
-# Prepped: Forever Raid Readiness (SimGear companion)
+# Prepped: Forever Raid Readiness
 
 Prepped is a World of Warcraft: Forever addon (Interface 16001) that tells you how ready you are for
-raid night as one number, and what to do next to raise it. It builds on
-[SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)'s gear scores and item data,
-and ranks most specs' gear by combat simulation.
+raid night as one number, and what to do next to raise it. Its item data comes from
+[wowsims/forever](https://github.com/wowsims/forever)'s item database, and it ranks most specs' gear by
+combat simulation.
 
 Status: beta. Prepped's own text is English; it reads the game's text on any client language. The
 content target is **Pre-raid**. Raid loot targets will follow once loot data for them exists.
@@ -20,10 +20,9 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
 - **Pre-raid BiS per slot.** Every DPS spec except Smite, Feral bear and Holy and Discipline Priests
   get gear ranked by combat simulation ([prepped-sim](https://github.com/JustinWhittecar/prepped-sim)
   on wowsims/forever; see "How the score works"). Holy Paladin, Restoration Druid and Shaman,
-  Protection Warrior and Paladin, and Smite Priest use SimGear Forever's own scoring. Raid loot,
+  Protection Warrior and Paladin, and Smite Priest use SimGear Forever's stat weights. Raid loot,
   quest rewards that need a raid drop and AQ-war quests Forever doesn't have are never picked.
-  Forever's server-only tier 0.5 items, which SimGear can't see, are included, and so are their set
-  bonuses.
+  Forever's tier 0.5 items are included, and so are their set bonuses.
 - **Leave out of BiS** (options, Gear tab): reputation items, profession bind-on-pickup items, PvP
   rank items, Darkmoon Faire items and Nexus Crystal enchants. A new character starts with PvP rank items
   left out; characters that used Prepped before keep their setting. A PvP rank
@@ -60,19 +59,14 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
 
 ## Install
 
-1. Install **SimGear Forever** (CurseForge). Prepped reads its per-class data addons
-   (`SimGearForever_<Class>`) and loads the one for your class when needed.
-2. Install Prepped from CurseForge, or copy the `Prepped` folder from a release zip into
+1. Install Prepped from CurseForge, or copy every folder from a release zip into
    `World of Warcraft/_forever_/Interface/AddOns/`.
-3. Log in. The tracker appears, and the first login on an account prints one line saying where
+2. Log in. The tracker appears, and the first login on an account prints one line saying where
    things are. `/prep` toggles the tracker. The minimap addon menu works too: left-click toggles the
    tracker and right-click opens the options.
 
-The release zip also holds nine small data addons, `PreppedBackup_<Class>`: a snapshot of
-SimGear's level-60 gear data for each class. Prepped loads yours only when SimGear's own data is
-missing or not in the shape it expects, and the tracker badge then reads "Snapshot" instead
-of "SimGear live" (the snapshot's date and the reason are in the badge's hover). Keep them
-installed; they cost nothing while SimGear works.
+The release zip also holds nine small data addons, `PreppedData_<Class>`: each class's items. Prepped
+loads yours when it needs it. Keep them enabled.
 
 ## Options
 
@@ -118,13 +112,10 @@ If another addon already uses `/prep`, Prepped says so and you can use `/prepped
 Open an issue on [GitHub](https://github.com/JustinWhittecar/prepped/issues/new/choose) and pick
 **Bug report** or **Wrong BiS or score**. The form asks for:
 
-- your Prepped version (next to the title in `/prep options`) and SimGear Forever version (in the
-  game's AddOns list),
+- your Prepped version (next to the title in `/prep options`),
 - your class, spec and client language,
 - what `/prep debug` shows (it opens a window you can copy from),
 - any Lua error, from BugSack or the game's error window.
-
-SimGear Forever's own bugs go to its Discord, linked from its CurseForge page.
 
 ## Versions
 
@@ -191,17 +182,20 @@ Many players start collecting pre-raid gear well before 60, so Prepped plans for
 
 Prepped is free software under the **GNU GPL, version 3 or later** (see `LICENSE`).
 
+- **[wowsims/forever](https://github.com/wowsims/forever)** (MIT): the item and enchant data
+  (`PreppedData_<Class>/Data.lua`, `data/EnchantData.lua`), and the sims behind the rankings.
 - **[SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)** by Flavius and
-  contributors provides the item data, sources and gear scores Prepped reads at runtime. Its scoring
-  code is copied unmodified into `Prepped/vendor/SimGear/` under the **MIT licence**. See the
-  `LICENSE` and `README` files there. SimGear's item data is derived from cMaNGOS and is GPL-3.0-or-later.
+  contributors: the stat weights, set bonus and effect values in `PreppedData_<Class>/Weights.lua` (from its
+  0.24.0, GPL-3.0-or-later), and its scoring code, copied into `Prepped/vendor/SimGear/` under the **MIT
+  licence**. See the `LICENSE` and `README` files there.
 - **[MythicSim](https://mythicsim.com/wow-forever/)**: SimGear's stat weights and set bonus values
   come from MythicSim sims. The "MythicSim" weight preset is converted from its level-60 feral
   stat-priority pages, and the hand-set effect values in `data/Overrides.lua` are calibrated to them.
 - **[Sixtysim](https://sixtysim.com/)** (WoWSims Forever): the "Sixtysim" weight preset is converted
   from its level-60 feral stat pages.
 - **[cMaNGOS classic-db](https://github.com/cmangos/classic-db)** (GPL-3.0), commit `ec4f596146`:
-  the reputation, profession and Darkmoon Faire lists (`data/Lists.lua`), the attunement quest chains
+  the reputation, profession and Darkmoon Faire lists (`data/Lists.lua`), Warsong Gulch standings and quest
+  levels (`data/ItemFacts.lua`), the attunement quest chains
   and the excluded-item review.
 - **ProfPlanner** community data: Forever consumable item IDs.
 - **RankedBoost**'s WoW Forever consumables guide: consumable values and durations.
@@ -225,14 +219,10 @@ A new language goes in `Prepped/Locales/<locale>.lua`, listed after `enUS.lua`. 
 ### Layout
 
 `Prepped/` is the addon. `test/` holds the tests (`./run_tests.sh`, luajit) and `tools/` holds the
-build and data scripts. `.pkgmeta` packages `Prepped/` and the `PreppedBackup_<Class>/` data addons
+build and data scripts. `.pkgmeta` packages `Prepped/` and the `PreppedData_<Class>/` data addons
 into one zip and leaves out tests, tools and repo files.
 
-The tests need SimGear's class data installed. They read
-`~/WoW/_forever_/Interface/AddOns/SimGearForever_<Class>/`, or the directory in `PREPPED_SIMGEAR_DIR`.
-With `PREPPED_TEST_DATA=backup` they read Prepped's own snapshot (`PreppedBackup_<Class>/Data.lua`)
-instead; CI does that, so it needs no CurseForge download key. Run them against the installed
-SimGear before a release.
+The tests run on the repo's own data (`PreppedData_<Class>/`); nothing else needs to be installed.
 
 ### One-time setup
 
@@ -245,9 +235,6 @@ SimGear before a release.
      The workflow passes it to the packager as `CF_API_TOKEN`, which replaces the deprecated
      `CF_API_KEY` variable name.
    - `WAGO_API_TOKEN` (only with Wago): a Wago Addons API token (Wago developer dashboard).
-   - `CF_CORE_API_KEY`: a CurseForge **Core** API key (https://console.curseforge.com), a different
-     key from the upload token. Only the SimGear-watch workflow uses it. That workflow also needs
-     Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 
 ### Release steps
 
@@ -302,57 +289,21 @@ Sources:
   https://www.curseforge.com/wow/addons/keepward and
   https://www.curseforge.com/wow/addons/macro-manager-forever
 
-### When SimGear releases
+### Updating the item data
 
-SimGear Forever publishes on CurseForge only (project 1754471). There's no public source repo or
-GitHub releases page; bug reports go to its Discord. `.github/workflows/simgear-watch.yml` runs
-hourly (and on demand). It reads the project's files through the CurseForge Core API
-(`tools/simgear_cf.sh latest`: the newest release-type file by upload date). SimGear uploads its
-release candidates (`0.19.2-rc1`) as release-type files, and Prepped follows them (owner 2026-12-06).
-When that version isn't `tools/simgear-pin.txt`'s, the workflow:
+At the wowsims/forever tag prepped-sim pins (its `UPSTREAM_TAG`):
 
-1. downloads it (`tools/simgear_cf.sh fetch <version> <dir>`) into a folder laid out like the game's
-   `Interface/AddOns`;
-2. runs `tools/simgear_update.sh <version> <dir> <report.md>`, which copies the vendored files into
-   `Prepped/vendor/SimGear/` (the list is in the script and in that folder's README; SimGear's
-   `data/enchants.lua` becomes `EnchantData.lua`), sets `PIN` in `tools/build_backup.lua` and
-   `Prepped/SimGearPin.lua` (the "tested with" version `/prep debug` prints), bumps the
-   pin, rebuilds the backup data addons, and runs `./run_tests.sh` against the download and with
-   `PREPPED_TEST_DATA=backup`, `test/backup_test.lua`, and the smoke run for every class;
-3. all green: pushes `simgear/<version>` and opens a pull request into the branch it ran on (`main`
-   on the schedule), with the vendored diff, the results and a checklist: review the scoring
-   changes, check in game, CHANGELOG, release. Anything red: opens one issue for that version with
-   the failing output, or updates it while it's open, and the run fails.
-
-Then prepped-sim's `simgear-follow.yml` (every 15 minutes) sees the open `simgear/<version>` pull request and
-reruns every spec's sim on that branch, two at a time; each spec's sim PR goes into the
-`simgear/<version>` branch and is merged there, and once all are in it comments on the SimGear pull
-request. So that one pull request ends up with the new SimGear data and the sim rankings made from it.
-
-It never merges or releases. A version that already has a `simgear/<version>` branch or pull request
-(open, merged or closed) is left alone, so re-runs do nothing; to redo one, update by hand (below).
-The `version` input picks a version, and `dry_run` does everything but the push, pull request and
-issue, even for the pinned version (the report is the run's summary; re-doing the pin should
-change nothing but the backup's built date): `gh workflow run simgear-watch.yml -f dry_run=true`.
-
-**Checks on the pull request.** GitHub starts no workflows for a push or pull request made with the
-workflow's own token, so Tests wouldn't run on it. The workflow starts Tests itself on the new branch
-(`gh workflow run test.yml --ref simgear/<version>`, the one event that token may trigger), and the
-run shows on the branch's commit. If no check shows on the pull request, close and reopen it (that
-`pull_request` event is yours, so Tests runs), or run `gh workflow run test.yml --ref simgear/<version>`.
-Pull requests from the workflow need **Settings > Actions > General > Workflow permissions > Allow
-GitHub Actions to create and approve pull requests** turned on, and the `CF_CORE_API_KEY` secret.
-
-By hand, with SimGear installed in the game: `tools/simgear_update.sh <version>
-~/WoW/_forever_/Interface/AddOns`. The backup data addons alone are rebuilt with
-`luajit tools/build_backup.lua [AddOns dir]` (pinned by `PIN` in the script; `--any-version` to
-override), then `luajit test/backup_test.lua` checks that every spec's BiS from the backup matches
-the live data. Rebuilding one release gives the same files every time, except the built date.
+1. `git -C <wowsims/forever> show <tag>:assets/database/db.json > db.json`
+2. `python3 -I tools/build_items.py --write db.json --tag <tag>` writes `PreppedData_<Class>/` and `data/EnchantData.lua`.
+3. `python3 -I tools/build_item_facts.py <client.db> db.json <tag> <classicdb.sql.gz>` writes `data/ItemFacts.lua`: PvP
+   ranks, raid crafts and the rest db.json lacks. Its header says where the inputs come from. Needed when a new
+   craft or faction appears (`test/item_facts_test.lua` fails then).
+4. `./run_tests.sh` and `tools/matrix.sh`. A class whose item count moves more than a few percent fails.
 
 ### Harvesting Forever items
 
-Forever sends some items (the tier 0.5 upgrade sets, 2267xx) from the server only, so SimGear's
-pipeline never sees them. Prepped asks the game about them itself. These commands are for
+Forever sends some items (the tier 0.5 upgrade sets, 2267xx) from the server only, so a datamined
+database can miss them. Prepped asks the game about them itself. These commands are for
 maintainers and aren't in the in-game help:
 
 1. In game: `/prep harvest` scans the default range (226700-226900). `/prep harvest <from> <to>`
@@ -369,6 +320,6 @@ Other tools: `tools/build_lists.py` regenerates `data/Lists.lua` from cMaNGOS,
 `tools/build_unique.py` regenerates `data/UniqueEquipped.lua` (unique-equipped groups) from wowsims/forever's item
 database,
 `tools/smoke.lua` loads the whole addon against stubbed WoW API calls, `tools/matrix.sh` plays every
-class and spec through those stubs (Alliance and Horde, dual-wielders, talent group 2, the backup data
-modes; CI runs it, and `tools/matrix-expected.tsv` lists the known bugs it still finds), and
-`tools/simgear_crafted.lua` lists SimGear's crafted items.
+class and spec through those stubs (Alliance and Horde, dual-wielders, talent group 2, data that won't
+load; CI runs it, and `tools/matrix-expected.tsv` lists the known bugs it still finds), and
+`tools/simgear_crafted.lua` lists the last SimGear snapshot's crafted items, for `build_lists.py`.

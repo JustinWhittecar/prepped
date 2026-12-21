@@ -1,4 +1,4 @@
--- The Phase 0 report tools (#271): tools/build_items.py and tools/compare_bis.lua fail, saying why, on a missing or
+-- The Phase 0 report tools (#271): tools/build_items.py fails, saying why, on a missing or
 -- empty input, and run on a small one. Each failure case checks the message as well as the exit code: Python and Lua
 -- also exit non-zero on a raw traceback, which isn't the guard working.
 local T = dofile("test/lib.lua")
@@ -57,26 +57,6 @@ T.eq("build_items: small db.json runs", rc, 0)
 T.eq("build_items: prints its input and count", out:find("db.json: `" .. tmp .. "/db.json` (1 items rows)", 1, true) ~= nil, true)
 T.eq("build_items: prints the backup and its count", out:find("PreppedBackup_Druid/Data%.lua` %(%d+ items%)") ~= nil, true)
 T.eq("build_items: counts the one candidate", out:find("phase <= 1): 1;", 1, true) ~= nil, true)
-if rc ~= 0 then print(out) end
-
--- compare_bis.lua -------------------------------------------------------------------------------------
-rc, out = run("luajit tools/compare_bis.lua " .. tmp .. "/nodir Druid")
-T.eq("compare_bis: missing dir fails", rc ~= 0, true)
-T.eq("compare_bis: missing dir says so", out:find("dir not found: " .. tmp .. "/nodir", 1, true) ~= nil, true)
-
-rc, out = run("luajit tools/compare_bis.lua " .. tmp .. "/lua Hunter")
-T.eq("compare_bis: missing class file fails", rc ~= 0, true)
-T.eq("compare_bis: missing class file says so", out:find("db items not found or unreadable: " .. tmp .. "/lua/Hunter.lua", 1, true) ~= nil, true)
-
-run("mkdir -p " .. tmp .. "/emptylua")
-write(tmp .. "/emptylua/Druid.lua", "PreppedDbItems = {}\n")
-rc, out = run("luajit tools/compare_bis.lua " .. tmp .. "/emptylua Druid")
-T.eq("compare_bis: empty class file fails", rc ~= 0, true)
-T.eq("compare_bis: empty class file says so", out:find("Druid.lua has no PreppedDbItems", 1, true) ~= nil, true)
-
-rc, out = run("luajit tools/compare_bis.lua " .. tmp .. "/lua Druid")
-T.eq("compare_bis: small db items run", rc, 0)
-T.eq("compare_bis: prints its input and count", out:find("`" .. tmp .. "/lua/Druid.lua` (1 items)", 1, true) ~= nil, true)
 if rc ~= 0 then print(out) end
 
 run("rm -rf " .. tmp)

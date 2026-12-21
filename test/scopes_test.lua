@@ -2,7 +2,7 @@
 local T = dofile("test/lib.lua")
 local testName = arg and arg[0]
 local ns = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua", "vendor/SimGear/Enchants.lua",
-  "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua", "data/Scopes.lua")
+  "data/EnchantData.lua", "data/Arcanums.lua", "data/Scopes.lua")
 
 -- A ranged row on inventory slot 18, for bows (INVTYPE_RANGED) and guns and crossbows (INVTYPE_RANGEDRIGHT).
 local bySlot = {}
@@ -73,7 +73,7 @@ T.eq("melee Survival: no scope (no ranged weight)", rangedTodo("SURVIVAL_MELEE")
 local pns = _G.PREPPED_NS
 local w = core.weightSetFor("BEAST_MASTERY").ws.weights.RangedDps
 local bisID = core.specContext("BEAST_MASTERY").bisIDs[18]
-local speed = bisID and core.data().speeds[bisID]
+local speed = bisID and core.data().items[bisID].speed
 T.eq("BM BiS ranged speed known", type(speed), "number")
 local r = core.enchantRanking("BEAST_MASTERY", "ranged")
 T.eq("BiS speed: Sniper best", r.best and r.best.row.name, "Sniper Scope")

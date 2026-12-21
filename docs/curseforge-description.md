@@ -2,7 +2,7 @@
 
 **Prepped** turns everything you bring to a raid (gear, enchants and consumables) into **one readiness score**, then tells you exactly what to do next to raise it, biggest gain first.
 
-Built for **World of Warcraft: Forever**, on top of [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever)'s item data and gear scores, with **combat simulations** of the gear for most specs.
+Built for **World of Warcraft: Forever**, on [wowsims/forever](https://github.com/wowsims/forever)'s item data, with **combat simulations** of the gear for most specs.
 
 **Source code, issues and releases:** [github.com/JustinWhittecar/prepped](https://github.com/JustinWhittecar/prepped)
 
@@ -40,7 +40,7 @@ Items that come within a hair of the best read **≈ BiS**, and when a near-best
 
 ### Pre-raid best-in-slot, your way
 
-- BiS per slot from the sim rankings, or from SimGear's scoring for the specs without a sim, including set bonuses and Forever's server-only tier 0.5 sets.
+- BiS per slot from the sim rankings, or from stat weights for the specs without a sim, including set bonuses and Forever's server-only tier 0.5 sets.
 - A **slot panel** beside your character sheet: what you wear against BiS for every slot, as **% of BiS**, with where to get each item.
 - **Your picks**: right-click a slot to target something else (a cheaper BoE, say). The menu shows each item's tooltip and also lists the items your filters hide. The score and to-dos follow your choice.
 - **Leave out of BiS** what you can't or won't get: reputation items, profession-only items, PvP rank items, Darkmoon Faire items and Nexus Crystal enchants. New characters leave PvP rank items out from the start, and a PvP item's source names the rank it needs. Raid loot and items Forever doesn't have are never picked.
@@ -111,7 +111,7 @@ Open it with **/prep options**, the gear icon on the tracker, or a right-click o
 
 ## Getting started
 
-1. Install [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) and Prepped. Prepped ships with a snapshot of SimGear's data, so it works without it, but SimGear keeps the data current.
+1. Install Prepped. It needs no other addon.
 2. Log in. The tracker appears and a chat line shows where things are. Click the **[+]** (or the title) for your to-do list; **/prep** shows or hides the tracker.
 3. Open your character sheet for the slot panel and Equip best.
 4. Open the options with **/prep options**.
@@ -137,11 +137,12 @@ If another addon already uses `/prep`, use `/prepped` instead.
 
 **Beta.** The content target is Pre-raid; raid loot targets will follow once their loot data exists. Your Prep % is counted in stat-weight points, with BiS taken from the sim, so the tracker and the slot panel agree.
 
-**Found a bug or a wrong BiS pick?** Type **/prep debug**, press Ctrl+C to copy the report, and open an issue on [GitHub](https://github.com/JustinWhittecar/prepped/issues/new/choose): pick **Bug report** or **Wrong BiS or score** and paste it in. A Lua error from BugSack helps too. SimGear Forever's own bugs go to its Discord, linked from its CurseForge page.
+**Found a bug or a wrong BiS pick?** Type **/prep debug**, press Ctrl+C to copy the report, and open an issue on [GitHub](https://github.com/JustinWhittecar/prepped/issues/new/choose): pick **Bug report** or **Wrong BiS or score** and paste it in. A Lua error from BugSack helps too.
 
 ## Credits
 
-- Gear data and scoring: [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) by Flavius and contributors, simmed with MythicSim. Its scoring code ships in Prepped under the MIT licence; its item data, derived from cMaNGOS, is GPL-3.0-or-later.
+- Item data: [wowsims/forever](https://github.com/wowsims/forever) (MIT).
+- Stat weights and scoring code: [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) by Flavius and contributors (weights GPL-3.0-or-later, simmed with MythicSim; code MIT).
 - Sim rankings: [wowsims/forever](https://github.com/wowsims/forever) (MIT), run by [prepped-sim](https://github.com/JustinWhittecar/prepped-sim).
 - Stat weight presets: [MythicSim](https://mythicsim.com/wow-forever/) and [Sixtysim](https://sixtysim.com/) (WoWSims Forever), from their level-60 feral stat pages.
 - Quest, reputation and attunement data: [cMaNGOS classic-db](https://github.com/cmangos/classic-db).

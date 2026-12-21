@@ -3,7 +3,7 @@
 -- unless noHoldable). An equip location the class never holds is never a candidate, BiS, pick, tooltip place or
 -- sim export row. The case: Torch of Retribution (10515) is a quest torch in the two-hand slot whose client class
 -- is armor (4, subclass 0: miscellaneous), so SimGear's armor filter keeps it in the Rogue data, though Rogues
--- wield no two-handed weapon type. Through tools/smoke.lua's stubs and real SimGear (or backup) Rogue data.
+-- wield no two-handed weapon type. Through tools/smoke.lua's stubs and real SimGear Rogue data.
 local T = dofile("test/lib.lua")
 local testName = arg and arg[0]
 
@@ -19,6 +19,11 @@ end
 
 local TORCH = 10515
 local ns = load("Rogue")
+-- wowsims/forever's data has no Torch: put one in the Rogue data as SimGear's had it, and load again.
+_G.PreppedItemData.ROGUE.items.items[TORCH] = { name = "Torch of Retribution", slot = "INVTYPE_2HWEAPON", req = 0, ilvl = 1,
+  stats = {}, sources = { { type = "quest", id = 3481, name = "Trinkets..." } } }
+ns.Core.resetItems()
+ns.Core.changed(true)
 T.eq("the Torch is in the Rogue data as a two-hander", ns.Core.data().items[TORCH] and ns.Core.data().items[TORCH].slot,
   "INVTYPE_2HWEAPON")
 

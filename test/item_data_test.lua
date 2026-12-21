@@ -36,9 +36,9 @@ for class, want in pairs(COUNT) do
   end
   T.eq(class .. ": item count in band (" .. n .. ", want about " .. want .. ")", inBand(n, want), true)
   T.eq(class .. ": every item well formed", table.concat(bad, ", "), "")
-  -- What Core reads besides items, in the shape SimGear.load checks.
-  local ns = T.load({}, "SimGear.lua")
-  local loaded, why = ns.SimGear.load(_G.PreppedItemData, class:upper())
+  -- What Core reads besides items, in the shape Sources.load checks.
+  local ns = T.load({}, "data/ItemFacts.lua", "Sources.lua")
+  local loaded, why = ns.Sources.load(_G.PreppedItemData, class:upper(), ns.ItemFacts)
   T.eq(class .. ": loads (" .. tostring(why) .. ")", loaded ~= nil, true)
   T.eq(class .. ": has item sets", next(loaded and loaded.sets or {}) ~= nil, true)
   local toc = assert(io.open("PreppedData_" .. class .. "/PreppedData_" .. class .. ".toc")):read("*a")
@@ -67,20 +67,16 @@ T.eq("Champion's Leggings: no side", all[7539].side, nil)
 T.eq("Highlander's Plate Girdle: reputation first", first(20041).type .. " " .. first(20041).repFaction .. " " .. first(20041).standing,
   "reputation 509 5")
 
--- Enchants: the whole pool, and the ones SimGear's table and db.json both have agree on what they are for.
-local old = T.load({}, "vendor/SimGear/EnchantData.lua").EnchantData.rows
-local byKey, matched = {}, 0
-for _, r in ipairs(ens.EnchantData.rows) do byKey[r.spell .. ":" .. r.enchant] = r end
-for _, r in ipairs(old) do
-  local got = byKey[r.spell .. ":" .. r.enchant]
-  if got then
-    matched = matched + 1
-    T.eq("enchant " .. r.name .. ": slot", got.slot, r.slot)
-    T.eq("enchant " .. r.name .. ": proc", got.proc, r.proc)
-    T.eq("enchant " .. r.name .. ": weapon damage", got.damage, r.damage)
-  end
+-- Enchants: the whole list, one row per recipe.
+local recipes, twice = 0, {}
+local keys = {}
+for _, r in ipairs(ens.EnchantData.rows) do
+  local k = r.spell .. ":" .. r.enchant
+  if keys[k] then twice[#twice + 1] = k end
+  keys[k], recipes = true, recipes + 1
 end
-T.eq("enchants: all of SimGear's 176 matched", matched, 176)
+T.eq("enchants: 176 recipes", recipes, 176)
+T.eq("enchants: none twice", table.concat(twice, " "), "")
 
 -- The tool's refusals: a message, a failed exit, and nothing written.
 local function run(cmd)

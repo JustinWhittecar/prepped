@@ -1,4 +1,4 @@
--- Below 60 (#73) through the glue, on tools/smoke.lua's stubs and real SimGear (or backup) data, at levels 30, 50, 55,
+-- Below 60 (#73) through the glue, on tools/smoke.lua's stubs and real data, at levels 30, 50, 55,
 -- 59 and 60 for three classes: no readiness, gains, bag arrows, buff bar or Equip best below 60; the tracker's pre-raid
 -- count from worn, bags and bank; tooltip lines only on targets, with the quest-level rule; the loot alert's keep
 -- wording; the one level-60 chat line.
@@ -91,7 +91,7 @@ for _, case in ipairs(CASES) do
       T.eq(name .. "pre-raid plan", p ~= nil, true)
       T.eq(name .. "naked: owns nothing", p and p.owned, 0)
       T.eq(name .. "total = targets", p and p.total, #targets)
-      T.eq(name .. "header", t.header, "Pre-raid BiS 0/" .. #targets .. " · Lv " .. level .. " · " .. tostring(v.state.badge))
+      T.eq(name .. "header", t.header, "Pre-raid BiS 0/" .. #targets .. " · Lv " .. level .. (v.state.badge and " · " .. v.state.badge or ""))
       local all = t.header
       for _, l in ipairs(t.lines) do all = all .. "\n" .. l.text end
       T.eq(name .. "no % in the tracker", all:find("%%") == nil, true)

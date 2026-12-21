@@ -43,7 +43,7 @@ end
 
 -- Class data --------------------------------------------------------------------------------------
 local function classToken() return select(2, UnitClass("player")) end
-local function classAddon(token) return "SimGearForever_" .. token:sub(1, 1) .. token:sub(2):lower() end
+local function classAddon(token) return "PreppedData_" .. token:sub(1, 1) .. token:sub(2):lower() end
 
 -- Class restrictions ------------------------------------------------------------------------------------
 local function secretText(v) return issecretvalue and issecretvalue(v) end
@@ -93,11 +93,10 @@ function Core.otherClass(id, token, lines)
 end
 
 local data, dataProblem
--- SimGear's class data, loading its LoadOnDemand addon if nothing has yet. Returns data or nil, reason.
--- SimGear's items plus the Forever items it can't see (ForeverItems.lua): those Prepped keeps in
+-- The class's items plus the Forever items they lack (ForeverItems.lua): those Prepped keeps in
 -- data/ForeverItems.lua and those harvested on this account (/prep harvest), the harvest winning.
--- Where Forever names an item SimGear has differently, Forever's name wins (ForeverItems.foreverNames).
--- A new table, so SimGear's own stays untouched.
+-- Where Forever names an item differently, Forever's name wins (ForeverItems.foreverNames).
+-- A new table, so the data's own stays untouched.
 function Core.withForeverItems(items, token)
   local records = {}
   for id, r in pairs(ns.ForeverItemData or {}) do records[id] = r end
@@ -116,35 +115,36 @@ function Core.withForeverItems(items, token)
   local extra = ns.ForeverItems.forClass(records, token, items, function(raw, loc)
     return ns.Stats.addWeaponDps((ns.Stats.normalize(raw)), loc)
   end)
-  -- Tier 0.5 pieces (every Forever set is one): the server sends no source, so the quest that gives
-  -- each is its source, and the to-do says what it still takes.
+  local out = {}
+  for id, item in pairs(items) do out[id] = item end
+  for id, item in pairs(extra) do out[id] = item end
+  -- Tier 0.5 pieces (every Forever set is one): db.json names the NPC that sells them once the quest is done, the server
+  -- nothing, so the quest that gives each is its source, and the to-do says what it still takes.
   local side = UnitFactionGroup and UnitFactionGroup("player")
   Core.tradeInPieces = {}
-  for id, item in pairs(extra) do
-    local q = records[id].set and ns.TradeIns.forSlot(ns.TradeInData, token, side, item.slot)
+  for id, r in pairs(records) do
+    local item = r.set and r.classes and r.classes[token] and out[id]
+    local q = item and ns.TradeIns.forSlot(ns.TradeInData, token, side, item.slot)
     if q then
-      item.sources, item.tradeIn = { { kind = "forever", text = ns.TradeIns.sourceText(q) } }, q
+      local copy = {}
+      for k, v in pairs(item) do copy[k] = v end
+      copy.sources, copy.tradeIn = { { kind = "forever", text = ns.TradeIns.sourceText(q) } }, q
+      out[id] = copy
       local pieces = Core.tradeInPieces[q] or {}
       pieces[#pieces + 1] = id
       Core.tradeInPieces[q] = pieces
     end
   end
-  local out = items
-  if next(extra) then
-    out = {}
-    for id, item in pairs(items) do out[id] = item end
-    for id, item in pairs(extra) do out[id] = item end
-  end
   Core.foreverCount = 0
   for _ in pairs(extra) do Core.foreverCount = Core.foreverCount + 1 end
-  -- Sources SimGear lacks: captured vendor stock, then this account's captures, then the hand-kept list.
+  -- Sources the data lacks: captured vendor stock, then this account's captures, then the hand-kept list.
   local sources = {}
   for id, src in pairs(ns.VendorSources or {}) do sources[id] = src end
   for _, v in pairs(ns.db and ns.db.vendors or {}) do
     for id, cost in pairs(v.items or {}) do sources[id] = { kind = "vendor", text = v.name .. ", " .. (v.zone or "?") .. " · " .. cost } end
   end
   for id, src in pairs(ns.ExtraSources or {}) do sources[id] = src end
-  -- Forever's names win where SimGear's differ: the harvest's, then the hand-kept list (data/Overrides.lua).
+  -- Forever's names win where the data's differ: the harvest's, then the hand-kept list (data/Overrides.lua).
   out = ns.ForeverItems.foreverNames(out, records, ns.ForeverNames)
   return ns.ForeverItems.addSources(out, sources)
 end
@@ -160,48 +160,43 @@ local function loadFor(addon, globalName, token)
   return _G[globalName], why
 end
 
--- The class's backup addon as the AddOns list names it ("Prepped Backup - Warrior"), for the No gear data hover.
-local function backupTitle()
-  local token = classToken()
-  local addon = "PreppedBackup_" .. token:sub(1, 1) .. token:sub(2):lower()
+-- The class's data addon as the AddOns list names it ("Prepped Data - Warrior"), for the No gear data hover.
+local function dataTitle()
+  local addon = classAddon(classToken())
   local meta = C_AddOns and C_AddOns.GetAddOnMetadata
   local ok, title = pcall(function() return meta and meta(addon, "Title") end)
-  if ok and type(title) == "string" and title ~= "" then return title end
-  return "Prepped Backup - " .. token:sub(1, 1) .. token:sub(2):lower()
+  return ok and type(title) == "string" and title ~= "" and title or addon
 end
 
+-- Prepped's data for the class (PreppedData_<Class>, from wowsims/forever's db.json), loading its LoadOnDemand addon if
+-- nothing has yet. Returns data or nil, reason.
 function Core.data()
   if data or dataProblem then return data, dataProblem end
   local token = classToken()
-  -- SimGear's data read live; Prepped's snapshot (PreppedBackup_<Class>) only when that fails.
-  local d, why = ns.Backup.choose(token,
-    function() return loadFor(classAddon(token), "SimGearForeverData", token) end,
-    function() return loadFor("PreppedBackup_" .. token:sub(1, 1) .. token:sub(2):lower(), "PreppedBackupData", token) end,
-    ns.SimGear.load)
+  local global, loadWhy = loadFor(classAddon(token), "PreppedItemData", token)
+  local d, why = ns.Sources.load(global, token, ns.ItemFacts, ns.RaidLootData)
   if d then
     data, dataProblem = d, nil
     -- Raid loot the class can use (data/RaidLoot.lua), counted only while its raid's filter is ticked (Bis.hiddenBy).
     data.items = ns.RaidLoot.withLoot(Core.withForeverItems(d.items, token), ns.RaidLootData, token, ns.RaidReagents)
-    -- Reputation items: SimGear's reps give the faction and standing (a source where it has none),
-    -- the other side's factions and quests are never targets, and crafts from reputation recipes that bind
-    -- on pickup join the reputation filter.
+    -- The other side's items are never targets, and an item both sides have shows your side's sources.
     local side = UnitFactionGroup and UnitFactionGroup("player")
-    local rep = ns.SimGear.repItems(d.reps, d.factions, side)
-    for id in pairs(ns.SimGear.otherSide(data.items, side)) do rep.wrongSide[id] = true end
-    for id in pairs(ns.SimGear.listedOtherSide(ns.Lists.reputation, d.reps, data.items, side)) do rep.wrongSide[id] = true end
-    data.items = ns.ForeverItems.addSources(data.items, rep.sources)
-    local tagged = {}
+    data.wrongSide = ns.Sources.otherSide(data.items, side)
+    data.items = ns.Sources.forSide(data.items, side)
+    for _, spec in ipairs(ns.Spec.specsOf(token)) do
+      for _, encounter in ipairs({ "single", "aoe", "tank", "group" }) do
+        ns.Sim.dropUnknown(ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token), function(id) return data.items[id] ~= nil end)
+      end
+    end
+    -- The filters' lists: cMaNGOS's, plus what the data's own sources say (Forever's own items).
+    local tagged, prof = {}, {}
     for id, f in pairs(ns.Lists.reputation or {}) do tagged[id] = f end
-    for id, f in pairs(rep.tagged) do tagged[id] = f end
-    for id, f in pairs(ns.SimGear.repCrafts(data.items, d.reps, d.tradable, ns.Lists.reputation)) do tagged[id] = f end
-    data.repTagged, data.wrongSide = tagged, rep.wrongSide
-    -- Crafts that bind on pickup: cMaNGOS's list plus Forever's own crafts SimGear marks BoP.
-    local prof = {}
+    for id, f in pairs(ns.Sources.reputation(data.items)) do tagged[id] = f end
     for id in pairs(ns.Lists.profession or {}) do prof[id] = true end
-    for id in pairs(ns.SimGear.bopCrafts(data.items, d.tradable)) do prof[id] = true end
-    data.profTagged = prof
+    for id in pairs(ns.Sources.bopCrafts(data.items)) do prof[id] = true end
+    data.repTagged, data.profTagged = tagged, prof
   else
-    dataProblem = why
+    dataProblem = loadWhy or why
   end
   return data, dataProblem
 end
@@ -218,14 +213,13 @@ local function unavailableItems()
   for id in pairs(ns.Excluded or {}) do unavailable[id] = true end
   local d = Core.data()
   for id in pairs(d and d.wrongSide or {}) do unavailable[id] = true end
-  for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.WorldBosses or {}) or {}) do unavailable[id] = true end
-  for id in pairs(d and ns.SimGear.dropsOnlyFrom(d.items, ns.AbyssalCouncil or {}) or {}) do unavailable[id] = true end
-  for id in pairs(d and ns.SimGear.cmangosQuestOnly(d.items) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.Sources.dropsOnlyFrom(d.items, ns.WorldBosses or {}) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.Sources.dropsOnlyFrom(d.items, ns.AbyssalCouncil or {}) or {}) do unavailable[id] = true end
   -- Classic tier 0.5 pieces (21994-22113): Forever gives its own (2268xx-2270xx) from its own quests (841xx).
   local classicTradeIns = ns.TradeIns.classicQuests(ns.TradeInData)
-  for id in pairs(d and ns.SimGear.questsOnly(d.items, classicTradeIns) or {}) do unavailable[id] = true end
-  for id in pairs(d and ns.SimGear.raidOnly(d.items) or {}) do if not raidLoot[id] then unavailable[id] = true end end
-  for id in pairs(d and ns.SimGear.needsReagent(d.items, ns.RaidReagents or {}) or {}) do
+  for id in pairs(d and ns.Sources.questsOnly(d.items, classicTradeIns) or {}) do unavailable[id] = true end
+  for id in pairs(d and ns.Sources.raidOnly(d.items) or {}) do if not raidLoot[id] then unavailable[id] = true end end
+  for id in pairs(d and ns.Sources.needsReagent(d.items, ns.RaidReagents or {}) or {}) do
     if not raidLoot[id] then unavailable[id] = true end
   end
   return unavailable
@@ -684,7 +678,7 @@ local function bisOpts(spec, set)
     tagged = { reputation = Core.data().repTagged or ns.Lists.reputation, profession = Core.data().profTagged or ns.Lists.profession, darkmoon = ns.Lists.darkmoon,
       unavailable = unavailableItems() },
     dualWield = ns.Spec.canDualWield(spec, classToken(), knows(674), LEVEL, LEVEL),
-    speeds = Core.data().speeds, daggers = Core.data().daggers, mainDagger = mainDagger(spec),
+    mainDagger = mainDagger(spec),
     sets = setsFor(set),
     unique = ns.UniqueEquipped,
   }
@@ -1217,7 +1211,7 @@ function Core.enchantRanking(spec, key, set, speed)
   if key == "ranged" then
     if not speed then
       local target = bisFor(spec, set)[18]
-      speed = target and d.speeds and d.speeds[target.id]
+      speed = target and target.item and target.item.speed
     end
     return ns.ScopeRanking(ns.Enchants.forSlot(key, set.ws, { raw = raw, n = 50 }), speed,
       function(st) return ns.Score.value(st, set.ws) end)
@@ -1296,7 +1290,7 @@ local function enchantPart(spec, set, worn)
       -- A scope is valued at the speed of the ranged weapon it goes on: the one equipped when it fits the row.
       local speed
       local wr = s.key == "ranged" and worn[s.inv]
-      if wr and wr.item and locs and locs[wr.item.slot] then speed = Core.data().speeds and Core.data().speeds[wr.id] end
+      if wr and wr.item and locs and locs[wr.item.slot] then speed = wr.item.speed end
       local full = Core.enchantRanking(spec, s.key, set, speed)
       local r = full
       -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
@@ -1657,23 +1651,13 @@ function Core.compute()
   local d, problem = Core.data()
   local set = d and spec and weightSet(spec)
   -- What the badge's hover says (SlotPanel.badgeHelp); the raw load reasons stay in /prep debug.
-  state.dataNote = { backupTitle = backupTitle() }
-  if d and d.snapshot then
-    state.dataNote.notInstalled = ns.Backup.notInstalled(d.liveProblem)
-    state.dataNote.simgear, state.dataNote.date = d.snapshot.simgearVersion, ns.Backup.date(d.snapshot)
-  end
+  state.dataNote = { dataTitle = dataTitle() }
   if not set then
-    state.badge = d and "No weights for this spec" or "No gear data" -- neither SimGear nor the backup loaded
+    state.badge = d and "No weights for this spec" or "No gear data"
     view.problem = problem
     return view
   end
-  -- Backup data says so even when the weights are estimates: both are worth knowing.
-  local estimated = ns.Score.isPlaceholder(set.ws) and "Est. weights"
-  if d.snapshot then
-    state.badge = "Snapshot" .. (estimated and (" · " .. estimated) or "")
-  else
-    state.badge = estimated or "SimGear live"
-  end
+  state.badge = ns.Score.isPlaceholder(set.ws) and "Est. weights" or nil
   local gear, gearTodos, rows, worn, scored, hitRow = gearPart(spec, set)
   -- Below 60: the level-60 targets to collect, with no readiness, gains or buff bar (#73).
   if level < LEVEL then
