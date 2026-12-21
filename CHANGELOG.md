@@ -4,6 +4,13 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.5-beta] - 2026-12-21
+
+### Changed
+
+- DPS specs: items the sim didn't rank are estimated from their slot's own ranked items, and never read above a ranked item
+  they don't beat on any stat. BiS picks don't change; the ~% of unranked items does, most of all for casters.
+
 ## [0.18.4-beta] - 2026-12-21
 
 ### Fixed
