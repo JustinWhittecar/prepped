@@ -187,27 +187,33 @@ end
 -- A run's stat weights (prepped-sim's ep, prepped#271 Phase 1): upstream's StatWeights on the reference profile in
 -- upstream's preset gear for the spec. Data only: nothing uses them yet. { weights = { [upstream stat name, e.g.
 -- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = each EP's standard error, reference = the stat at 1,
--- metric = "dps" or "tmi" (a tank's, over StatArmor), gear = the upstream gear file, upstream = the tag,
--- drift = { [stat] = { ours, upstream, pct } } for each stat more than 15% from upstream's preset EP (empty: none) },
--- as copies.
+-- metric = "dps" or "tmi" (a tank's, over StatStamina), gear = the upstream gear file, upstream = the tag,
+-- drift = { [stat] = { ours, upstream, pct } } for each stat more than 15% from upstream's preset EP (empty: none),
+-- threat = { weights, stdev, reference }, a tank's threat EP, nil when the run has none }, as copies.
 -- nil for a run without them (healers, runs before Phase 1) or with any field not in that shape.
 local EP_METRICS = { dps = true, tmi = true }
 local function finite(x) return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge end
-function Sim.ep(run)
-  if type(run) ~= "table" or type(run.ep) ~= "table" or type(run.epStdev) ~= "table" then return nil end
-  if not EP_METRICS[run.epMetric] or type(run.epReference) ~= "string" or type(run.epGear) ~= "string"
-    or type(run.epUpstream) ~= "string" or run.ep[run.epReference] ~= 1 then
-    return nil
-  end
+-- Copies of an EP table and its standard errors; nil unless reference reads 1 and every stat is well formed.
+local function epTables(ep, epStdev, reference)
+  if type(ep) ~= "table" or type(epStdev) ~= "table" or type(reference) ~= "string" or ep[reference] ~= 1 then return nil end
   local weights, stdev = {}, {}
-  for k, v in pairs(run.ep) do
-    local sd = run.epStdev[k]
+  for k, v in pairs(ep) do
+    local sd = epStdev[k]
     if type(k) ~= "string" or not (k:match("^Stat%u%w*$") or k:match("^PseudoStat%u%w*$")) or not finite(v)
       or not finite(sd) or sd < 0 then
       return nil
     end
     weights[k], stdev[k] = v, sd
   end
+  return weights, stdev
+end
+function Sim.ep(run)
+  if type(run) ~= "table" or not EP_METRICS[run.epMetric] or type(run.epGear) ~= "string"
+    or type(run.epUpstream) ~= "string" then
+    return nil
+  end
+  local weights, stdev = epTables(run.ep, run.epStdev, run.epReference)
+  if not weights then return nil end
   -- epDrift (owner 2026-12-14: a warning, not a block): the stats more than 15% from upstream's own preset EP.
   local drift = {}
   if run.epDrift ~= nil then
@@ -219,8 +225,14 @@ function Sim.ep(run)
       drift[k] = { ours = d.ours, upstream = d.upstream, pct = d.pct }
     end
   end
+  local threat
+  if run.epThreat ~= nil then
+    local w, sd = epTables(run.epThreat, run.epThreatStdev, run.epThreatReference)
+    if not w then return nil end
+    threat = { weights = w, stdev = sd, reference = run.epThreatReference }
+  end
   return { weights = weights, stdev = stdev, reference = run.epReference, metric = run.epMetric, gear = run.epGear,
-    upstream = run.epUpstream, drift = drift }
+    upstream = run.epUpstream, drift = drift, threat = threat }
 end
 
 -- The best set's figure in its metric: dps, or a healer's hps.

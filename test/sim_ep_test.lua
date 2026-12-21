@@ -46,11 +46,58 @@ local run = catRun()
 S.ep(run).weights.StatAgility = 9
 T.eq("a copy", run.ep.StatAgility, 1.1332)
 
--- A tank's: TMI over Armor.
-local bear = { ep = { StatArmor = 1, StatStamina = 5.2 }, epStdev = { StatArmor = 0.01, StatStamina = 0.3 },
-  epGear = "ui/specs/druid/feralbear/gear_sets/bear.gear.siml", epMetric = "tmi", epReference = "StatArmor", epUpstream = "v1.0.57" }
-T.eq("tank metric", S.ep(bear) and S.ep(bear).metric, "tmi")
-T.eq("tank stamina", S.ep(bear) and S.ep(bear).weights.StatStamina, 5.2)
+-- A tank's: TMI over Stamina, with its threat (TPS) weights beside it.
+local function bearRun()
+  return { ep = { StatStamina = 1, StatArmor = 0.02 }, epStdev = { StatStamina = 0.03, StatArmor = 0.003 },
+    epGear = "ui/specs/druid/feralbear/gear_sets/bear.gear.siml", epMetric = "tmi", epReference = "StatStamina",
+    epUpstream = "v1.0.111", epThreat = { StatStrength = 1, StatAgility = 0.8 },
+    epThreatStdev = { StatStrength = 0.01, StatAgility = 0.02 }, epThreatReference = "StatStrength" }
+end
+local b = S.ep(bearRun())
+T.eq("tank metric", b and b.metric, "tmi")
+T.eq("tank armor", b and b.weights.StatArmor, 0.02)
+T.eq("threat agility", b and b.threat and b.threat.weights.StatAgility, 0.8)
+T.eq("threat stdev", b and b.threat and b.threat.stdev.StatAgility, 0.02)
+T.eq("threat reference", b and b.threat and b.threat.reference, "StatStrength")
+local noThreat = bearRun()
+noThreat.epThreat, noThreat.epThreatStdev, noThreat.epThreatReference = nil, nil, nil
+T.eq("a tank without threat EP still has TMI's", S.ep(noThreat) and S.ep(noThreat).weights.StatArmor, 0.02)
+T.eq("no threat: nil", S.ep(noThreat) and S.ep(noThreat).threat, nil)
+for name, breakIt in pairs({
+  ["threat reference not 1"] = function(r) r.epThreat.StatStrength = 2 end,
+  ["threat stdev missing"] = function(r) r.epThreatStdev.StatAgility = nil end,
+  ["threat not a table"] = function(r) r.epThreat = 1 end,
+}) do
+  local r = bearRun()
+  breakIt(r)
+  T.eq(name .. ": none", S.ep(r), nil)
+end
+
+-- The contract with prepped-sim, on its real output (test/fixtures/ep_*.lua): Sim.ep reads every ep* field a run
+-- carries and no other, and keeps every stat.
+local emitted, read = {}, {}
+for _, key in ipairs({ "FERAL_CAT", "PALADIN_PROTECTION" }) do
+  local data = {}
+  assert(loadfile("test/fixtures/ep_" .. key .. ".lua"))("Prepped", data)
+  local sample = data.SimRankings[key].preraid.single
+  for k in pairs(sample) do
+    if k:match("^ep") then emitted[k] = true end
+  end
+  local got = S.ep(setmetatable({}, { __index = function(_, k)
+    read[k] = true
+    return sample[k]
+  end }))
+  T.eq(key .. " sample reads", type(got), "table")
+  local stats, kept = 0, 0
+  for k, v in pairs(sample.ep) do
+    stats = stats + 1
+    if got and got.weights[k] == v and got.stdev[k] == sample.epStdev[k] then kept = kept + 1 end
+  end
+  T.eq(key .. " keeps every stat", kept, stats)
+  T.eq(key .. " has stats", stats > 8, true)
+end
+for k in pairs(emitted) do T.eq("emitted " .. k .. " is read", read[k], true) end
+for k in pairs(read) do T.eq("read " .. k .. " is emitted", emitted[k], true) end
 
 -- None: no run, a run without ep (healers, runs before Phase 1), or an ep that isn't the shape: read as none.
 T.eq("no run", S.ep(nil), nil)
