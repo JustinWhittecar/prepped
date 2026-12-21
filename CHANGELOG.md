@@ -4,6 +4,17 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.2-beta] - 2026-12-21
+
+### Changed
+
+- Tank gear (Feral bear, Protection Warrior, Protection Paladin) is now ranked against Umbrinoth, wowsims' default
+  tank fight, instead of a model of the UBRS bosses. Your raid's usual debuffs and Fire Resistance Aura are on.
+  Many picks change. For bears in pre-raid gear, for example, Sentinel's Leather Pants and Highlander's Leather Boots
+  now edge out the Feralheart pieces, and Heart of Wyrmthalak joins Adaptive Combat Assistant as a trinket.
+- A tank's gear must still make enough threat to stay ahead of your top DPS: 932 threat per second, measured from
+  public Umbrinoth kills since the December 16 hotfixes (was 589, from UBRS).
+
 ## [0.18.1-beta] - 2026-12-20
 
 ### Changed
