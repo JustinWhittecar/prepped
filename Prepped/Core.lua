@@ -730,7 +730,6 @@ local function bisFor(spec, set, auto)
   if set.sim and case then
     local function hidden(id) local item = opts.items[id]; return item and ns.Bis.hiddenBy(id, item, f, opts.tagged) ~= nil end
     opts.locked, fromSim = ns.Sim.locked(ns.Sim.withNear(case.best, near, opts.items), picks, opts.items, hidden, opts.unique)
-    opts.simLocked = fromSim -- the sim knows nothing of tier 0.5 packs: Bis.pick may repair a mix
   end
   local bis = ns.Bis.pick(opts)
   for inv in pairs(fromSim or {}) do
@@ -823,7 +822,8 @@ Core.simFor = simFor
 -- Whether a spec has sim rankings for this class (any Pre-raid run), so its default weights choice is the sim.
 function Core.simmed(spec) return ns.Sim.has(ns.SimRankings, spec, classToken()) end
 
--- The switch a setup row offers for a spec (Sim.switch): "tank" for a simmed healer, else "aoe".
+-- The switch a setup row offers for a spec (Sim.switch): "tank" for a simmed healer ("none" if it has one profile), else
+-- "aoe".
 function Core.setupSwitch(spec) return ns.Sim.switch(ns.SimRankings, spec, classToken()) end
 
 -- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.
@@ -877,6 +877,8 @@ function Core.pickChoices(spec, inv, n)
   -- With sim rankings: ordered by the sim, each with its difference from Prepped's BiS as the slot panel words it.
   local sim, weigh = simFor(spec, set), weigher(spec, set)
   if sim then opts.score = simScore(spec, set) end
+  -- Relics often all tie (the sim sees no difference): the BiS first among them (#251).
+  if sim and auto and auto.item.slot == "INVTYPE_RELIC" then opts.prefer = { [auto.id] = true } end
   local cands = ns.Bis.candidates(opts, inv)
   -- Weights with a hit cap (prepped-sim#48): each item's hit on top of the rest of Prepped's BiS's, as the tooltip's
   -- "% of BiS" prices it, and ordered by that.
@@ -913,8 +915,9 @@ function Core.pickable(spec, inv, id)
   if not item then return false, "Prepped has no data for that item for this spec" end
   local dualWield = ns.Spec.canDualWield(spec, classToken(), knows(674), LEVEL, LEVEL)
   if not ns.Bis.fits(item, inv, dualWield) then return false, "that item doesn't go in this slot" end
-  local why = inv == 16 and mainDagger(spec)
-  if why and ns.Score.barredFromMainHand(ns.Bis.scored(id, item, Core.data()), { mainDagger = why }) then return false, why end
+  local bars = ({ [16] = ns.Score.barredFromMainHand, [17] = ns.Score.barredFromOffHand })[inv]
+  local why = bars and mainDagger(spec)
+  if why and bars(ns.Bis.scored(id, item, Core.data()), { mainDagger = why }) then return false, why end
   return true
 end
 
@@ -1578,14 +1581,16 @@ function Core.specContext(spec, choice, pkey, setName)
     local _, _, _, loc = C_Item.GetItemInfoInstant(link)
     return { name = C_Item.GetItemNameByID(id), slot = loc, stats = ns.Stats.addWeaponDps((ns.Stats.normalize(raw)), loc) }
   end
-  -- Whether the dagger rule keeps this item out of the main hand: a non-dagger by SimGear's extras and the
-  -- client's subclass (15 = dagger).
-  function ctx.barredMain(id, item, subclassID)
+  -- Whether the dagger rule keeps this item out of the main hand, or the off hand (Mutilate: both): a non-dagger by
+  -- SimGear's extras and the client's subclass (15 = dagger).
+  local function barredBy(rule, id, item, subclassID)
     if not ctx.mainDagger then return false end
     local c = ns.Bis.scored(id, item, d)
     c.classID, c.subclassID = c.classID or (subclassID and 2), c.subclassID or subclassID
-    return ns.Score.barredFromMainHand(c, { mainDagger = ctx.mainDagger })
+    return rule(c, { mainDagger = ctx.mainDagger })
   end
+  function ctx.barredMain(...) return barredBy(ns.Score.barredFromMainHand, ...) end
+  function ctx.barredOff(...) return barredBy(ns.Score.barredFromOffHand, ...) end
   function ctx.points(id, item, offHand)
     return points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)
   end

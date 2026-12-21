@@ -18,14 +18,14 @@ local MAIN_HAND = { INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPON = true }
 -- (shirts, tabards, bags) or that this character can't use. Whether it goes in the off hand is
 -- Bis.fitsOffHand's call: a weapon there (a one-hander, or an off-hand-only one like Left-Handed Claw)
 -- only for a dual wielder. barredMain: the spec's main attack needs a dagger and this weapon isn't one
--- (SimGear's mainDagger, Score.barredFromMainHand), so the main hand is no place for it.
-function Tooltip.placesFor(loc, dualWield, barredMain)
+-- (SimGear's mainDagger, Score.barredFromMainHand), so the main hand is no place for it; barredOff: nor the off hand.
+function Tooltip.placesFor(loc, dualWield, barredMain, barredOff)
   if SINGLE[loc] then return { { inv = SINGLE[loc] } } end
   if PAIR[loc] then return { { inv = PAIR[loc][1] }, { inv = PAIR[loc][2] } } end
   if loc == "INVTYPE_2HWEAPON" then return { { inv = 16, twoHand = true } } end
   local out = {}
   if MAIN_HAND[loc] and not barredMain then out[#out + 1] = { inv = 16 } end
-  if ns.Bis.fitsOffHand(loc, dualWield) then out[#out + 1] = { inv = 17, offHand = true } end
+  if ns.Bis.fitsOffHand(loc, dualWield) and not barredOff then out[#out + 1] = { inv = 17, offHand = true } end
   return #out > 0 and out or nil
 end
 
@@ -180,7 +180,7 @@ local function simLine(who, r, arrow, wornText)
     if words then notes[#notes + 1] = words end
     if r.estimated then notes[#notes + 1] = "estimated from weights" end
     local share = S.shareText(r.diff, r.ref, r.estimated)
-    s = s .. (share and (share .. " of BiS") or (r.diff < 0 and "below BiS" or "above BiS"))
+    s = s .. (share and (share .. " of BiS") or S.sideText(r.diff, r.estimated))
     if #notes > 0 then s = s .. " (" .. table.concat(notes, ", ") .. ")" end
   end
   if r.worn then

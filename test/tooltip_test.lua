@@ -26,6 +26,8 @@ T.eq("barred one-hander, dual wield: off hand only", #p == 1 and p[1].inv, 17)
 T.eq("barred one-hander valued as an off hand", p[1].offHand, true)
 T.eq("barred one-hander, no dual wield: nowhere", TT.placesFor("INVTYPE_WEAPON", false, true), nil)
 T.eq("barred main-hand-only weapon: nowhere", TT.placesFor("INVTYPE_WEAPONMAINHAND", true, true), nil)
+T.eq("barred from both hands: nowhere", TT.placesFor("INVTYPE_WEAPON", true, true, true), nil)
+T.eq("barred off-hand-only weapon: nowhere", TT.placesFor("INVTYPE_WEAPONOFFHAND", true, false, true), nil)
 T.eq("a dagger (not barred) still goes in the main hand", TT.placesFor("INVTYPE_WEAPON", true, false)[1].inv, 16)
 -- An off-hand-only weapon (Left-Handed Claw) is only gear for a dual wielder, by Bis's own rule.
 p = TT.placesFor("INVTYPE_WEAPONOFFHAND", true)
@@ -199,6 +201,8 @@ T.eq("one scale: sim", TT.line("Cat", { sim = true, diff = -18, ref = 120, dps =
 T.eq("one scale: weights", TT.line("Resto", { pct = 0.14 }), "Prepped (Resto): 14% of BiS")
 -- The same basis: an estimate reads exactly what the weights line would (38 of the BiS's 40 points: 95%).
 r = simEval(999, 38, 104, 30)
+T.eq("unraced item, a BiS with no worth: below",
+  TT.line(nil, { sim = true, diff = 0, estimated = true, gainDPS = 0, dps = 600, run = {} }):match("%a+ BiS"), "below BiS")
 T.eq("estimate = weights share", ns.Sim.shareText(r.diff, r.ref), TT.line(nil, { pct = 38 / 40 }):match("(%d+%%)"))
 -- No worth to measure against (no DPS per point): the line says which side of BiS, with no figure.
 T.eq("no slot worth: below", TT.line(nil, { sim = true, diff = -18, dps = 600 }), "Prepped: below BiS")

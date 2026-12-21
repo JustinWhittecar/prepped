@@ -8,9 +8,10 @@ local T = dofile("test/lib.lua")
 local DPS = { "BALANCE", "FERAL_CAT", "BEAST_MASTERY", "MARKSMANSHIP", "SURVIVAL", "SURVIVAL_MELEE", "ARCANE", "FIRE",
   "FROST", "RETRIBUTION", "SHADOW", "ASSASSINATION", "COMBAT", "SUBTLETY", "ELEMENTAL", "ENHANCEMENT", "AFFLICTION",
   "DEMONOLOGY", "DESTRUCTION", "ARMS", "FURY" }
--- The healer specs prepped-sim sims (its heal/specmap.json, milestone 5): Priest, and Holy Paladin (owner 2026-12-14),
--- filed as PALADIN_HOLY since HOLY is the Priest's. Their runs name their class.
-local HEALERS = { "HOLY", "DISCIPLINE", "PALADIN_HOLY" }
+-- The healer specs prepped-sim sims (its heal/specmap.json, milestone 5): Priest, Holy Paladin (owner 2026-12-14), filed
+-- as PALADIN_HOLY since HOLY is the Priest's, and Restoration Shaman (prepped-sim #37), filed as SHAMAN_RESTORATION
+-- since RESTORATION is the Druid's too. Their runs name their class.
+local HEALERS = { "HOLY", "DISCIPLINE", "PALADIN_HOLY", "SHAMAN_RESTORATION" }
 for _, spec in ipairs(HEALERS) do DPS[#DPS + 1] = spec end
 -- The tank specs prepped-sim ranks (its tank/specs.json, milestone 4): every tank (owner, 2026-12-10). Warrior and
 -- Paladin share the PROTECTION spec key, so their files are <CLASS>_PROTECTION (prepped-sim #39).

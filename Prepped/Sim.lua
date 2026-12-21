@@ -92,24 +92,29 @@ local function pct(x)
 end
 
 -- The encounter a setup (or nil: a spec's own profile, no setup) reads: a spec with healer runs its healing-demand
--- profile (Sim.healerProfile: the setup's healProfile, else the spec's default); any other the setup's AoE switch's
--- ("aoe") or single target.
+-- profile (its only one, else Sim.healerProfile: the setup's healProfile, else the spec's default); any other the
+-- setup's AoE switch's ("aoe") or single target.
 function Sim.encounter(all, spec, class, setup)
-  if Sim.healerProfiles(all, spec, class) then return Sim.healerProfile(spec, setup and setup.healProfile) end
+  local profiles = Sim.healerProfiles(all, spec, class)
+  if profiles and #profiles == 1 then return profiles[1] end
+  if profiles then return Sim.healerProfile(spec, setup and setup.healProfile) end
   return (setup and setup.aoe == true) and "aoe" or "single"
 end
 
 -- The switch a setup row offers for the spec: "tank" (rank against the tank healer's demand, not the group's) for a
--- spec with healer runs, else "aoe" (AoE pulls). Both are stored on the setup (healProfile, aoe).
+-- spec with healer runs, "none" when those have one profile (Restoration Shaman: group), else "aoe" (AoE pulls). Both
+-- are stored on the setup (healProfile, aoe).
 function Sim.switch(all, spec, class)
-  return Sim.healerProfiles(all, spec, class) and "tank" or "aoe"
+  local profiles = Sim.healerProfiles(all, spec, class)
+  if not profiles then return "aoe" end
+  return #profiles == 1 and "none" or "tank"
 end
 
 -- A setup's switch in words, for /prep setup: ", tank healer" or ", group healer" (default by spec), ", AoE", or "".
 -- aoeRun: the spec has an AoE run; without one an AoE setup ranks by weights, and says so (#88).
 function Sim.switchText(spec, setup, switch, aoeRun)
   if switch == "tank" then return ", " .. Sim.healerProfile(spec, setup and setup.healProfile) .. " healer" end
-  if not (setup and setup.aoe) then return "" end
+  if switch == "none" or not (setup and setup.aoe) then return "" end
   return aoeRun and ", AoE" or ", AoE (weights, no sim yet)"
 end
 
@@ -184,6 +189,57 @@ function Sim.metric(run)
   return Sim.METRICS[type(run) == "table" and run.metric or "dps"] or Sim.METRICS.dps
 end
 
+-- A run's stat weights (prepped-sim's ep, prepped#271 Phase 1): upstream's StatWeights on the reference profile in
+-- upstream's preset gear for the spec. Data only: nothing uses them yet. { weights = { [upstream stat name, e.g.
+-- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = each EP's standard error, reference = the stat at 1,
+-- metric = "dps" or "tmi" (a tank's, over StatStamina), gear = the upstream gear file, upstream = the tag,
+-- drift = { [stat] = { ours, upstream, pct } } for each stat more than 15% from upstream's preset EP (empty: none),
+-- threat = { weights, stdev, reference }, a tank's threat EP, nil when the run has none }, as copies.
+-- nil for a run without them (healers, runs before Phase 1) or with any field not in that shape.
+local EP_METRICS = { dps = true, tmi = true }
+local function finite(x) return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge end
+-- Copies of an EP table and its standard errors; nil unless reference reads 1 and every stat is well formed.
+local function epTables(ep, epStdev, reference)
+  if type(ep) ~= "table" or type(epStdev) ~= "table" or type(reference) ~= "string" or ep[reference] ~= 1 then return nil end
+  local weights, stdev = {}, {}
+  for k, v in pairs(ep) do
+    local sd = epStdev[k]
+    if type(k) ~= "string" or not (k:match("^Stat%u%w*$") or k:match("^PseudoStat%u%w*$")) or not finite(v)
+      or not finite(sd) or sd < 0 then
+      return nil
+    end
+    weights[k], stdev[k] = v, sd
+  end
+  return weights, stdev
+end
+function Sim.ep(run)
+  if type(run) ~= "table" or not EP_METRICS[run.epMetric] or type(run.epGear) ~= "string"
+    or type(run.epUpstream) ~= "string" then
+    return nil
+  end
+  local weights, stdev = epTables(run.ep, run.epStdev, run.epReference)
+  if not weights then return nil end
+  -- epDrift (owner 2026-12-14: a warning, not a block): the stats more than 15% from upstream's own preset EP.
+  local drift = {}
+  if run.epDrift ~= nil then
+    if type(run.epDrift) ~= "table" then return nil end
+    for k, d in pairs(run.epDrift) do
+      if weights[k] == nil or type(d) ~= "table" or not finite(d.ours) or not finite(d.upstream) or not finite(d.pct) then
+        return nil
+      end
+      drift[k] = { ours = d.ours, upstream = d.upstream, pct = d.pct }
+    end
+  end
+  local threat
+  if run.epThreat ~= nil then
+    local w, sd = epTables(run.epThreat, run.epThreatStdev, run.epThreatReference)
+    if not w then return nil end
+    threat = { weights = w, stdev = sd, reference = run.epThreatReference }
+  end
+  return { weights = weights, stdev = stdev, reference = run.epReference, metric = run.epMetric, gear = run.epGear,
+    upstream = run.epUpstream, drift = drift, threat = threat }
+end
+
 -- The best set's figure in its metric: dps, or a healer's hps.
 function Sim.best(run)
   return run and run[Sim.metric(run).field]
@@ -214,13 +270,19 @@ function Sim.shareText(diff, ref, estimated)
   return (estimated and "~" or "") .. s .. "%"
 end
 
+-- Which side of the slot's BiS an item is on, where its BiS has no worth to take a share of (a relic no stat weight
+-- values). An estimate of 0 is an item the sim didn't rank and the weights see nothing in: below, never above (#251).
+function Sim.sideText(diff, estimated)
+  return (diff < 0 or (estimated and diff == 0)) and "below BiS" or "above BiS"
+end
+
 -- An item's slot panel cell (and the pick menu's note), on the tooltip's scale for every metric: its share of the
 -- slot's BiS (Sim.shareText on ref, the slot BiS's worth from Sim.slotRef; "below BiS" or "above BiS" without one),
 -- "≈ BiS" for a tie. belowFloor: a tank's item under the threat floor (Sim.versus), never ranked: "Low threat".
 function Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
   if belowFloor then return "Low threat" end
   if tie then return "≈ BiS" end
-  return Sim.shareText(diff, ref, estimated) or (diff < 0 and "below BiS" or "above BiS")
+  return Sim.shareText(diff, ref, estimated) or Sim.sideText(diff, estimated)
 end
 
 -- A difference against BiS, the figure an upgrade's gain is worded in. In a relative metric (DPS, a tank's TMI) a
@@ -483,8 +545,9 @@ function Sim.versus(sim, inv, item, target)
     if low then diff = math.min(diff, low - (b.tie and 0 or b.delta)) end
   end
   -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
-  -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS). capped: it was.
-  if b and not a and diff > 0 then return { diff = 0, estimated = true, capped = true } end
+  -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS), nor as good as one
+  -- the weights see nothing in (#251: a relic). capped: it was.
+  if b and not a and (diff > 0 or (diff == 0 and target.points <= 0)) then return { diff = 0, estimated = true, capped = true } end
   return { diff = diff, estimated = true }
 end
 
