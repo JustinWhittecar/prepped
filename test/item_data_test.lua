@@ -4,8 +4,8 @@ local T = dofile("test/lib.lua")
 
 -- Items per class at v1.0.111. A tag bump may move these a little; a class outside 95%-115% of its count fails, so look
 -- at what upstream added or removed (tools/build_items.py --report) before changing a number here.
-local COUNT = { Druid = 3248, Hunter = 3935, Mage = 2232, Paladin = 4777, Priest = 2277, Rogue = 3065, Shaman = 4167,
-  Warlock = 2238, Warrior = 5073 }
+local COUNT = { Druid = 3648, Hunter = 4470, Mage = 2510, Paladin = 5297, Priest = 2546, Rogue = 3475, Shaman = 4693,
+  Warlock = 2517, Warrior = 5672 }
 local SLOTS = {}
 for s in ("HEAD NECK SHOULDER CHEST WAIST LEGS FEET WRIST HAND CLOAK FINGER TRINKET 2HWEAPON WEAPON WEAPONMAINHAND"
   .. " WEAPONOFFHAND SHIELD HOLDABLE RANGED RANGEDRIGHT THROWN RELIC"):gmatch("%S+") do SLOTS["INVTYPE_" .. s] = true end
@@ -14,7 +14,7 @@ local WEAPON = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONM
   INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 
 local function inBand(n, want) return n >= want * 0.95 and n <= want * 1.15 end
-T.eq("band: a tenth fewer fails", inBand(math.floor(3248 * 0.9), 3248), false)
+T.eq("band: a tenth fewer fails", inBand(math.floor(3648 * 0.9), 3648), false)
 
 local tags, all = {}, {}
 for class, want in pairs(COUNT) do
@@ -29,7 +29,7 @@ for class, want in pairs(COUNT) do
     all[id] = it
     local why = not SLOTS[it.slot] and "slot" or type(it.name) ~= "string" and "name" or it.phase ~= 1 and "phase"
       or type(it.stats) ~= "table" and "stats" or it.req > 60 and "req" or type(it.sources) ~= "table" and "sources"
-      or (it.slot ~= "INVTYPE_TRINKET" and it.slot ~= "INVTYPE_RELIC" and it.ilvl < 40) and "ilvl"
+      or (it.slot ~= "INVTYPE_TRINKET" and it.slot ~= "INVTYPE_RELIC" and it.ilvl < 25) and "ilvl"
       or (WEAPON[it.slot] and not it.speed) and "speed" or nil
     for _, s in ipairs(it.sources or {}) do if not KINDS[s.type] then why = "source " .. tostring(s.type) end end
     if why then bad[#bad + 1] = id .. " " .. why end

@@ -14,8 +14,9 @@ MIN_ITEMS items, and writes nothing until every class has passed. test/item_data
 band, so a tag that drops a class's items can't pass unnoticed.
 
 Which items: what the class can equip (Classes.lua's rules and db.json's class list) with required level 60 or less, in
-phase 1 (PHASE: db.json's phase 2 is content Forever hasn't opened, the classic rank gear among it), at item level 40 or
-more, or a trinket or relic of any level (POOL_FLOOR: the few low-level ones that still win are those).
+phase 1 (PHASE: db.json's phase 2 is content Forever hasn't opened, the classic rank gear among it), at item level 25 or
+more, or a trinket or relic of any level (POOL_FLOOR: low-level items with an effect or a school of magic still win, such as
+Gloves of the Greatfather, item level 38, in a Balance raid set).
 
 Each item is in the shape Prepped reads (SimGear's, as data/RaidLoot.lua's: name, slot, quality, ilvl, req, stats, speed,
 dagger, sources), plus:
@@ -69,7 +70,7 @@ QUALITY = {0: "poor", 1: "common", 2: "uncommon", 3: "rare", 4: "epic", 5: "lege
 ILVL_FLOOR, LEVEL = 50, 60
 FACTION_SIDE = {1: "Alliance", 2: "Horde"}
 # --write: the phase that is open, the item level floor, and the fewest items a class can have (each has 2,000 or more).
-PHASE, POOL_FLOOR, MIN_ITEMS = 1, 40, 1500
+PHASE, POOL_FLOOR, MIN_ITEMS = 1, 25, 1500
 ANY_LEVEL_SLOTS = {"INVTYPE_TRINKET", "INVTYPE_RELIC"}
 # PvP ranks by side, as item names carry them ("Premier Knight-Captain's Chain Legguards"). Checked against the side
 # SimGear 0.24.0 gives each of these items: they agree on all 440 both have.
