@@ -1330,8 +1330,11 @@ local function enchantPart(spec, set, worn)
         end
         local wornOpt
         for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
-        if simTarget.tie then
-          h, known = best, true -- no gain the sim can tell from none
+        local ties, tieNames = ns.Sim.enchantTies(options, simTarget, sim.run, ns.cdb.filters.nexus,
+          ns.Readiness.MIN_GAIN)
+        if tieNames then bestName = ns.Sim.orList(tieNames) end
+        if simTarget.tie or (ties and id and ties[id]) then
+          h, known = best, true -- no gain the sim can tell from none, or one of the target's ties
         elseif wornOpt then
           h, known = best * math.max(0, math.min(1, wornOpt.gain / simTarget.gain)), true
         end
