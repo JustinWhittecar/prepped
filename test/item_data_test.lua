@@ -31,7 +31,10 @@ for class, want in pairs(COUNT) do
       or type(it.stats) ~= "table" and "stats" or it.req > 60 and "req" or type(it.sources) ~= "table" and "sources"
       or (it.slot ~= "INVTYPE_TRINKET" and it.slot ~= "INVTYPE_RELIC" and it.ilvl < 25) and "ilvl"
       or (WEAPON[it.slot] and not it.speed) and "speed" or nil
-    for _, s in ipairs(it.sources or {}) do if not KINDS[s.type] then why = "source " .. tostring(s.type) end end
+    for _, s in ipairs(it.sources or {}) do 
+      if not KINDS[s.type] then why = "source " .. tostring(s.type) end
+      if s.name and s.name ~= s.name:match("^%s*(.-)%s*$") then why = "source name '" .. s.name .. "'" end
+    end
     if why then bad[#bad + 1] = id .. " " .. why end
   end
   T.eq(class .. ": item count in band (" .. n .. ", want about " .. want .. ")", inBand(n, want), true)

@@ -622,7 +622,7 @@ def write_all(db, raw, tag, root):
 def make_db(items, raw):
     db = Db(items, raid_loot_lib(), class_equip())
     db.zones = {z["id"]: z["name"] for z in raw.get("zones", [])}
-    db.npcs = {n["id"]: n["name"] for n in raw.get("npcs", [])}
+    db.npcs = {n["id"]: n["name"].strip() for n in raw.get("npcs", [])}
     return db
 
 
