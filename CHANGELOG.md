@@ -4,6 +4,8 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.1-beta] - 2026-12-20
+
 ### Changed
 
 - Enchants the sim can't tell apart (they differ by less than 0.05% of your DPS) share the to-do, e.g. "Agility or
