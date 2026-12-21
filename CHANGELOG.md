@@ -4,6 +4,15 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.4-beta] - 2026-12-21
+
+### Fixed
+
+- Tier 0.5: BiS can mix pieces from different reward packs of one hand-in quest, since Deliana and Mokvar sell the rest.
+  Changes Enhancement and Elemental Shaman picks.
+- Assassination: only daggers in the off hand too, since Mutilate needs one in each hand.
+- Relics the sim didn't rank no longer read "above BiS", and the BiS relic comes first among ties.
+
 ## [0.18.3-beta] - 2026-12-21
 
 ### Added
