@@ -6,13 +6,23 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ### Added
 
+- Tier 1: every class's raid and crafted Tier 1 pieces are in BiS, the pick menu and the sim's raid case. A token
+  piece shows under the boss that drops its token.
+- 84 more Hyjal Summit and Barrow Deeps drops that Wowhead's loot lists were missing.
+- Holy Paladin gear is ranked by the sim (raid healing) instead of weights.
 - The four Natural flasks (Accuracy, Aggression, Precision, Swiftness) are in the consumable plan. Their 2% bonus
   only works in Mount Hyjal, Hyjal Summit and the Barrow Deeps. Accuracy's hit counts only up to your spec's hit cap.
 
 ### Changed
 
-- Item data and weights follow SimGear Forever **0.20.0** (was 0.19.3). Random-suffix items that come in more than
-  one size now score at their smallest size instead of the average, so some of them rank a little lower.
+- Sim rankings rerun for every spec on wowsims **v1.0.104** (was v1.0.37), so the raid case now sees the 12-14 raid
+  item level raise and the 12-16 hotfixes. Example: Vest of the Lightless Sky (now +1% hit, +1.5% crit) replaces
+  Timbermaw Tunic as the Feral cat raid chest.
+- Raid item stats follow the 12-14 raid item level raise and the 12-16 hotfixes (Tier 1 heads ilvl 70, chests 72).
+- Item data and weights follow SimGear Forever **0.24.0** (was 0.19.3). Random-suffix items that come in more than
+  one size now score at their smallest size instead of the average, so some of them rank a little lower. Haste on
+  items now counts in the sim. Sentinel's Libram now scores above Libram of Law for Protection, and Totem of the
+  Storm edges Totem of Rage for Enhancement.
 - Consumables: Brilliant Wizard Oil, Brilliant Mana Oil and Mageblood Elixir are no longer planned. They come from
   the Zandalar Tribe, which isn't in the game yet. Casters and Protection/Retribution Paladins get Wizard Oil instead,
   and healers get Lesser Mana Oil.
