@@ -26,6 +26,8 @@ T.eq("barred one-hander, dual wield: off hand only", #p == 1 and p[1].inv, 17)
 T.eq("barred one-hander valued as an off hand", p[1].offHand, true)
 T.eq("barred one-hander, no dual wield: nowhere", TT.placesFor("INVTYPE_WEAPON", false, true), nil)
 T.eq("barred main-hand-only weapon: nowhere", TT.placesFor("INVTYPE_WEAPONMAINHAND", true, true), nil)
+T.eq("barred from both hands: nowhere", TT.placesFor("INVTYPE_WEAPON", true, true, true), nil)
+T.eq("barred off-hand-only weapon: nowhere", TT.placesFor("INVTYPE_WEAPONOFFHAND", true, false, true), nil)
 T.eq("a dagger (not barred) still goes in the main hand", TT.placesFor("INVTYPE_WEAPON", true, false)[1].inv, 16)
 -- An off-hand-only weapon (Left-Handed Claw) is only gear for a dual wielder, by Bis's own rule.
 p = TT.placesFor("INVTYPE_WEAPONOFFHAND", true)
