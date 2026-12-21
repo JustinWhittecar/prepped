@@ -11,6 +11,7 @@ T.eq("raid craft: not Lionheart Helm", F.raidCrafts[12640], nil)
 T.eq("Warsong: Legionnaire's Band, Horde Honored", F.warsong[19510].Horde, 5)
 T.eq("Warsong: Legionnaire's Band, not Alliance", F.warsong[19510].Alliance, nil)
 T.eq("Warsong: Berserker Bracers, both sides Exalted", F.warsong[19578].Horde .. " " .. F.warsong[19578].Alliance, "7 7")
+T.eq("quest level: For The Horde!", F.questLevel[4974], 60)
 
 local checked, spells = {}, 0
 for line in io.lines("tools/crafts-checked.txt") do
@@ -27,8 +28,8 @@ for _, class in ipairs(CLASSES) do
       if s.type == "crafted" then
         crafts = crafts + 1
         if not checked[s.spell] then unchecked[#unchecked + 1] = id .. " " .. it.name end
-      elseif s.type == "reputation" and not F.factions[s.faction] then
-        noName[#noName + 1] = tostring(s.faction)
+      elseif s.type == "reputation" and not F.factions[s.repFaction] then
+        noName[#noName + 1] = tostring(s.repFaction)
       end
     end
   end
