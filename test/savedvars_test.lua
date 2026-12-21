@@ -242,4 +242,16 @@ do
   T.eq("every wrong type loads", failures, 0)
 end
 
+-- Enchant picks (#215): older data has none; readable ones are kept, a broken one dropped.
+do
+  local _, old = ns.SavedVars.load({ schema = 2 }, { schema = 2, picks = { FERAL_BEAR = { [16] = 5 } } })
+  T.eq("older data: no enchant picks", type(old.enchantPicks) == "table" and next(old.enchantPicks), nil)
+  T.eq("older data: item picks kept", old.picks.FERAL_BEAR[16], 5)
+  local _, c, notes = ns.SavedVars.load({}, { schema = 2, enchantPicks = { FERAL_BEAR = { [16] = 1900, [10] = "x" }, BAD = 5 } })
+  T.eq("enchant pick kept", c.enchantPicks.FERAL_BEAR[16], 1900)
+  T.eq("broken enchant pick dropped", c.enchantPicks.FERAL_BEAR[10], nil)
+  T.eq("broken profile dropped", c.enchantPicks.BAD, nil)
+  T.eq("noted", table.concat(notes, " "):find("enchantPicks", 1, true) ~= nil, true)
+end
+
 T.done()
