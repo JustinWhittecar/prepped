@@ -919,8 +919,9 @@ function Core.pickable(spec, inv, id)
   if not item then return false, "Prepped has no data for that item for this spec" end
   local dualWield = ns.Spec.canDualWield(spec, classToken(), knows(674), LEVEL, LEVEL)
   if not ns.Bis.fits(item, inv, dualWield) then return false, "that item doesn't go in this slot" end
-  local why = inv == 16 and mainDagger(spec)
-  if why and ns.Score.barredFromMainHand(ns.Bis.scored(id, item, Core.data()), { mainDagger = why }) then return false, why end
+  local bars = ({ [16] = ns.Score.barredFromMainHand, [17] = ns.Score.barredFromOffHand })[inv]
+  local why = bars and mainDagger(spec)
+  if why and bars(ns.Bis.scored(id, item, Core.data()), { mainDagger = why }) then return false, why end
   return true
 end
 
@@ -1584,14 +1585,16 @@ function Core.specContext(spec, choice, pkey, setName)
     local _, _, _, loc = C_Item.GetItemInfoInstant(link)
     return { name = C_Item.GetItemNameByID(id), slot = loc, stats = ns.Stats.addWeaponDps((ns.Stats.normalize(raw)), loc) }
   end
-  -- Whether the dagger rule keeps this item out of the main hand: a non-dagger by SimGear's extras and the
-  -- client's subclass (15 = dagger).
-  function ctx.barredMain(id, item, subclassID)
+  -- Whether the dagger rule keeps this item out of the main hand, or the off hand (Mutilate: both): a non-dagger by
+  -- SimGear's extras and the client's subclass (15 = dagger).
+  local function barredBy(rule, id, item, subclassID)
     if not ctx.mainDagger then return false end
     local c = ns.Bis.scored(id, item, d)
     c.classID, c.subclassID = c.classID or (subclassID and 2), c.subclassID or subclassID
-    return ns.Score.barredFromMainHand(c, { mainDagger = ctx.mainDagger })
+    return rule(c, { mainDagger = ctx.mainDagger })
   end
+  function ctx.barredMain(...) return barredBy(ns.Score.barredFromMainHand, ...) end
+  function ctx.barredOff(...) return barredBy(ns.Score.barredFromOffHand, ...) end
   function ctx.points(id, item, offHand)
     return points(id, offHand and ns.Score.inOffHand(item) or item, set.ws)
   end

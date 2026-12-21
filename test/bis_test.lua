@@ -1,5 +1,5 @@
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "Rank.lua", "Bis.lua")
+local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua", "vendor/SimGear/Stats.lua", "vendor/SimGear/HitCap.lua", "vendor/SimGear/Score.lua", "Rank.lua", "Bis.lua")
 local B = ns.Bis
 
 local CAT = { weights = { Agility = 2, Strength = 2, Stamina = 0.5 }, source = { kind = "sim" } }
@@ -484,6 +484,24 @@ T.eq("dagger rule: the main-hand menu lists daggers only", table.concat(mhList, 
 local ohList = {}
 for _, c in ipairs(B.candidates(assaOpts, 17)) do ohList[#ohList + 1] = c.id end
 T.eq("dagger rule: the off-hand menu keeps one-handers", table.concat(ohList, ","), "17705,12582")
+-- Mutilate's rule covers both hands (SimGear's Classes bothHands): no sword in the off hand either (#211).
+local both = {}
+for k, v in pairs(assaOpts) do both[k] = v end
+both.mainDagger = ns.Spec.mainDagger("ASSASSINATION", "ROGUE", true, 60, 60)
+both.items = { [17705] = assaItems[17705], [12582] = assaItems[12582],
+  [2163] = item("INVTYPE_WEAPON", { MainHandDps = 30 }, { name = "Shadowblade" }) }
+both.daggers = { [12582] = true, [2163] = true }
+assa = B.pick(both)
+T.eq("both hands: the best dagger in the main hand", assa[16] and assa[16].id, 12582)
+T.eq("both hands: a dagger in the off hand", assa[17] and assa[17].id, 2163)
+both.locked = { [16] = 12582 }
+T.eq("both hands: beside your main hand pick too", B.pick(both)[17].id, 2163)
+both.locked = nil
+ohList = {}
+for _, c in ipairs(B.candidates(both, 17)) do ohList[#ohList + 1] = c.id end
+T.eq("both hands: the off-hand menu lists daggers only", table.concat(ohList, ","), "12582,2163")
+both.owned = true
+T.eq("both hands: Equip best too", B.pick(both)[17].id, 2163)
 -- A client-loaded item (subclass 15) is a dagger too, as Score.isDagger says.
 T.eq("dagger rule: subclass 15 counts", B.pick({ items = { [1] = item("INVTYPE_WEAPON", { MainHandDps = 1 }, { subclassID = 15, classID = 2 }) },
   weightSet = ASSA, mainDagger = "x" })[16] ~= nil, true)

@@ -74,6 +74,12 @@ local function barred(c, opts)
   return opts.mainDagger ~= nil and ns.Score.barredFromMainHand(Bis.scored(c.id, c.item, opts), opts)
 end
 
+-- Whether it keeps this item out of the off hand too, as Score.barredFromOffHand rules (Mutilate: a dagger in each
+-- hand, wowsims/forever's registerMutilate, #211).
+local function barredOff(c, opts)
+  return opts.mainDagger ~= nil and ns.Score.barredFromOffHand(Bis.scored(c.id, c.item, opts), opts)
+end
+
 -- The best candidate in `list` other than `notID`.
 local function best(list, notID)
   for _, c in ipairs(list) do if c.id ~= notID then return c end end
@@ -105,16 +111,19 @@ local function mainHandOK(c, opts)
   return MAIN_HAND[c.item.slot] and not barred(c, opts)
 end
 
+-- An off-hand candidate: what the class can hold there and the spec's dagger rule allows.
+local function offHandOK(c, opts)
+  return fitsOffHand(c.item.slot, opts.dualWield) and not barredOff(c, opts)
+end
+
 local function pickWeapons(bis, cands, opts, pin16, pin17)
-  local dualWield = opts.dualWield
   -- Your picks: a pinned two-hander fills both hands; a pinned hand keeps the best item for the other.
   if pin16 and pin16.item.slot == "INVTYPE_2HWEAPON" then bis[16] = pin16; return end
   if pin16 or pin17 then
     local mainBest, offBest
     for _, c in ipairs(cands) do
-      local loc = c.item.slot
       if not pin16 and mainHandOK(c, opts) and c.id ~= (pin17 and pin17.id) and (not mainBest or byPoints(c, mainBest)) then mainBest = c end
-      if not pin17 and fitsOffHand(loc, dualWield) and c.id ~= (pin16 and pin16.id) then
+      if not pin17 and offHandOK(c, opts) and c.id ~= (pin16 and pin16.id) then
         local o = offHandOf(c, opts)
         if not offBest or byPoints(o, offBest) then offBest = o end
       end
@@ -130,7 +139,7 @@ local function pickWeapons(bis, cands, opts, pin16, pin17)
       if not twoHand or byPoints(c, twoHand) then twoHand = c end
     end
     if mainHandOK(c, opts) then mains[#mains + 1] = c end
-    if fitsOffHand(loc, dualWield) then
+    if offHandOK(c, opts) then
       offs[#offs + 1] = offHandOf(c, opts)
     end
   end
@@ -273,7 +282,7 @@ local function applyHitCap(bis, ranked, weapons, opts)
   local mains, offs = {}, {}
   for _, c in ipairs(weapons) do
     if mainHandOK(c, opts) or c.item.slot == "INVTYPE_2HWEAPON" then mains[#mains + 1] = c end
-    if fitsOffHand(c.item.slot, opts.dualWield) then offs[#offs + 1] = offHandOf(c, opts) end
+    if offHandOK(c, opts) then offs[#offs + 1] = offHandOf(c, opts) end
   end
   table.sort(mains, byPoints)
   table.sort(offs, byPoints)
@@ -438,8 +447,8 @@ function Bis.candidates(opts, inv)
   local out = {}
   if inv == 16 or inv == 17 then
     for _, c in ipairs(weapons) do
-      -- The main-hand list obeys the dagger rule (SimGear's main-hand list holds only daggers then).
-      if fits(c.item, inv, opts.dualWield) and not (inv == 16 and barred(c, opts)) then
+      -- Both lists obey the dagger rule (SimGear's main-hand list holds only daggers then).
+      if fits(c.item, inv, opts.dualWield) and not (inv == 16 and barred or barredOff)(c, opts) then
         out[#out + 1] = inv == 17 and offHandOf(c, opts) or c
       end
     end
@@ -460,7 +469,7 @@ end
 -- locked ({[inv] = id}: your picks, which take the slot), owned (the items are what you have: no source
 -- or filter checks), prefer ({[id] = true}: wins a tie, e.g. what you wear), sets ({[setID] = {items = {[id] = true},
 -- bonuses = {{count, points}}}}: bonuses in the spec's points), speeds and daggers ({[id] = ...}: SimGear's
--- extras, for weapon speed, Bis.scored), mainDagger (the reason a non-dagger can't be the main hand, or nil:
+-- extras, for weapon speed, Bis.scored), mainDagger (the reason a non-dagger can't be the main hand, nor the off hand where the rule says so, or nil:
 -- SimGear's Spec.mainDagger), score (function(id, item, offHand): an item's points from elsewhere, sim
 -- rankings, in place of the weights), hitCap (the spec's hit cap from its sim run, HitCaps.lua: hit past
 -- it stops counting, applyHitCap; weights only, not with score).

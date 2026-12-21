@@ -66,8 +66,9 @@ function IT.evaluate(spec, id, link, lines, choice, pkey, setName)
   local item = ctx.item(id, link)
   if not item then return UNSCORED end
   -- The spec's main attack needs a dagger and this isn't one: the off hand is its only place, if any.
-  if ctx.barredMain(id, item, subclassID) then
-    places = TT.placesFor(loc, ctx.dualWield, true)
+  local barredMain, barredOff = ctx.barredMain(id, item, subclassID), ctx.barredOff(id, item, subclassID)
+  if barredMain or barredOff then
+    places = TT.placesFor(loc, ctx.dualWield, barredMain, barredOff)
     if not places then return SKIP end
   end
   local worn = false
