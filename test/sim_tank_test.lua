@@ -125,4 +125,22 @@ T.eq("tooltip: better than the target", TT.line(nil, { sim = true, diff = 40, re
 head = headRow(999, 20)
 T.eq("panel: estimated detail", head.simHow, "~50% of BiS, more damage taken, estimated from weights")
 
+-- An unraced item is estimated from the raced items too, not only the best one (owner 2026-12-21: Drakefire Amulet, 10
+-- Stamina, read as an upgrade over Horn of Ve'han, 10 Stamina, 5 Defense and 1.3% hit, which the sim had put further
+-- behind the best neck than the weights do).
+local neck = { role = "tank", metric = "tmi", tmi = 20000, slots = { [2] = { { 1, 0 }, { 2, -1000 }, { 3, -100, true } }, [16] = { { 4, 0 } } } }
+local pts = { 50, 40, 30, 60 }
+local sim = { run = neck, perPoint = 10, anchors = S.anchors(neck, function(id) return pts[id] end) }
+local bestNeck = { id = 1, points = 50 }
+T.eq("anchors: not the hands", sim.anchors[16], nil)
+T.eq("estimate: under a raced item with better stats", S.versus(sim, 2, { id = 9, points = 10 }, bestNeck).diff, -1300)
+T.eq("estimate: against that item, a loss", S.versus(sim, 2, { id = 9, points = 10 }, { id = 2, points = 40 }).diff, -300)
+T.eq("estimate: fewer points, still lower", S.versus(sim, 2, { id = 8, points = 5 }, bestNeck).diff, -1350)
+T.eq("estimate: more points than the raced item isn't held under it", S.versus(sim, 2, { id = 7, points = 45 }, bestNeck).diff, -50)
+T.eq("raced items keep the sim's figures", S.versus(sim, 2, { id = 2, points = 40 }, bestNeck).diff, -1000)
+local worn = TT.evaluate({ sim = sim, id = 9, places = { { inv = 2, points = 10 } }, bis = { [2] = 50 }, bisIDs = { [2] = 1 },
+  worn = { [2] = 40 }, wornIDs = { [2] = 2 } })
+T.eq("tooltip: not an upgrade over the raced item", worn.gain, nil)
+T.eq("a DPS run has no anchors", S.anchors(cat, function() return 1 end), nil)
+
 T.done()

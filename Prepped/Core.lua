@@ -817,10 +817,12 @@ local function simFor(spec, set)
       if not items[id] then return nil end
       return weigh(id, nil, inv == 17)
     end, setupWeigher(spec, set)) }
+    set.simInfo.anchors = ns.Sim.anchors(set.sim, function(id) return weigh(id) end)
   end
   local near, case = nearFor(set)
   if not near then return set.simInfo end
-  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, near = near, best = case.best }
+  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, anchors = set.simInfo.anchors, near = near,
+    best = case.best }
 end
 Core.simFor = simFor
 
