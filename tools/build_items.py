@@ -535,15 +535,28 @@ ENCHANT_SLOT = {(2, 0): "neck", (4, 0): "back", (5, 0): "chest", (6, 0): "wrist"
                 (13, 0): "weapon", (13, 1): "twohand", (13, 2): "shield", (13, 5): "offhand"}
 
 
+# db.json's phase 2 enchants Prepped lists all the same, by effect ID: its own lists decide on them (data/Nexus.lua's filter,
+# data/Excluded.lua), and what you wear is read by them. The phase 2 ones not named here are Season of Discovery's.
+LATER_ENCHANTS = {
+    910, 2621, 2622,  # Cloak - Stealth, Subtlety, Dodge
+    2443,  # Weapon - Winter's Might
+    2564, 2613, 2614, 2615, 2616, 2617,  # Gloves - Superior Agility, Threat, Shadow, Frost, Fire, Healing Power
+    7655, 7656,  # Bracer - Spell Power, Agility
+    7940, 7941, 7942, 7943,  # Weapon - Grand Crusader, Arcanist, Sorcerer, Inquisitor
+}
+
+
 def enchant_rows(raw, lib):
     """Prepped's enchant rows: the Enchanting recipes among db.json's enchants (armor kits, scopes and the arcanums have
-    their own data files), but for db.json's phase 2: the Ahn'Qiraj formulas, and the ones Forever doesn't give (the Grand
-    weapon enchants, Season of Discovery's)."""
+    their own data files), but for db.json's phase 2 ones that LATER_ENCHANTS doesn't name."""
     rows = []
     for e in raw:
-        if e.get("itemId") or not re.match(r"Enchant (2H )?[\w-]+ - ", e["name"]) or (e.get("phase") or 1) > PHASE:
+        if e.get("itemId") or not re.match(r"Enchant (2H )?[\w-]+ - ", e["name"]) or \
+                ((e.get("phase") or 1) > PHASE and e["effectId"] not in LATER_ENCHANTS):
             continue
         slot = ENCHANT_SLOT.get((e["type"], e.get("enchantType", 0)))
+        if slot == "weapon" and e["name"].startswith("Enchant 2H "):
+            slot = "twohand"  # Grand Inquisitor, which db.json has as any weapon's
         if not slot:
             fail("enchant %d %s: no slot for type %s, %s" % (e["effectId"], e["name"], e["type"], e.get("enchantType")))
         # The item stat mapping, on the enchant's flat stats: it reads an item's scaling options.
@@ -562,6 +575,9 @@ def enchant_rows(raw, lib):
         if e.get("recipeItemIds"):
             row.append("formula = { item = %d }" % e["recipeItemIds"][0])
         rows.append((slot, e["effectId"], "\t{ " + ", ".join(row) + " },"))
+    gone = LATER_ENCHANTS - {r[1] for r in rows}
+    if gone:
+        fail("db.json has no enchants %s: check LATER_ENCHANTS" % sorted(gone))
     order = list(dict.fromkeys(ENCHANT_SLOT.values()))
     return [r[2] for r in sorted(rows, key=lambda r: (order.index(r[0]), r[1]))]
 
