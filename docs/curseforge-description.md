@@ -22,8 +22,8 @@ Full history: [CHANGELOG](https://github.com/JustinWhittecar/prepped/blob/main/C
 For most specs, Prepped doesn't guess from stat weights: it ranks each slot's gear by **simulating it**. A separate public project, [prepped-sim](https://github.com/JustinWhittecar/prepped-sim), runs bulk combat simulations of real gear options with [wowsims/forever](https://github.com/wowsims/forever). The results ship inside Prepped, so nothing runs in your game.
 
 - **Every DPS spec** (except Smite Priests), ranked by damage against a level-63 raid boss with full raid buffs and no world buffs. Rogues are simmed with poisons, Enhancement Shamans with Windfury, and the rest with a stone or oil where it helps.
-- **Feral bear tanks**, ranked by how much damage they take from a boss built from real UBRS kills, among gear that holds threat well enough.
-- **Holy and Discipline Priests**, ranked by how much they heal against healing demand measured from UBRS boss kills (Holy for the group, Discipline for the tank; a setup's **Tank** box switches it). This is a model of healing, not a full healing sim, and Prepped says so.
+- **Feral bear tanks**, ranked by how much damage they take from a boss built from real kills, among gear that holds threat well enough.
+- **Holy and Discipline Priests**, ranked by how much they heal against healing demand measured from real boss kills (Holy for the group, Discipline for the tank; a setup's **Tank** box switches it). This is a model of healing, not a full healing sim, and Prepped says so.
 - **Holy Paladins, Restoration Druids and Shamans, Protection Warriors and Paladins, and Smite Priests** use SimGear Forever's stat weights until their sims exist.
 
 Items that come within a hair of the best read **≈ BiS**, and when a near-best set keeps gear you already wear, BiS keeps your pieces. Items the sim hasn't ranked are estimated from stat weights and marked with **~**.
