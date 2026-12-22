@@ -2,6 +2,7 @@
 -- Used only where SimGear gives no effect for the item and spec: its own simmed values win.
 --   ap     attack power equivalent per spec, turned into points by that spec's AttackPower weight
 --   stats  extra stats for every spec (an on-use effect as its average); drop: listed stats that don't count
+--   forStat  the stat ap stands for: with the spec's run measured (Worth.effects), ap yields once the item lists it
 -- Values from Raid Ready, calibrated to MythicSim's trinket boards (cat 20 Nov, bear 22 Nov 2026):
 -- sim DPS gain / DPS per AP, minus what the item's plain stats already score.
 local _, ns = ...
@@ -10,7 +11,7 @@ ns.EffectOverrides = {
   [22321] = { ap = { FERAL_CAT = 34, FERAL_BEAR = 77 } }, -- Heart of Wyrmthalak: fire proc (bear: threat)
   -- Adaptive Combat Assistant: +1.1% expertise, a stat SimGear doesn't have. MythicSim's
   -- November weights put 1% expertise at 77.15 AP for bear and 18.3 AP for cat.
-  [272437] = { ap = { FERAL_CAT = 20.1, FERAL_BEAR = 84.9 } },
+  [272437] = { ap = { FERAL_CAT = 20.1, FERAL_BEAR = 84.9 }, forStat = "Expertise" },
   -- Blackhand's Breadth: its on-use +5% crit for 20 s every 5 min, as its 0.33% average. Its +1% crit
   -- is in SimGear's item stats from 0.19 (it listed none before, and this said 1.33).
   [13965] = { stats = { MeleeCrit = 0.33 } },

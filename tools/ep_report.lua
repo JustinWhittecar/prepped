@@ -3,7 +3,9 @@
 --   luajit tools/ep_report.lua                     the EP in Prepped/data/sim (after the weekly run lands)
 --   luajit tools/ep_report.lua --ep <file or dir>  that EP instead, in data/sim's shape (repeatable); read as PROVISIONAL
 --   --class Druid     one class        --out <file.tsv>  every BiS pick and pick-menu line that changes
---   --partial         go on when a spec that should have EP has none
+--   --partial         go on when a spec that should have EP (or, with --worths, worths) has none
+--   --worths          the second switch alone (Phase 4): the EP on both sides, and the runs' own set bonuses, item effects and
+--                     enchants (Worth.lua) only after. Without it neither side has them
 -- Four views a spec, each also with the enchants and consumables a bare character is told to get: default filters, every filter on, every raid ticked, and an AoE setup (weights only: no AoE sims).
 -- PREPPED_TEST_DATA=backup reads Prepped's snapshot, as CI does. Fails on missing, unreadable or half-read EP.
 local L = dofile("tools/ep_lib.lua")
@@ -15,6 +17,7 @@ while arg[a] do
   elseif arg[a] == "--out" then a = a + 1; opt.out = assert(arg[a], "--out needs a path")
   elseif arg[a] == "--partial" then opt.partial = true
   elseif arg[a] == "--child" then opt.child = true
+  elseif arg[a] == "--worths" then opt.worths = true
   else error("unknown option " .. arg[a], 0) end
   a = a + 1
 end
@@ -30,7 +33,7 @@ if not opt.child then
     h:close()
     if n == 0 then error("no EP files at " .. p, 0) end
   end
-  print("EP report. EP: " .. (#files > 0 and ("PROVISIONAL, " .. #files .. " files from " .. table.concat(opt.ep, ", "))
+  print((opt.worths and "Worth report: the same EP before and after. EP and worths: " or "EP report. EP: ") .. (#files > 0 and ("PROVISIONAL, " .. #files .. " files from " .. table.concat(opt.ep, ", "))
     or "Prepped/data/sim"))
   local out = opt.out and assert(io.open(opt.out, "w"))
   if out then out:write("class\tspec\tview\tslot\twhat\titem\tname\tbefore\tafter\n") end
@@ -39,6 +42,7 @@ if not opt.child then
     local cmd = { "PREPPED_KNOWN=" .. (KNOWN[class] or "0"), "luajit tools/ep_report.lua --child --class", class }
     for _, f in ipairs(files) do cmd[#cmd + 1] = "--ep '" .. f .. "'" end
     if opt.partial then cmd[#cmd + 1] = "--partial" end
+    if opt.worths then cmd[#cmd + 1] = "--worths" end
     local p, done = assert(io.popen(table.concat(cmd, " "))), false
     for line in p:lines() do
       if line == "DONE" then done = true
@@ -65,7 +69,7 @@ local Core, cdb = ns.Core, ns.cdb
 local all = L.fields(ns.SimRankings)
 if #opt.ep > 0 then
   all = {}
-  for _, f in ipairs(opt.ep) do for k, v in pairs(L.read(f)) do all[k] = v end end
+  for _, f in ipairs(opt.ep) do L.merge(all, L.read(f)) end
 end
 
 local SLOT, SLOTS = Core.SLOT_NAME, { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
@@ -89,7 +93,7 @@ local function see(spec, view)
   local key = view.aoe and "setup:1" or nil
   local ctx = Core.specContext(spec, "simgear", key or Core.pickKey(spec))
   if not ctx then return nil end
-  local out = { bis = {}, menu = {}, set = Core.weightSetFor(spec, "simgear", key or Core.pickKey(spec)) }
+  local out = { bis = {}, menu = {}, sets = ctx.sets, set = Core.weightSetFor(spec, "simgear", key or Core.pickKey(spec)) }
   for inv = 1, 18 do out.bis[inv] = ctx.bisIDs[inv] end
   if not view.aoe then
     for _, inv in ipairs(SLOTS) do
@@ -135,6 +139,53 @@ end
 
 local function number(text) return tonumber((text:gsub("[~%%]", ""))) or (text == "BiS" or text:find("≈")) and 100 or nil end
 
+-- The worths' own numbers: what was measured, what stood in for the rest, and the largest moves, in the weights' AP or
+-- spell power (as weightsText), before (Overrides.lua or SimGear) against after.
+local TOP = 12
+local function worthText(spec, before, after)
+  local m, w = after.set.measured, after.set.ws.weights
+  local one = (w.AttackPower or 0) > 0 and w.AttackPower or w.SpellPower
+  local unit = (w.AttackPower or 0) > 0 and "AP" or "spell power"
+  local items, moves = Core.data().items, {}
+  local x, y = before.set.ws.effects, after.set.ws.effects
+  local own, other, seen = 0, 0, {}
+  for id in pairs(m.effects) do own = own + 1; seen[id] = true end
+  for _, t in ipairs({ x, y }) do for id in pairs(t) do seen[id] = true end end
+  for id in pairs(seen) do
+    if m.effects[id] == nil and y[id] then other = other + 1 end
+    if items[id] then
+      moves[#moves + 1] = { x[id] or 0, y[id] or 0, name(id) .. (m.effects[id] == nil and " (not measured)" or "") }
+    end
+  end
+  local bonuses = 0
+  for _, b in pairs(m.sets) do for _ in pairs(b) do bonuses = bonuses + 1 end end
+  local points, names = {}, {}
+  for i, e in ipairs({ before, after }) do
+    for id, s in pairs(e.sets) do
+      for _, b in ipairs(s.bonuses) do
+        local k = id .. "/" .. b.count
+        points[k] = points[k] or { 0, 0 }
+        points[k][i] = b.points
+        names[k] = s.name .. " " .. b.count .. "-piece" .. (m.sets[id] and m.sets[id][b.count] and "" or " (not measured)")
+      end
+    end
+  end
+  for k, p in pairs(points) do moves[#moves + 1] = { p[1], p[2], names[k] } end
+  table.sort(moves, function(p, q)
+    local dp, dq = math.abs(p[2] - p[1]), math.abs(q[2] - q[1])
+    if dp ~= dq then return dp > dq end
+    return p[3] < q[3]
+  end)
+  say(("  worths %s: %d item effects and %d set bonuses measured; %d other item effects from Overrides.lua or SimGear"):format(
+    m.upstream, own, bonuses, other))
+  say("  largest moves (" .. unit .. "):")
+  for i, p in ipairs(moves) do
+    if math.abs(p[2] - p[1]) / one < 0.05 then break end
+    if i <= TOP then say(("    %-48s %6.1f -> %6.1f"):format(p[3], p[1] / one, p[2] / one)) end
+    say(table.concat({ "@", class, spec, "", "", "worth, " .. unit, "", p[3], ("%.1f"):format(p[1] / one), ("%.1f"):format(p[2] / one) }, "\t"))
+  end
+end
+
 local shown = 0
 for _, spec in ipairs(ns.Spec.specsOf(token)) do
   local key = ns.SimRankings[token .. "_" .. spec] and (token .. "_" .. spec) or spec
@@ -147,14 +198,26 @@ for _, spec in ipairs(ns.Spec.specsOf(token)) do
     if not opt.partial then error(class .. " " .. spec .. " has no EP (--partial to go on)", 0) end
   else
     shown = shown + 1
+    local own = { [key] = all[key] }
+    local ep = L.epOnly(own)
+    if opt.worths and not (all[key].single and all[key].single.effects) then
+      say("  NO WORTHS: Overrides.lua's and SimGear's, as before")
+      if not opt.partial then error(class .. " " .. spec .. " has no worths (--partial to go on)", 0) end
+      own = ep
+    end
     for v, view in ipairs(VIEWS) do
-      L.apply(ns.SimRankings, nil)
+      L.apply(ns.SimRankings, opt.worths and ep or nil)
       local before = see(spec, view)
-      L.apply(ns.SimRankings, { [key] = all[key] })
+      L.apply(ns.SimRankings, opt.worths and own or ep)
       local after = see(spec, view)
       if not (before and after) then error(spec .. ": no weights", 0) end
       if not after.set.ep then error(spec .. ": the EP can't be read or put on SimGear's points", 0) end
-      if v == 1 then
+      if v == 1 and opt.worths then
+        if own ~= ep then
+          if not after.set.measured then error(spec .. ": the worths can't be read or put in points", 0) end
+          worthText(spec, before, after)
+        end
+      elseif v == 1 then
         local e = ns.Sim.ep(ns.Sim.run(ns.SimRankings, spec, "preraid", "single", token))
         local drift = {}
         for k, d in pairs(e.drift) do drift[#drift + 1] = ("%s %+.0f%%"):format(k, d.pct) end

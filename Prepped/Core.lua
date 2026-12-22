@@ -488,7 +488,8 @@ local function weightSet(spec, choice, pkey)
   -- for a spec without them. An AoE run without its own takes the single-target run's, as the hit cap does.
   local single = ns.Sim.run(ns.SimRankings, spec, "preraid", "single", token)
   local ep = ns.Sim.ep(run) or ns.Sim.ep(single)
-  local epWeights, epInfo = ns.EP.points(ep, raw.weights, ns.HitCaps.of(single))
+  local cap = ns.HitCaps.of(single)
+  local epWeights, epInfo = ns.EP.points(ep, raw.weights, cap)
   local base = epWeights or raw.weights or {}
   if epWeights then
     ws.weights = epWeights
@@ -504,8 +505,18 @@ local function weightSet(spec, choice, pkey)
   -- Prepped's overrides fill what SimGear doesn't value (data/Overrides.lua).
   -- Area damage counts on your target, or on a pack with AoE on.
   local area = ns.Effects.area(ns.AreaEffects, spec, aoe and ns.AREA_TARGETS or 1, ns.AREA_AP)
-  ws.effects = ns.Effects.merge(effects, ns.Effects.withArea(ns.EffectOverrides, area), spec, ws.weights, d.items,
-    function(stats) return ns.Score.value(stats, ws) end)
+  local overrides = ns.Effects.withArea(ns.EffectOverrides, area)
+  local function score(stats) return ns.Score.value(stats, ws) end
+  -- Where the spec's run measured them, its own item effects, set bonuses and enchants come first (Worth.lua).
+  local own = ns.Worth.of(run, raw.weights, cap)
+  local measured = own or ns.Worth.of(single, raw.weights, cap)
+  if measured then
+    -- A single-target run says nothing about what area damage does to a pack.
+    ws.effects, ws.effectKinds = ns.Worth.effects(measured, { overrides = overrides, simgear = effects, kinds = kinds, spec = spec,
+      ws = ws.weights, items = d.items, score = score, keep = aoe and not own and ns.AreaEffects or nil })
+  else
+    ws.effects = ns.Effects.merge(effects, overrides, spec, ws.weights, d.items, score)
+  end
   -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; Custom
   -- sets them aside. An AoE setup reads the AoE run, a healer its profile's; a run naming another class, none.
   -- A raid ticked and a run with no raid case (Sim.case: none, data from before them) ranks by weights, as a spec with
@@ -518,9 +529,10 @@ local function weightSet(spec, choice, pkey)
   -- provenance says why.
   local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe"
     or (noCase and choice == "simgear") and "raid" or nil
-  -- base: the default weights in points; ep: { hit } when they are wowsims' (EP.points), nil for SimGear's.
+  -- base: the default weights in points; ep: EP.points' info when they are wowsims', nil for SimGear's; measured: Worth.of's
+  -- from measuredRun, nil when the spec's run has none.
   setCache[id] = { ws = ws, raw = raw, base = base, ep = epInfo, key = key, id = id, weights = chosen, pkey = pkey,
-    sim = sim, simSetAside = setAside, simMissing = missing }
+    sim = sim, simSetAside = setAside, simMissing = missing, measured = measured, measuredRun = own and run or single }
   return setCache[id]
 end
 Core.weightSetFor = weightSet
@@ -654,12 +666,25 @@ function Core.resetItems()
   for k in pairs(itemsCache) do itemsCache[k] = nil end
   for k in pairs(bisCache) do bisCache[k] = nil end
 end
+-- Upstream's item sets (data/wowsims/ItemSets.lua), read once.
+local upstreamSets
+local function itemSets()
+  upstreamSets = upstreamSets or ns.Sim.itemSets(ns.ItemSets) or { sets = {} }
+  return upstreamSets.sets
+end
+
 -- The item sets BiS and gear points count for a weight set: SimGear's (its stats and simmed
--- bonuses), then Forever's harvested ones (data/Overrides.lua borrows SimGear's sims for their procs).
+-- bonuses), then Forever's harvested ones (data/Overrides.lua borrows SimGear's sims for their procs). For a spec whose
+-- run measured set bonuses, upstream's sets with those (Worth.sets), SimGear's behind them.
 local function setsFor(set)
   local d = Core.data()
   local value = function(stats) return ns.Score.value(stats, set.ws) end
   local sims = d and ns.SimGear.setSims(d.setBonusSims, set.raw, set.key)
+  if set.measured then
+    return ns.Worth.sets(set.measured, { upstream = itemSets(), simgear = d.sets, forever = Core.foreverSets, sims = sims,
+      sameAs = ns.SetBonusSameAs, overrides = ns.SetBonusOverrides, spec = set.key, ws = set.ws.weights, items = d.items,
+      score = value, lineStats = ns.ForeverItems.bonusStats })
+  end
   sims = ns.Effects.setSims(sims, ns.SetBonusOverrides, set.key, set.ws.weights)
   local out = ns.SimGear.setBonuses(d and d.sets, sims, value)
   for setID, s in pairs(ns.ForeverItems.setBonuses(Core.foreverSets, value, ns.SetBonusSameAs, sims)) do
@@ -667,6 +692,7 @@ local function setsFor(set)
   end
   return out
 end
+Core.setsFor = setsFor
 
 -- The spec's hit cap (prepped-sim#48, HitCaps.lua): from its single-target Pre-raid run, whatever the weights choice
 -- (the cap is the spec's, not the sim's); nil without one (no run, or a run from before caps were exported).
@@ -820,6 +846,7 @@ Core.setupWeigher = setupWeigher
 local function plainFor(set, items)
   local inSet, fx = {}, set.ws.effects or {}
   for _, s in pairs(Core.data().sets or {}) do for _, id in ipairs(s.items or {}) do inSet[id] = true end end
+  if set.measured then for _, s in pairs(setsFor(set)) do for id in pairs(s.items) do inSet[id] = true end end end
   return function(id) return not fx[id] and not inSet[id] and not (items[id] and items[id].setID) end
 end
 
@@ -1204,6 +1231,9 @@ local function enchantFits(row, key)
   return row.slot == key or ((key == "twohand" or key == "offweapon") and row.slot == "weapon")
 end
 Core.enchantFits = enchantFits
+local function enchantRow(id, key)
+  for _, row in ipairs(ns.EnchantData.rows) do if row.enchant == id and enchantFits(row, key) then return row end end
+end
 
 -- The enchant slot rows for a class and spec: SimGear's (Enchants.slotsFor) and the off-hand weapon row after the
 -- one-hand row. Like every weapon row, it counts only when BiS puts a weapon it takes there (enchantPart).
@@ -1219,12 +1249,13 @@ end
 -- The off-hand row's ranking from the one-hand row's (Enchants.forSlot "weapon", without SimGear's enchant sims:
 -- those are the main hand's): weapon damage moved from main-hand to off-hand DPS and re-scored. A proc stays
 -- unscored, by name, until a sim values it on the off hand (prepped-sim's enchants for slot 17).
-local function offHandRanking(r, ws)
+-- measured: { [enchant ID] = true } for those a run valued on the off hand itself; they keep that value.
+local function offHandRanking(r, ws, measured)
   local list = {}
   for _, e in ipairs(r.list) do
     local c = {}
     for k, v in pairs(e) do c[k] = v end
-    if e.stats.MainHandDps then
+    if e.stats.MainHandDps and not measured[e.row.enchant] then
       c.stats = {}
       for k, v in pairs(e.stats) do c.stats[k] = v end
       c.stats.OffHandDps, c.stats.MainHandDps = (c.stats.OffHandDps or 0) + e.stats.MainHandDps, nil
@@ -1243,6 +1274,27 @@ local function offHandRanking(r, ws)
   return out
 end
 
+-- The enchant sims for a slot row: the run's own where it measured them (Worth.enchantSims), else simgear's; and which are the
+-- run's. A run races a slot's enchants on its best set's item: a two-hander's gains say nothing about a one-hander's, a
+-- shield's nothing about an off-hand weapon's.
+local function runEnchantSims(set, key, simgear)
+  if not set.measured then return simgear, {} end
+  local inv, locs = nil, ns.Enchants.LOCS[key]
+  if key == "offweapon" then inv, locs = OFF_WEAPON.inv, OFF_WEAPON.locs end
+  for _, s in ipairs(ns.Enchants.SLOTS) do if s.key == key then inv = s.inv end end
+  local case = ns.Sim.case(set.measuredRun)
+  local item = case and case.best and Core.data().items[case.best[inv]]
+  if locs and not (item and locs[item.slot]) then return simgear, {} end
+  local slotKey = key == "offweapon" and "weapon" or key
+  local base = setmetatable({ weights = set.base }, { __index = set.ws })
+  return ns.Worth.enchantSims(set.measured, { inv = inv, on = slotKey, simgear = simgear,
+    rowOf = function(id) return enchantRow(id, key) end,
+    shift = function(row)
+      local stats = ns.Enchants.statsOf(row, slotKey)
+      return ns.Score.value(stats, set.raw) - ns.Score.value(stats, base)
+    end })
+end
+
 -- Prepped's ranking of the enchants for one Enchants slot row (Enchants.forSlot with the spec's enchant sims, weapon
 -- damage re-valued in a form): the enchant to-dos read it, and tools/sim_export.lua hands it to prepped-sim.
 -- set: a weight set (Core.weightSetFor), by default the spec's own.
@@ -1253,7 +1305,10 @@ function Core.enchantRanking(spec, key, set, speed)
   local d, raw = Core.data(), set.raw
   local byLevel = raw.source.kind == "sim" and type(d.enchants) == "table" and d.enchants[raw.source.maxLevel]
   local sims = type(byLevel) == "table" and byLevel[raw.spec or set.key] or nil
-  if key == "offweapon" then return offHandRanking(ns.Enchants.forSlot("weapon", set.ws, { raw = raw, n = 50 }), set.ws) end
+  local ownSims, measured = runEnchantSims(set, key, key ~= "offweapon" and key ~= "ranged" and sims or nil)
+  if key == "offweapon" then
+    return offHandRanking(ns.Enchants.forSlot("weapon", set.ws, { sims = ownSims, raw = raw, n = 50 }), set.ws, measured)
+  end
   if key == "ranged" then
     if not speed then
       local target = bisFor(spec, set)[18]
@@ -1262,8 +1317,8 @@ function Core.enchantRanking(spec, key, set, speed)
     return ns.ScopeRanking(ns.Enchants.forSlot(key, set.ws, { raw = raw, n = 50 }), speed,
       function(st) return ns.Score.value(st, set.ws) end)
   end
-  return ns.Effects.formEnchants(ns.Enchants.forSlot(key, set.ws, { sims = sims, raw = raw, n = 50 }),
-    spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end)
+  return ns.Effects.formEnchants(ns.Enchants.forSlot(key, set.ws, { sims = ownSims, raw = raw, n = 50 }),
+    spec, ns.FormWeaponDamage, set.ws.weights, function(st) return ns.Score.value(st, set.ws) end, measured)
 end
 
 -- A slot row's enchants for Sim.enchantOptions, in Prepped's order: its ranking's (with their weight points), then

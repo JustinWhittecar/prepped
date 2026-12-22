@@ -1,5 +1,5 @@
 -- Sim.worth: a run's set bonus and item effect worths, and Sim.itemSets: upstream's item sets (prepped-sim's setValues,
--- effects and cmd/sets, prepped#271 Phase 4). Prepped reads them; nothing uses them yet. Values made up, but for the
+-- effects and cmd/sets, prepped#271 Phase 4). Worth.lua puts them in points (test/worth_test.lua). Values made up, but for the
 -- real samples in the contract checks.
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "Sim.lua")
@@ -130,16 +130,6 @@ for name, breakIt in pairs({
   local d = small()
   breakIt(d)
   T.eq(name .. ": none", S.itemSets(d), nil)
-end
-
--- Nothing in Prepped reads them yet (data only): only Sim.lua defines them.
-for f in io.popen("ls Prepped/*.lua"):lines() do
-  if f ~= "Prepped/Sim.lua" then
-    local h = assert(io.open(f))
-    local src = h:read("*a")
-    h:close()
-    T.eq(f .. " doesn't use them", src:find("Sim%.worth%f[%W]") == nil and src:find("Sim%.itemSets%f[%W]") == nil, true)
-  end
 end
 
 T.done()
