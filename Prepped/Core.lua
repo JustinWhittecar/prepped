@@ -378,7 +378,7 @@ function Core.setWeightChoice(spec, id)
 end
 
 -- Setups (the options window and /prep setup) -----------------------------------------------------------
-local function keyedStores() return { picks = ns.cdb.picks, consumables = ns.cdb.consumables, custom = ns.cdb.customWeights } end
+local function keyedStores() return { picks = ns.cdb.picks, enchants = ns.cdb.enchantPicks, consumables = ns.cdb.consumables, custom = ns.cdb.customWeights } end
 
 -- Adds a setup for an equipment set, or updates the one of that name. A new one starts from a copy of
 -- the spec's profile now (its weights, picks, consumable choices and Custom weights). Returns it.
@@ -815,6 +815,14 @@ local function setupWeigher(spec, set)
 end
 Core.setupWeigher = setupWeigher
 
+-- Whether an item is worth its stats alone to a weight set (Sim.estimates' plain): nothing simmed or hand-set for it, no
+-- set it belongs to.
+local function plainFor(set, items)
+  local inSet, fx = {}, set.ws.effects or {}
+  for _, s in pairs(Core.data().sets or {}) do for _, id in ipairs(s.items or {}) do inSet[id] = true end end
+  return function(id) return not fx[id] and not inSet[id] and not (items[id] and items[id].setID) end
+end
+
 -- The sim rankings a weight set reads, for the slot panel and tooltips: { run, perPoint (DPS per weight
 -- point, for items the sim didn't rank) }, or nil without them. With a near tie in force (it is in BiS),
 -- also near (Sim.near's alternative) and best (the filter case's best set), for Sim.versus.
@@ -827,12 +835,15 @@ local function simFor(spec, set)
       if not items[id] then return nil end
       return weigh(id, nil, inv == 17)
     end, setupWeigher(spec, set)) }
-    set.simInfo.anchors = ns.Sim.anchors(set.sim, function(id) return weigh(id) end)
+    local byID = function(id) return weigh(id) end
+    set.simInfo.anchors = ns.Sim.anchors(set.sim, byID)
+    set.simInfo.estimates = ns.Sim.estimates(set.sim, set.simInfo.perPoint, byID,
+      function(id) return items[id] and items[id].stats end, plainFor(set, items))
   end
   local near, case = nearFor(set)
   if not near then return set.simInfo end
-  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, anchors = set.simInfo.anchors, near = near,
-    best = case.best }
+  return { run = set.simInfo.run, perPoint = set.simInfo.perPoint, anchors = set.simInfo.anchors, estimates = set.simInfo.estimates,
+    near = near, best = case.best }
 end
 Core.simFor = simFor
 
@@ -872,6 +883,21 @@ end
 
 function Core.pickFor(spec, inv)
   local p = ns.cdb.picks[Core.pickKey(spec)]
+  return p and p[inv]
+end
+
+-- Your target enchant for a slot: an enchant ID, or nil for Prepped's. One that doesn't go on the slot's target item
+-- (a two-hand enchant while the target is a one-hander) stays saved and counts again when it does.
+function Core.setEnchantPick(spec, inv, id)
+  local pk = Core.pickKey(spec)
+  local p = ns.cdb.enchantPicks[pk] or {}
+  p[inv] = id
+  ns.cdb.enchantPicks[pk] = next(p) and p or nil
+  Core.changed()
+end
+
+function Core.enchantPickFor(spec, inv)
+  local p = ns.cdb.enchantPicks[Core.pickKey(spec)]
   return p and p[inv]
 end
 
@@ -1294,12 +1320,41 @@ local function simEnchants(sim, s, full, mainFull)
   return options, points and target or nil, points
 end
 
+-- The recipe of an enchant on a slot row (one enchant ID can serve several slots): its spell ID.
+local function recipeFor(full, key, id)
+  for _, e in ipairs(full.list) do if e.row.enchant == id then return e.row.spell end end
+  for _, row in ipairs(ns.EnchantData.rows) do if row.enchant == id and enchantFits(row, key) then return row.spell end end
+end
+
+-- A slot row's enchants as its pick menu lists them, best first, each as Core.pickChoices words an item: { id, name,
+-- simText (what the sim says it adds) or share (of best, Prepped's pick's points; nil when unscored), filtered }.
+-- also: enchant IDs (the worn one, your pick) listed too when they go on the row but Prepped never suggests them.
+local function enchantMenu(full, key, options, best, also)
+  local list, seen = {}, {}
+  for _, o in ipairs(options or enchantCands(full, key)) do
+    seen[o.id] = true
+    list[#list + 1] = { id = o.id, name = o.name, simText = o.text,
+      share = not options and best > 0 and o.value and o.value / best or nil,
+      filtered = ns.cdb.filters.nexus and o.nexus and "nexus" or nil }
+  end
+  for _, id in pairs(also) do
+    local row = enchantByID[id]
+    if row and not seen[id] and enchantFits(row, key) then
+      seen[id] = true
+      list[#list + 1] = { id = id, name = ns.Enchants.shortName(row) }
+    end
+  end
+  return list
+end
+
+-- Also returns menus: { [inv] = function() -> { auto = Prepped's pick's name, current = your pick's ID or nil, list =
+-- enchantMenu } }.
 local function enchantPart(spec, set, worn)
   prepareEnchants()
   local token = classToken()
   local bis = bisFor(spec, set)
   local sim = simFor(spec, set)
-  local have, max, todos, slots = 0, 0, {}, {}
+  local have, max, todos, slots, menus = 0, 0, {}, {}, {}
   for _, s in ipairs(Core.enchantSlots(token, spec)) do
     -- Weapon rows follow the BiS weapon: two-hand or one-hand on 16, a shield, held item or weapon on 17.
     local target = bis[s.inv]
@@ -1337,13 +1392,7 @@ local function enchantPart(spec, set, worn)
         s.key == "offweapon" and Core.enchantRanking(spec, "weapon", set) or nil)
       if simTarget then
         best, bestName = simPoints, simTarget.name
-        spell = nil -- the slot's own recipe for the sim's enchant (one enchant ID can serve several slots)
-        for _, e in ipairs(full.list) do if not spell and e.row.enchant == simTarget.id then spell = e.row.spell end end
-        for _, row in ipairs(ns.EnchantData.rows) do
-          if not spell and row.enchant == simTarget.id and enchantFits(row, s.key) then
-            spell = row.spell
-          end
-        end
+        spell = recipeFor(full, s.key, simTarget.id)
         local wornOpt
         for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
         local ties, tieNames = ns.Sim.enchantTies(options, simTarget, sim.run, ns.cdb.filters.nexus,
@@ -1355,13 +1404,26 @@ local function enchantPart(spec, set, worn)
           h, known = best * math.max(0, math.min(1, wornOpt.gain / simTarget.gain)), true
         end
       end
+      -- Your pick takes the target's place at the slot's worth, whatever it scores itself (a tank's threat enchant can
+      -- score below no enchant): the slot is full with it on and empty with anything else.
+      local picks = ns.cdb.enchantPicks[set.pkey]
+      local pickID, auto, pick = picks and picks[s.inv], bestName, nil
+      local function menu() return enchantMenu(full, s.key, options, best, { id, pickID }) end
+      if pickID then
+        for _, c in ipairs(menu()) do if c.id == pickID then pick = c end end
+      end
+      if pick then
+        bestName, spell = pick.name, recipeFor(full, s.key, pick.id)
+        h, known = id == pick.id and best or 0, true
+      end
+      menus[s.inv] = function() return { auto = auto, current = pick and pick.id, list = menu() } end
       -- An enchant Prepped can't read is left out, not guessed at.
-      if known and best > 0 then
+      if known and (best > 0 or pick) then
         h = math.min(h, best)
         have, max = have + h, max + best
-        if best - h > 0 then
+        if best - h > 0 or (pick and id ~= pick.id) then
           todos[#todos + 1] = { label = bestName .. " on " .. s.label:lower(), gain = best - h, inv = s.inv, kind = "enchant",
-            spell = spell }
+            spell = spell, pick = pick ~= nil }
         end
         local shown
         if options then
@@ -1373,12 +1435,24 @@ local function enchantPart(spec, set, worn)
             end
           end
         end
-        slots[#slots + 1] = { key = s.key, pct = h / best, enchanted = id ~= nil, link = w and w.link,
+        slots[#slots + 1] = { key = s.key, pct = best > 0 and h / best or (id == pick.id and 1 or 0), enchanted = id ~= nil, link = w and w.link,
           text = id and enchantByID[id] and ns.Enchants.shortName(enchantByID[id]) or nil, options = shown }
       end
     end
   end
-  return { have = have, bis = max }, todos, slots
+  return { have = have, bis = max }, todos, slots, menus
+end
+
+-- The enchant pick menu for a slot (enchantPart's menus), or nil and why there is none.
+function Core.enchantChoices(spec, inv)
+  if Core.level() < LEVEL then return nil, "enchants are scored from level 60" end
+  local d = Core.data()
+  local set = d and spec and weightSet(spec)
+  if not set then return nil, "no weights for this spec" end
+  local _, _, _, worn = gearPart(spec, set)
+  local _, _, _, menus = enchantPart(spec, set, worn)
+  if not menus[inv] then return nil, "no enchants for that slot" end
+  return menus[inv]()
 end
 
 -- Consumables and buffs ----------------------------------------------------------------------------------

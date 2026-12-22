@@ -250,6 +250,39 @@ local function build()
   end
 end
 
+-- A menu entry's note, for an item or an enchant: what the sim says or the share, and the filter that hides it.
+local function noteText(c)
+  local notes = {}
+  if c.simText then notes[#notes + 1] = c.simText
+  elseif c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
+  if c.filtered then notes[#notes + 1] = "filtered: " .. (RAID_NAME[c.filtered] or c.filtered) end
+  return #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
+end
+
+-- Your enchant for a slot (c: Core.enchantChoices): Prepped's pick or any enchant that goes on it, best first. Filled
+-- into the slot's own menu (as a submenu) and a tracker line's.
+local MENU_HEIGHT = 400 -- a weapon has over 30: past this the menu scrolls
+local function fillEnchants(root, spec, inv, c)
+  if root.SetScrollMode then root:SetScrollMode(MENU_HEIGHT) end
+  root:CreateTitle(SP.LABEL[inv] .. " enchant: your pick")
+  local function choose(id) return function() Core.setEnchantPick(spec, inv, id) end end
+  root:CreateRadio("Prepped's pick (" .. (c.auto or "none") .. ")", function() return c.current == nil end, choose(nil))
+  for _, e in ipairs(c.list) do
+    root:CreateRadio(e.name .. noteText(e), function() return c.current == e.id end, choose(e.id))
+  end
+end
+
+function SlotPanelUI.enchantMenu(owner, inv)
+  local spec = Core.view and Core.view.spec
+  local c = spec and Core.enchantChoices(spec, inv)
+  if not c then return end
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then
+    Core.print("no menu on this client: use /prep pick " .. ns.UI.slotKey(inv) .. " enchant <name>|auto")
+    return
+  end
+  MenuUtil.CreateContextMenu(owner, function(_, root) fillEnchants(root, spec, inv, c) end)
+end
+
 -- Your pick for a slot: Prepped's BiS, or one of the best items (with its share of the BiS's points),
 -- those your filters hide included and marked with the filter. An item outside the list can be picked with /prep pick <slot> <item link>.
 function SlotPanelUI.pickMenu(owner, inv)
@@ -277,12 +310,7 @@ function SlotPanelUI.pickMenu(owner, inv)
     local listed = false
     for _, c in ipairs(list) do
       if c.id ~= autoID then
-        local notes = {}
-        if c.simText then notes[#notes + 1] = c.simText
-        elseif c.share then notes[#notes + 1] = string.format("%d%%", math.floor(c.share * 100 + 0.5)) end
-        if c.filtered then notes[#notes + 1] = "filtered: " .. (RAID_NAME[c.filtered] or c.filtered) end
-        local share = #notes > 0 and (" (" .. table.concat(notes, ", ") .. ")") or ""
-        withTooltip(root:CreateRadio(itemName(c.id, c.name) .. share, function() return current == c.id end, choose(c.id)), c.id)
+        withTooltip(root:CreateRadio(itemName(c.id, c.name) .. noteText(c), function() return current == c.id end, choose(c.id)), c.id)
       end
       if c.id == current then listed = true end
     end
@@ -291,6 +319,8 @@ function SlotPanelUI.pickMenu(owner, inv)
         choose(current)), current)
     end
     root:CreateDivider()
+    local enchants = Core.enchantChoices(spec, inv)
+    if enchants then fillEnchants(root:CreateButton("Enchant"), spec, inv, enchants) end
     root:CreateTitle("Others: /prep pick " .. ns.UI.slotKey(inv) .. " <item link>")
   end)
 end

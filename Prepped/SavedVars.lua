@@ -15,7 +15,7 @@ SavedVars.CHAR_DEFAULTS = { collapsed = true, raidHours = 3, trackConsumables = 
 -- The gear filters a new character starts with, and Restore defaults puts back: Jujus and PvP rank items left out.
 function SavedVars.defaultFilters() return { juju = true, pvp = true } end
 -- Tables every character has, empty unless saved. filters' own default: defaultFilters.
-local CHAR_TABLES = { "groupSpec", "filters", "consumables", "weights", "customWeights", "picks", "setups" }
+local CHAR_TABLES = { "groupSpec", "filters", "consumables", "weights", "customWeights", "picks", "enchantPicks", "setups" }
 
 -- Rules: function(value, path, notes) -> ok, value. A rule for a table cleans it in place, dropping
 -- the entries it can't read (each one noted by path), and fails only when the value isn't a table.
@@ -120,6 +120,7 @@ local CHAR_RULES = {
   weights = mapOf("string", is("string")),       -- [spec] = "custom" (nil: the default)
   customWeights = mapOf("string", mapOf("string", is("number"))), -- [profile] = { [stat] = AP units }
   picks = mapOf("string", mapOf("number", is("number"))),         -- [profile][inventory slot] = item ID
+  enchantPicks = mapOf("string", mapOf("number", is("number"))),  -- [profile][inventory slot] = enchant ID
   setups = setupList,                            -- { id, name = equipment set, spec, weights, aoe }
   lastSetup = is("string"), lootGains = is("table"), sync = is("table"),
   ding60 = is("boolean"),                        -- the level-60 chat line has been said (#73)
