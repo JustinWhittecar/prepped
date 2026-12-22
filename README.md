@@ -33,7 +33,7 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
 - **Item tooltips for every spec**: a line for each spec of your class and each setup, all as
   `% of BiS`, plus what the item adds over what you wear for the spec you're playing. An option shows
   the other lines only while Shift is held. Green upgrade arrows show on tooltips and in your bags
-  (the game's bags and Baganator).
+  (the game's bags, Baganator and EllesmereUI).
 - **Setups**: an equipment set tied to a spec and stat weights, with its own slot picks, consumable
   picks and Custom weights. A setup's **AoE** box counts area damage on a pack (ranked by stat
   weights until there's an AoE sim); a Holy or Discipline Priest's **Tank** box ranks gear for

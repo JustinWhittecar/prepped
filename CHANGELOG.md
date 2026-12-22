@@ -4,6 +4,10 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+### Added
+
+- Upgrade arrows in EllesmereUI's bags and bank.
+
 ## [0.18.6-beta] - 2026-12-21
 
 ### Added
