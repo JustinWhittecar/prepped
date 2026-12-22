@@ -598,7 +598,7 @@ function UI.setupTable(parent, top)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       if r.switch == "tank" then
         GameTooltip:SetText("Tank healer")
-        GameTooltip:AddLine("Rank gear for healing the tank (the damage the tank takes in UBRS boss kills) instead of "
+        GameTooltip:AddLine("Rank gear for healing the tank (the damage the tank takes in real boss kills) instead of "
           .. "the rest of the group. Holy starts on the group, Discipline on the tank.", 1, 1, 1, true)
       else
         GameTooltip:SetText("AoE pulls")

@@ -140,8 +140,8 @@ beta channel.
 BiS comes from sim rankings: prepped-sim runs wowsims/forever on each slot's real gear options, one
 slot at a time with the rest of the best set on, and ships the results in `Prepped/data/sim/`. DPS
 specs are simmed against a level-63 boss with full raid buffs and no world buffs. Bears are ranked by
-damage taken from a boss built from UBRS kills, among sets that hold enough threat. Holy and
-Discipline Priests are ranked by how much they heal against healing demand measured from UBRS boss
+damage taken from a boss built from real kills, among sets that hold enough threat. Holy and
+Discipline Priests are ranked by how much they heal against healing demand measured from real boss
 kills (a model, not a full healing sim). An item within 0.5% of the best set reads `≈ BiS`, and if a
 set that close keeps gear you wear, BiS keeps your pieces. Items the sim hasn't ranked are estimated
 from weights and marked `~`; an estimate never ranks above the sim's own BiS. The other specs, an AoE
