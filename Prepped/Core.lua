@@ -933,7 +933,7 @@ function Core.pickChoices(spec, inv, n)
       local off = inv == 17
       local v = ns.Sim.versus(sim, inv, { id = c.id, points = weigh(c.id, c.item, off) }, { id = auto.id, points = weigh(auto.id, nil, off) })
       if v then
-        out[i].simText = c.id == auto.id and "BiS" or ns.Sim.cellText(v.diff, v.tie, v.estimated, sim.run, v.belowFloor,
+        out[i].simText = c.id == auto.id and "BiS" or ns.Sim.menuText(v.diff, v.tie, v.estimated, sim.run, v.belowFloor,
           ns.Sim.slotRef(sim, weigh(auto.id, nil, off)))
       end
     end
