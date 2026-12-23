@@ -74,18 +74,18 @@ local DW = { AttackPower = 0.2, MainHandDps = 2, OffHandDps = 0.6 }
 T.near("off hand unweighed: SimGear's", EP.points(ep({ StatAttackPower = 1, PseudoStatMainHandDps = 14 }), DW, nil).OffHandDps, 0.6)
 T.near("off hand weighed: EP's", EP.points(ep({ StatAttackPower = 1, PseudoStatOffHandDps = 2 }), DW, nil).OffHandDps, 0.4)
 
--- A tank: 0.6 x threat over Strength + 1.15 x TMI over Stamina, as upstream's Protection Warrior presets.
+-- A tank: 0.1 x threat over Strength + 1.15 x TMI over Stamina.
 local function tank(threat)
   return ep({ StatStamina = 1, StatArmor = 0.06, StatStrength = 0, StatDodgeRating = 0.1 }, nil,
     { metric = "tmi", reference = "StatStamina", threat = threat })
 end
-local THREAT = { weights = { StatStrength = 1, StatAttackPower = 0.5, StatStamina = -0.01, StatDodgeRating = -0.4 },
+local THREAT = { weights = { StatStrength = 1, StatAttackPower = 0.5, StatStamina = -0.01, StatDodgeRating = -1.2 },
   stdev = { StatStrength = 0, StatAttackPower = 0, StatStamina = 0, StatDodgeRating = 0 }, reference = "StatStrength" }
-local TANK = { AttackPower = 0.3, Stamina = 1, Armor = 0.4, Dodge = 15, Strength = 0.6 }
-w = EP.points(tank(THREAT), TANK, nil) -- 0.6 x 0.5 = 0.3 a point of AP: a scale of 1
-T.near("tank: attack power is threat", w.AttackPower, 0.3)
-T.near("tank: strength", w.Strength, 0.6)
-T.near("tank: stamina", w.Stamina, 1.15 - 0.006)
+local TANK = { AttackPower = 0.05, Stamina = 1, Armor = 0.4, Dodge = 15, Strength = 0.6 }
+w = EP.points(tank(THREAT), TANK, nil) -- 0.1 x 0.5 = 0.05 a point of AP: a scale of 1
+T.near("tank: attack power is threat", w.AttackPower, 0.05)
+T.near("tank: strength", w.Strength, 0.1)
+T.near("tank: stamina", w.Stamina, 1.15 - 0.001)
 T.near("tank: armor", w.Armor, 1.15 * 0.06)
 T.eq("tank: a dodge that costs more threat than it saves counts nothing", w.Dodge, 0)
 T.eq("tank without threat EP: none", EP.points(tank(nil), TANK, nil), nil)

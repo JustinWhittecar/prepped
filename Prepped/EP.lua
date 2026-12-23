@@ -26,9 +26,11 @@ local STATS = {
 -- count twice.
 local CRIT, HIT = { "MeleeCrit", "SpellCrit", StatCritRating = 14 }, { "MeleeHit", "SpellHit", StatHitRating = 10 }
 
--- A tank's one score: upstream's own mix (ui/specs/warrior/protection/presets.ts), 0.6 x the threat weights
--- (Strength = 1) + 1.15 x the TMI weights (Stamina = 1).
-EP.TANK = { threat = 0.6, tmi = 1.15, threatReference = "StatStrength", tmiReference = "StatStamina" }
+-- A tank's one score: 0.1 x the threat weights (Strength = 1) + 1.15 x the TMI weights (Stamina = 1). Upstream's
+-- presets (ui/specs/warrior/protection/presets.ts) take 0.6 x threat; 0.1 is the owner's call (2026-12-23): the sims
+-- rank tank gear by TMI above a threat floor every tank clears about twice over, and 0.1 puts plain items in the
+-- sims' own order far more often (v1.0.128: Protection Paladin 79% of pairs against 49%, Warrior 85/67, bear 86/77).
+EP.TANK = { threat = 0.1, tmi = 1.15, threatReference = "StatStrength", tmiReference = "StatStamina" }
 
 -- Standard errors from 0 a weight needs to count.
 EP.NOISE = 2
