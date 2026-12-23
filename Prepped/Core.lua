@@ -24,6 +24,7 @@ function Core.restoreDefaults()
   for _, k in ipairs({ "showTracker", "scale", "buffBar", "tooltip", "tooltipShift", "lootAlert", "locked" }) do ns.db[k] = nil end
   for _, k in ipairs({ "raidHours", "trackConsumables" }) do ns.cdb[k] = nil end
   ns.cdb.filters, ns.cdb.consumables, ns.cdb.weights, ns.cdb.groupSpec = ns.SavedVars.defaultFilters(), {}, {}, {}
+  for _, st in ipairs(ns.cdb.setups) do st.filters = nil end -- back on the shared filters
   defaults(ns.db, DB_DEFAULTS)
   defaults(ns.cdb, CHAR_DEFAULTS)
   Core.settingsChanged()
@@ -371,6 +372,12 @@ end
 function Core.weightChoice(spec) return Core.profileFor(spec).choice end
 function Core.pickKey(spec) return Core.profileFor(spec).key end
 
+-- The gear filters a profile (by its key) scores by: a setup's own (Setups.filters), else the character's shared ones.
+function Core.filtersFor(pkey)
+  local id = type(pkey) == "string" and tonumber(pkey:match("^setup:(%d+)$"))
+  return ns.Setups.filters(id and ns.Setups.byId(ns.cdb.setups, id), ns.cdb.filters)
+end
+
 -- Sets the weight choice of the profile Core.weightChoice reads.
 function Core.setWeightChoice(spec, id)
   local p = Core.profileFor(spec)
@@ -381,12 +388,15 @@ end
 local function keyedStores() return { picks = ns.cdb.picks, enchants = ns.cdb.enchantPicks, consumables = ns.cdb.consumables, custom = ns.cdb.customWeights } end
 
 -- Adds a setup for an equipment set, or updates the one of that name. A new one starts from a copy of
--- the spec's profile now (its weights, picks, consumable choices and Custom weights). Returns it.
+-- the spec's profile now (its weights, picks, consumable choices, Custom weights and own filters). Returns it.
 function Core.addSetup(name, spec, weights)
   local before = #ns.cdb.setups
   local from = Core.profileFor(spec)
   local st = ns.Setups.add(ns.cdb.setups, { name = name, spec = spec, weights = weights or from.choice })
-  if #ns.cdb.setups > before then ns.Setups.copyData(keyedStores(), from.key, ns.Setups.key(st)) end
+  if #ns.cdb.setups > before then
+    ns.Setups.copyData(keyedStores(), from.key, ns.Setups.key(st))
+    if from.setup and from.setup.filters then ns.Setups.ownFilters(st, from.setup.filters, true) end
+  end
   Core.settingsChanged()
   return st
 end
@@ -475,9 +485,10 @@ local function weightSet(spec, choice, pkey)
   local st = sid and ns.Setups.byId(ns.cdb.setups, sid)
   local aoe = st and st.aoe == true or false
   local encounter = ns.Sim.encounter(ns.SimRankings, spec, token, st)
+  local filters = Core.filtersFor(pkey)
   -- The ticked filters pick the sim's case, and with a raid ticked there may be none (Sim.case).
   local id = key .. ":" .. choice .. ":" .. pkey .. (aoe and ":aoe" or "") .. ":" .. encounter
-    .. ":" .. ns.Sim.filterKey(ns.cdb.filters)
+    .. ":" .. ns.Sim.filterKey(filters)
   if setCache[id] ~= nil then return setCache[id] or nil end
   local raw = d.specs[key] and ns.Score.pickSet(d.specs[key], LEVEL)
   if not raw then setCache[id] = false; return nil end
@@ -500,9 +511,9 @@ local function weightSet(spec, choice, pkey)
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   -- A raid ticked and a run with no raid case (Sim.case: none, data from before them) ranks by weights, as a spec with
   -- no run does.
-  local noCase = run and not ns.Sim.case(run, ns.cdb.filters)
+  local noCase = run and not ns.Sim.case(run, filters)
   -- A case with its own rows (the raid case's, prepped-sim#51) is read through them (Sim.caseRun).
-  local sim = choice == "simgear" and not noCase and ns.Sim.caseRun(run, ns.cdb.filters) or nil
+  local sim = choice == "simgear" and not noCase and ns.Sim.caseRun(run, filters) or nil
   local setAside = run and not sim and chosen and chosen.name or nil
   -- No AoE run yet (#88), or no raid case: the default weights choice falls back to weights, and the
   -- provenance says why.
@@ -677,7 +688,7 @@ local function hitOutfit(spec, ws, list)
 end
 
 local function bisOpts(spec, set)
-  local f = ns.cdb.filters
+  local f = Core.filtersFor(set.pkey)
   return {
     hitCap = hitCapFor(spec),
     items = itemsFor(spec), weightSet = set.ws, filters = f,
@@ -707,10 +718,11 @@ end
 -- that case; nil without sim rankings.
 local function nearFor(set)
   if not set.sim then return nil end
-  local case = ns.Sim.case(set.sim, ns.cdb.filters)
+  local f = Core.filtersFor(set.pkey)
+  local case = ns.Sim.case(set.sim, f)
   if not case then return nil end
   -- In the raid case, an unticked raid's loot is hidden: a near tie that swaps one in doesn't apply.
-  local items, f = Core.data().items, ns.cdb.filters
+  local items = Core.data().items
   local function hidden(id) local item = items[id]; return item ~= nil and item.raid ~= nil and not f[item.raid] end
   return ns.Sim.near(case, wornIDs(), set.sim, hidden), case
 end
@@ -719,7 +731,7 @@ end
 -- best set fills the slots (Sim.locked) and weights only fill what it leaves. A near tie you wear (Sim.near)
 -- swaps its items into that best set first.
 local function bisFor(spec, set, auto)
-  local f = ns.cdb.filters
+  local f = Core.filtersFor(set.pkey)
   local picks = not auto and ns.cdb.picks[set.pkey] or {}
   local near, case = nearFor(set)
   local key = set.id .. ":" .. ns.Sim.filterKey(f) -- the gear filters, raids included
@@ -753,7 +765,7 @@ end
 -- gear hit), pools (its cap's, for its own main hand) }; pools nil without a cap or a case.
 local function hitBase(spec, set)
   local items = itemsFor(spec)
-  local hit, case = hitCapFor(spec), set.sim and ns.Sim.case(set.sim, ns.cdb.filters)
+  local hit, case = hitCapFor(spec), set.sim and ns.Sim.case(set.sim, Core.filtersFor(set.pkey))
   local b = { items = items, hit = hit, key = ns.HitCaps.key(hit), total = 0, best = case and case.best }
   if b.key and b.best then
     local main = items[b.best[16]]
@@ -846,7 +858,7 @@ function Core.setupSwitch(spec) return ns.Sim.switch(ns.SimRankings, spec, class
 -- Bis.pick's opts.score from the sim for a weight set, and the filter case's best set; nil without sim rankings.
 local function simScore(spec, set)
   local sim = simFor(spec, set)
-  local case = sim and ns.Sim.case(sim.run, ns.cdb.filters)
+  local case = sim and ns.Sim.case(sim.run, Core.filtersFor(set.pkey))
   if not case then return nil end
   local best = case.best
   return ns.Sim.score(sim, best, weigher(spec, set)), best
@@ -1296,14 +1308,14 @@ end
 -- hand's: the same Enchant Weapon recipes, assumed to rank the same on either hand (Crusader over a stat enchant),
 -- with the main hand's DPS gains and weight points (its ranking, mainFull: SimGear's proc sims) standing in for the
 -- off hand's. Replaced as soon as the sim ranks slot 17.
-local function simEnchants(sim, s, full, mainFull)
+local function simEnchants(sim, s, full, mainFull, filters)
   local inv = s.inv
   if s.key == "offweapon" and sim and mainFull and not ns.Sim.enchants(sim.run, 17) and ns.Sim.enchants(sim.run, 16) then
     inv, full = 16, mainFull
   end
   local options = sim and ns.Sim.enchantOptions(sim.run, inv, enchantCands(full, s.key), sim.perPoint)
   if not options then return nil end
-  local target = ns.Sim.enchantTarget(options, ns.cdb.filters.nexus)
+  local target = ns.Sim.enchantTarget(options, filters.nexus)
   local points = target and ((target.value and target.value > 0 and target.value)
     or (sim.perPoint and target.gain > 0 and target.gain / sim.perPoint))
   return options, points and target or nil, points
@@ -1318,13 +1330,13 @@ end
 -- A slot row's enchants as its pick menu lists them, best first, each as Core.pickChoices words an item: { id, name,
 -- simText (what the sim says it adds) or share (of best, Prepped's pick's points; nil when unscored), filtered }.
 -- also: enchant IDs (the worn one, your pick) listed too when they go on the row but Prepped never suggests them.
-local function enchantMenu(full, key, options, best, also)
+local function enchantMenu(full, key, options, best, also, filters)
   local list, seen = {}, {}
   for _, o in ipairs(options or enchantCands(full, key)) do
     seen[o.id] = true
     list[#list + 1] = { id = o.id, name = o.name, simText = o.text,
       share = not options and best > 0 and o.value and o.value / best or nil,
-      filtered = ns.cdb.filters.nexus and o.nexus and "nexus" or nil }
+      filtered = filters.nexus and o.nexus and "nexus" or nil }
   end
   for _, id in pairs(also) do
     local row = enchantByID[id]
@@ -1343,6 +1355,7 @@ local function enchantPart(spec, set, worn)
   local token = classToken()
   local bis = bisFor(spec, set)
   local sim = simFor(spec, set)
+  local filters = Core.filtersFor(set.pkey)
   local have, max, todos, slots, menus = 0, 0, {}, {}, {}
   for _, s in ipairs(Core.enchantSlots(token, spec)) do
     -- Weapon rows follow the BiS weapon: two-hand or one-hand on 16, a shield, held item or weapon on 17.
@@ -1358,7 +1371,7 @@ local function enchantPart(spec, set, worn)
       local full = Core.enchantRanking(spec, s.key, set, speed)
       local r = full
       -- Exclude Nexus Crystal enchants: the best without them is the target; one you wear still counts, up to it.
-      if ns.cdb.filters.nexus then r = ns.Nexus.skip(r) end
+      if filters.nexus then r = ns.Nexus.skip(r) end
       local best = r.best and r.best.value or 0
       local bestName = r.best and ns.Enchants.shortName(r.best.row)
       local spell = r.best and r.best.row.spell -- the to-do's tie-break (Readiness.compute)
@@ -1378,13 +1391,13 @@ local function enchantPart(spec, set, worn)
       -- Sim enchant values, when the run has them for the slot: the sim's best (Nexus Crystal skipped by the option)
       -- is the target, and a worn simmed enchant counts as its share of the target's gain.
       local options, simTarget, simPoints = simEnchants(sim, s, full,
-        s.key == "offweapon" and Core.enchantRanking(spec, "weapon", set) or nil)
+        s.key == "offweapon" and Core.enchantRanking(spec, "weapon", set) or nil, filters)
       if simTarget then
         best, bestName = simPoints, simTarget.name
         spell = recipeFor(full, s.key, simTarget.id)
         local wornOpt
         for _, o in ipairs(options) do if id and o.id == id and not o.estimated then wornOpt = o end end
-        local ties, tieNames = ns.Sim.enchantTies(options, simTarget, sim.run, ns.cdb.filters.nexus,
+        local ties, tieNames = ns.Sim.enchantTies(options, simTarget, sim.run, filters.nexus,
           ns.Readiness.MIN_GAIN)
         if tieNames then bestName = ns.Sim.orList(tieNames) end
         if simTarget.tie or (ties and id and ties[id]) then
@@ -1397,7 +1410,7 @@ local function enchantPart(spec, set, worn)
       -- score below no enchant): the slot is full with it on and empty with anything else.
       local picks = ns.cdb.enchantPicks[set.pkey]
       local pickID, auto, pick = picks and picks[s.inv], bestName, nil
-      local function menu() return enchantMenu(full, s.key, options, best, { id, pickID }) end
+      local function menu() return enchantMenu(full, s.key, options, best, { id, pickID }, filters) end
       if pickID then
         for _, c in ipairs(menu()) do if c.id == pickID then pick = c end end
       end
@@ -1418,7 +1431,7 @@ local function enchantPart(spec, set, worn)
         if options then
           shown = {}
           for _, o in ipairs(options) do
-            if not (ns.cdb.filters.nexus and o.nexus) then
+            if not (filters.nexus and o.nexus) then
               shown[#shown + 1] = { id = o.id, name = o.name, gain = o.gain, tie = o.tie, estimated = o.estimated,
                 nexus = o.nexus or nil, text = o.text }
             end
@@ -1591,7 +1604,7 @@ local function consumablePlan(spec, set, inRaid)
   end
   local plan = ns.Consumables.plan({
     catalog = catalog, stock = stock, raidHours = ns.cdb.raidHours,
-    picks = ns.cdb.consumables[set.pkey], filters = ns.cdb.filters, auras = auras,
+    picks = ns.cdb.consumables[set.pkey], filters = Core.filtersFor(set.pkey), auras = auras,
     critStacks = ns.ConsumableRules.critStacks, classBuffs = ns.ClassBuffs,
     score = score,
   })

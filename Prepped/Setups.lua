@@ -2,7 +2,7 @@
 -- (a feral druid's cat set, bear survival set and bear threat set). The worn set picks the setup
 -- Prepped scores; tooltips show the others too. Pure: the game is read in Core.
 -- A setup: { id (stable: its picks are stored under Setups.key), name = equipment set name,
--- spec = SimGear spec, weights = weight choice id }.
+-- spec = SimGear spec, weights = weight choice id, filters = its own gear filters (nil: the shared ones) }.
 local _, ns = ...
 local Setups = {}
 ns.Setups = Setups
@@ -118,6 +118,25 @@ end
 
 -- Where a setup's picks, consumable choices and Custom weights are stored.
 function Setups.key(s) return "setup:" .. s.id end
+
+-- The gear filters a setup scores by: its own, or (none, or no setup) the character's shared ones. Jujus are a
+-- consumables choice (the Consumables tab), so they always come from the shared filters.
+function Setups.filters(st, shared)
+  if not (st and st.filters) then return shared end
+  local out = {}
+  for k, v in pairs(st.filters) do out[k] = v end
+  out.juju = shared.juju
+  return out
+end
+
+-- Gives a setup its own filters, starting as a copy of the shared ones (own = true; ones it has are kept), or puts it
+-- back on the shared ones.
+function Setups.ownFilters(st, shared, own)
+  if not own then st.filters = nil; return end
+  if st.filters then return end
+  st.filters = {}
+  for k, v in pairs(shared) do if k ~= "juju" then st.filters[k] = v end end
+end
 
 -- The equipment set names (the game's order) no setup uses yet, any case.
 function Setups.unused(names, list)

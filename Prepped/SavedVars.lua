@@ -62,7 +62,8 @@ local function record(fields)
 end
 
 -- A setup (Setups.lua): name and spec are what it is, so without them it goes.
-local setupFields = record({ id = is("number"), weights = is("string"), aoe = is("boolean") })
+local setupFields = record({ id = is("number"), weights = is("string"), aoe = is("boolean"),
+  filters = mapOf("string", is("boolean")) }) -- its own gear filters (nil: the shared ones)
 local function setup(v, path, notes)
   if not (type(v) == "table" and type(v.name) == "string" and v.name ~= "" and type(v.spec) == "string") then return false end
   return setupFields(v, path, notes)
@@ -121,7 +122,7 @@ local CHAR_RULES = {
   customWeights = mapOf("string", mapOf("string", is("number"))), -- [profile] = { [stat] = AP units }
   picks = mapOf("string", mapOf("number", is("number"))),         -- [profile][inventory slot] = item ID
   enchantPicks = mapOf("string", mapOf("number", is("number"))),  -- [profile][inventory slot] = enchant ID
-  setups = setupList,                            -- { id, name = equipment set, spec, weights, aoe }
+  setups = setupList,                            -- { id, name = equipment set, spec, weights, aoe, filters }
   lastSetup = is("string"), lootGains = is("table"), sync = is("table"),
   ding60 = is("boolean"),                        -- the level-60 chat line has been said (#73)
 }
