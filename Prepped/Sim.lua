@@ -373,6 +373,16 @@ function Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
   return Sim.shareText(diff, ref, estimated) or Sim.sideText(diff, estimated)
 end
 
+-- The pick menu's note: Sim.cellText, with how far a tie measured from BiS (owner 2026-12-22: a menu full of plain
+-- "≈ BiS" ranks nothing): "≈ BiS, -0.3%", as Sim.text words it. A gap that rounds to 0 stays plain.
+function Sim.menuText(diff, tie, estimated, run, belowFloor, ref)
+  local s = Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
+  local best = Sim.best(run)
+  if belowFloor or not tie or not (best and best > 0) then return s end
+  local gap = Sim.text(diff, best, nil, nil, run)
+  return gap:match("^0[ %%]") and s or (s .. ", " .. gap)
+end
+
 -- A difference against BiS, the figure an upgrade's gain is worded in. In a relative metric (DPS, a tank's TMI) a
 -- share of the best set's figure (best): "-1.5%", "~-3%" (whole percent) estimated from weights. Otherwise in its
 -- unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS" for a tie either way. run: whose metric (none: DPS).

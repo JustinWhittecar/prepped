@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.8-beta] - 2026-12-22
+
+### Changed
+
+- Right-click item menu: items the sim calls a tie show the gap it measured, like "≈ BiS, -0.3%".
+
 ## [0.18.7-beta] - 2026-12-22
 
 ### Added
