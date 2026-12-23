@@ -83,7 +83,7 @@ elseif class == "Paladin" then
   local set = Core.weightSetFor("PROTECTION")
   T.eq("tank: EP", set.ep ~= nil, true)
   T.near("tank: stamina over attack power is the mix's", set.base.Stamina / set.base.AttackPower,
-    (1.15 - 0.6 * 0.0178) / (0.6 * 0.453), 1e-6)
+    (1.15 - 0.1 * 0.0178) / (0.1 * 0.453), 1e-6)
   T.eq("the other specs keep SimGear's", Core.weightSetFor("RETRIBUTION").ep == nil and Core.weightSetFor("HOLY").ep == nil, true)
 end
 T.done()
