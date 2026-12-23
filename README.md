@@ -35,7 +35,7 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
   the other lines only while Shift is held. Green upgrade arrows show on tooltips and in your bags
   (the game's bags, Baganator and EllesmereUI).
 - **Setups**: an equipment set tied to a spec and stat weights, with its own slot picks, consumable
-  picks and Custom weights. A setup's **AoE** box counts area damage on a pack (ranked by stat
+  picks, Custom weights and, if you like, its own filters and raid loot. A setup's **AoE** box counts area damage on a pack (ranked by stat
   weights until there's an AoE sim); a Holy or Discipline Priest's **Tank** box ranks gear for
   healing the tank.
 - **Tier 0.5 hand-ins**, every class and both factions: a tier 0.5 piece names the quest that gives
@@ -84,7 +84,8 @@ tabs; the window opens on the one you used last.
   spec, chosen or detected; `+ Add equipment set` adds a setup. Setting a row's weights to Custom
   opens the `Custom weights · <setup>` panel beside the window. Then **Leave out of BiS**:
   Reputation items, Darkmoon Faire items, Profession BoP items, PvP rank items and Nexus Crystal
-  enchants.
+  enchants, and **Raid loot**. With setups, **Filters for** picks whose choices the boxes show: every setup follows
+  `All sets` until you untick **Use the All sets filters** for it.
 - **Consumables** (this character): **Count consumables**, then **Raid night** in hours, **Include
   Winterspring Jujus**, and **Picks for <setup>**, the one stat at a time choice of buff (closed by
   default; it shows how many are your own picks).

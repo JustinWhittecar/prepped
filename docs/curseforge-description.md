@@ -62,7 +62,7 @@ Items that come within a hair of the best read **≈ BiS**, and when a near-best
 
 - Tie an **equipment set** to a spec and stat weights, and Prepped scores that spec whenever the set is on: readiness, slot panel, Equip best and tooltips. One talent group can carry a cat set, a bear set and a bear threat set.
 - Setups follow the equipment manager: the set you last equipped is the one scored, even with a piece swapped by hand.
-- Each setup keeps its own slot picks, consumable picks and Custom weights. A setup's **AoE** box counts area damage on a pack of enemies (ranked by stat weights until there's an AoE sim, and Prepped says so); a priest's **Tank** box ranks gear for healing the tank.
+- Each setup keeps its own slot picks, consumable picks and Custom weights, and can have its own **Leave out of BiS** and raid loot choices. A setup's **AoE** box counts area damage on a pack of enemies (ranked by stat weights until there's an AoE sim, and Prepped says so); a priest's **Tank** box ranks gear for healing the tank.
 - A setup's tooltip line compares the item against that setup's own equipment set, even while you wear another.
 
 ### Tier 0.5, every class

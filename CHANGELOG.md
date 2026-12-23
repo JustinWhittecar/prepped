@@ -4,6 +4,14 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.10-beta] - 2026-12-23
+
+### Added
+
+- **Filters per setup.** On the options' Gear tab, pick an equipment set under **Filters for** and untick **Use the All sets
+  filters** to give it its own Leave out of BiS and Raid loot choices, so one set can count Onyxia's loot while another
+  stays pre-raid.
+
 ## [0.18.9-beta] - 2026-12-23
 
 ### Changed

@@ -775,6 +775,38 @@ local function buildGearPage(page, add)
   local t = add(UI.setupTable(page, -32))
   options.setups = t
   page.controls.setups = t
+  -- Whose filters the boxes below show: the shared ones (All sets), or one setup's. Not saved. With no setups there is
+  -- no choice to make, so the row is hidden.
+  local whoID = false
+  local function chosen() return whoID and ns.Setups.byId(ns.cdb.setups, whoID) or nil end
+  local function filterOn(name) return ns.Setups.filters(chosen(), ns.cdb.filters)[name] == true end
+  -- A setup on the shared filters shows them greyed out: they are changed under All sets.
+  local function editable() local st = chosen(); return not st or st.filters ~= nil end
+  local function setFilter(name, on)
+    if not editable() then return end
+    local st = chosen()
+    local filters = st and st.filters or ns.cdb.filters
+    filters[name] = on == true
+    Core.settingsChanged()
+  end
+  local WHO_H = 32
+  local who = CreateFrame("Frame", nil, page)
+  who:SetSize(420, WHO_H)
+  local whoLabel = text(who, 12)
+  whoLabel:SetPoint("TOPLEFT", 18, -5)
+  whoLabel:SetText(L["Filters for:"])
+  local whoMenu = choiceMenu(who, 120)
+  whoMenu:SetPoint("TOPLEFT", 92, 0)
+  local use = check(who, L["Use the All sets filters"], function() local st = chosen(); return st ~= nil and st.filters == nil end,
+    function(on)
+      local st = chosen()
+      if not st then return end
+      ns.Setups.ownFilters(st, ns.cdb.filters, not on)
+      Core.settingsChanged()
+      options.refresh()
+    end, 220, 1, L["Untick to give this set its own filters and raid loot."])
+  page.controls["Filters for"] = { frame = who, menu = whoMenu }
+  page.controls["Use the All sets filters"] = use
   -- The filters sit in a box that follows the table's height.
   local box = CreateFrame("Frame", nil, page)
   box:SetSize(420, 1)
@@ -789,8 +821,8 @@ local function buildGearPage(page, add)
     { "nexus", L["Nexus Crystal enchants"], 16, 3, L["Enchants that cost Nexus Crystals. The next best enchant is used instead."] },
   }
   for _, f in ipairs(FILTERS) do
-    page.controls[f[2]] = add(check(box, f[2], function() return ns.cdb.filters[f[1]] == true end,
-      function(on) ns.cdb.filters[f[1]] = on == true; Core.settingsChanged() end, f[3], -22 - (f[4] - 1) * 24, f[5]))
+    page.controls[f[2]] = add(check(box, f[2], function() return filterOn(f[1]) end,
+      function(on) setFilter(f[1], on) end, f[3], -22 - (f[4] - 1) * 24, f[5]))
   end
   local FILTERS_H = 22 + 3 * 24 + 8
   -- Raid loot (owner 2026-12-10), under the filters: the other way round, a ticked raid's drops count (filters.<raid>
@@ -805,15 +837,35 @@ local function buildGearPage(page, add)
     { "barrow", L["Barrow Deeps"], 16, 2 },
   }
   for _, r in ipairs(RAIDS) do
-    page.controls[r[2]] = add(check(raids, r[2], function() return ns.cdb.filters[r[1]] == true end,
-      function(on) ns.cdb.filters[r[1]] = on == true; Core.settingsChanged() end, r[3], -22 - (r[4] - 1) * 24))
+    page.controls[r[2]] = add(check(raids, r[2], function() return filterOn(r[1]) end,
+      function(on) setFilter(r[1], on) end, r[3], -22 - (r[4] - 1) * 24))
   end
   add({ refresh = function()
+    if not chosen() then whoID = false end -- none chosen, or its setup was removed
+    local entries = { { value = false, label = L["All sets"] } }
+    for _, st in ipairs(ns.cdb.setups) do entries[#entries + 1] = { value = st.id, label = st.name } end
+    whoMenu:set(entries, whoID, function(v) whoID = v; options.refresh() end)
+    use.refresh()
+    use:SetShown(whoID ~= false)
+    local can = editable()
+    for _, list in ipairs({ FILTERS, RAIDS }) do
+      for _, f in ipairs(list) do
+        local c = page.controls[f[2]]
+        c.refresh()
+        c:SetEnabled(can)
+        c.label:SetAlpha(can and 1 or 0.5)
+      end
+    end
+    local top = t.bottom - 10
+    who:ClearAllPoints()
+    who:SetPoint("TOPLEFT", page, "TOPLEFT", 0, top)
+    who:SetShown(#ns.cdb.setups > 0)
+    if #ns.cdb.setups > 0 then top = top - WHO_H end
     box:ClearAllPoints()
-    box:SetPoint("TOPLEFT", page, "TOPLEFT", 0, t.bottom - 10)
+    box:SetPoint("TOPLEFT", page, "TOPLEFT", 0, top)
     raids:ClearAllPoints()
-    raids:SetPoint("TOPLEFT", page, "TOPLEFT", 0, t.bottom - 10 - FILTERS_H)
-    page.need = -(t.bottom - 10) + FILTERS_H + 22 + 2 * 24 + 8
+    raids:SetPoint("TOPLEFT", page, "TOPLEFT", 0, top - FILTERS_H)
+    page.need = -top + FILTERS_H + 22 + 2 * 24 + 8
   end })
 end
 
