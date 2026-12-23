@@ -16,7 +16,7 @@ local WEAPON = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONM
 local function inBand(n, want) return n >= want * 0.95 and n <= want * 1.15 end
 T.eq("band: a tenth fewer fails", inBand(math.floor(3648 * 0.9), 3648), false)
 
-local tags, all = {}, {}
+local tags, all, all_druid = {}, {}, nil
 for class, want in pairs(COUNT) do
   _G.PreppedItemData = nil
   assert(loadfile("PreppedData_" .. class .. "/Data.lua"))("PreppedData_" .. class, {})
@@ -37,6 +37,7 @@ for class, want in pairs(COUNT) do
     end
     if why then bad[#bad + 1] = id .. " " .. why end
   end
+  if class == "Druid" then all_druid = n end
   T.eq(class .. ": item count in band (" .. n .. ", want about " .. want .. ")", inBand(n, want), true)
   T.eq(class .. ": every item well formed", table.concat(bad, ", "), "")
   -- What Core reads besides items, in the shape Sources.load checks.
@@ -111,6 +112,14 @@ write(tmp .. "/noenchants.json", db(item:format(1, "Test Hat", 1, 1, "")))
 refuses("db.json without enchants", tmp .. "/noenchants.json --tag v1.0.111", "db.json has no enchants rows")
 write(tmp .. "/small.json", db(item:format(1, "Test Hat", 1, 1, ""), enchant))
 refuses("a class with too few items", tmp .. "/small.json --tag v1.0.111", "Druid has 1 items in db.json, want 1500 or more")
+local necks = {}
+for i = 1, 1600 do necks[i] = item:format(i, "Test Neck " .. i, 2, 1, "") end
+write(tmp .. "/drop.json", db(table.concat(necks, ","), enchant))
+refuses("a class that lost over 5% of its items", tmp .. "/drop.json --tag v1.0.112",
+  "Druid has 1600 items at v1.0.112, " .. all_druid .. " in the files it replaces: more than 5% fewer")
+local _, allowed = run(PY .. " --write " .. tmp .. "/drop.json --tag v1.0.112 --allow-count --out " .. tmp)
+T.eq("--allow-count: the count check lets it by", allowed:find("more than 5% fewer", 1, true), nil)
+T.eq("--allow-count: the other checks still run", allowed:find("LATER_ENCHANTS", 1, true) ~= nil or allowed, true)
 refuses("no tag", tmp .. "/small.json", "--write needs --tag")
 
 -- One item per source kind, through --lua-out (the same item writer).

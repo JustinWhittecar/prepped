@@ -39,6 +39,27 @@ T.eq("first button at the left edge", shown[1].point[2], 8)
 T.eq("buttons below the text", shown[1].point[3] < choose.point[3] - 10, true)
 T.eq("buttons on one row", shown[4].point[3], shown[1].point[3])
 
+-- An enchant's line (#215): hovers, and a right-click opens its pick menu; other text lines ignore the mouse.
+do
+  local view = { state = { level = 60, prep = 0.5, todos = { { label = "Crusader on two-hand", gain = 0.02, inv = 16, kind = "enchant" },
+    { label = "Some Item", gain = 0.01, id = 5, inv = 10, kind = "gear" } } } }
+  ns.cdb.collapsed = false
+  ns.UI.refreshTracker(view)
+  local hits = {}
+  for _, l in ipairs(tracker.lines) do if l.shown then hits[l.text] = l.hit end end
+  local opened
+  local real = ns.SlotPanelUI.enchantMenu
+  ns.SlotPanelUI.enchantMenu = function(_, inv) opened = inv end
+  local ench, item = hits["Crusader on two-hand (+2%)"], hits["Some Item (+1%)"]
+  ench.scripts.OnMouseUp(ench, "LeftButton")
+  T.eq("left click: no menu", opened, nil)
+  ench.scripts.OnMouseUp(ench, "RightButton")
+  T.eq("right-click: the slot's enchant menu", opened, 16)
+  T.eq("item line: no enchant to open", rawget(item, "enchantInv"), nil) -- the stub answers any unset field
+  ns.SlotPanelUI.enchantMenu = real
+  ns.cdb.collapsed = true
+end
+
 -- From 50 the tracker lists pre-raid targets (#73): the [+] stays. Below 50 there is no list to open: no [+].
 ns.Core.view.state.level = 52
 ns.UI.refreshTracker(ns.Core.view)

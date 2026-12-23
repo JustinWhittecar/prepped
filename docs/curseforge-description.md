@@ -22,8 +22,8 @@ Full history: [CHANGELOG](https://github.com/JustinWhittecar/prepped/blob/main/C
 For most specs, Prepped doesn't guess from stat weights: it ranks each slot's gear by **simulating it**. A separate public project, [prepped-sim](https://github.com/JustinWhittecar/prepped-sim), runs bulk combat simulations of real gear options with [wowsims/forever](https://github.com/wowsims/forever). The results ship inside Prepped, so nothing runs in your game.
 
 - **Every DPS spec** (except Smite Priests), ranked by damage against a level-63 raid boss with full raid buffs and no world buffs. Rogues are simmed with poisons, Enhancement Shamans with Windfury, and the rest with a stone or oil where it helps.
-- **Feral bear tanks**, ranked by how much damage they take from a boss built from real UBRS kills, among gear that holds threat well enough.
-- **Holy and Discipline Priests**, ranked by how much they heal against healing demand measured from UBRS boss kills (Holy for the group, Discipline for the tank; a setup's **Tank** box switches it). This is a model of healing, not a full healing sim, and Prepped says so.
+- **Feral bear tanks**, ranked by how much damage they take from a boss built from real kills, among gear that holds threat well enough.
+- **Holy and Discipline Priests**, ranked by how much they heal against healing demand measured from real boss kills (Holy for the group, Discipline for the tank; a setup's **Tank** box switches it). This is a model of healing, not a full healing sim, and Prepped says so.
 - **Holy Paladins, Restoration Druids and Shamans, Protection Warriors and Paladins, and Smite Priests** use SimGear Forever's stat weights until their sims exist.
 
 Items that come within a hair of the best read **≈ BiS**, and when a near-best set keeps gear you already wear, BiS keeps your pieces. Items the sim hasn't ranked are estimated from stat weights and marked with **~**.
@@ -42,10 +42,10 @@ Items that come within a hair of the best read **≈ BiS**, and when a near-best
 
 - BiS per slot from the sim rankings, or from stat weights for the specs without a sim, including set bonuses and Forever's server-only tier 0.5 sets.
 - A **slot panel** beside your character sheet: what you wear against BiS for every slot, as **% of BiS**, with where to get each item.
-- **Your picks**: right-click a slot to target something else (a cheaper BoE, say). The menu shows each item's tooltip and also lists the items your filters hide. The score and to-dos follow your choice.
+- **Your picks**: right-click a slot to target something else (a cheaper BoE, say). The menu shows each item's tooltip and also lists the items your filters hide. The score and to-dos follow your choice. **Enchant** in the same menu does this for the slot's enchant.
 - **Leave out of BiS** what you can't or won't get: reputation items, profession-only items, PvP rank items, Darkmoon Faire items and Nexus Crystal enchants. New characters leave PvP rank items out from the start, and a PvP item's source names the rank it needs. Raid loot and items Forever doesn't have are never picked.
 - **Equip best**: one click (or `/prep equip`) puts on the best gear in your bags for the spec Prepped is scoring, set bonuses included. Bind-on-equip items stay in your bags, so nothing gets bound by accident.
-- **Upgrade arrows**: a green arrow on items that would raise your readiness, on the tooltip and on the item's icon in your bags (the game's bags and Baganator).
+- **Upgrade arrows**: a green arrow on items that would raise your readiness, on the tooltip and on the item's icon in your bags (the game's bags, Baganator and EllesmereUI).
 
 ![The slot panel beside the character sheet](https://raw.githubusercontent.com/JustinWhittecar/prepped/main/docs/screenshots/slot-panel.png)
 
@@ -62,7 +62,7 @@ Items that come within a hair of the best read **≈ BiS**, and when a near-best
 
 - Tie an **equipment set** to a spec and stat weights, and Prepped scores that spec whenever the set is on: readiness, slot panel, Equip best and tooltips. One talent group can carry a cat set, a bear set and a bear threat set.
 - Setups follow the equipment manager: the set you last equipped is the one scored, even with a piece swapped by hand.
-- Each setup keeps its own slot picks, consumable picks and Custom weights. A setup's **AoE** box counts area damage on a pack of enemies (ranked by stat weights until there's an AoE sim, and Prepped says so); a priest's **Tank** box ranks gear for healing the tank.
+- Each setup keeps its own slot picks, consumable picks and Custom weights, and can have its own **Leave out of BiS** and raid loot choices. A setup's **AoE** box counts area damage on a pack of enemies (ranked by stat weights until there's an AoE sim, and Prepped says so); a priest's **Tank** box ranks gear for healing the tank.
 - A setup's tooltip line compares the item against that setup's own equipment set, even while you wear another.
 
 ### Tier 0.5, every class
@@ -124,6 +124,7 @@ Open it with **/prep options**, the gear icon on the tracker, or a right-click o
 | `/prep options` | Open the options |
 | `/prep spec <name>` or `auto` | Choose the spec for this talent group, or detect it |
 | `/prep pick <slot> <item link>` or `auto` | Set your own target for a slot, or go back to Prepped's BiS |
+| `/prep pick <slot> enchant <name>` or `auto` | Set your own enchant for a slot, or go back to Prepped's pick |
 | `/prep equip` | Put on the best gear in your bags for your spec (or click Equip best on the character sheet) |
 | `/prep weights` | Show or set stat weights |
 | `/prep setup <equipment set> <spec> [weights]` | Score a spec and weights whenever that equipment set is worn (a cat set, a bear set, a threat set...) |

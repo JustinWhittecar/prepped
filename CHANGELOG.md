@@ -4,6 +4,49 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.10-beta] - 2026-12-23
+
+### Added
+
+- **Filters per setup.** On the options' Gear tab, pick an equipment set under **Filters for** and untick **Use the All sets
+  filters** to give it its own Leave out of BiS and Raid loot choices, so one set can count Onyxia's loot while another
+  stays pre-raid.
+
+## [0.18.9-beta] - 2026-12-23
+
+### Changed
+
+- New sim rankings for every spec, from wowsims v1.0.128.
+- Far fewer items beat their own BiS: the sim now tries the items it ranks in the best set, and keeps the ones that win.
+- Tanks: finer comparisons, so fewer items read "≈ BiS".
+- With raid loot ticked, hiding reputation or Darkmoon items now has its own simmed best set.
+
+## [0.18.8-beta] - 2026-12-22
+
+### Changed
+
+- Right-click item menu: items the sim calls a tie show the gap it measured, like "≈ BiS, -0.3%".
+
+## [0.18.7-beta] - 2026-12-22
+
+### Added
+
+- Upgrade arrows in EllesmereUI's bags and bank.
+
+## [0.18.6-beta] - 2026-12-21
+
+### Added
+
+- **Choose your own enchant.** Right-click a slot on the character sheet and open **Enchant**, or right-click an enchant on
+  the to-do list. Your choice becomes the slot's target. Also `/prep pick <slot> enchant <name>`.
+
+## [0.18.5-beta] - 2026-12-21
+
+### Changed
+
+- DPS specs: items the sim didn't rank are estimated from their slot's own ranked items, and never read above a ranked item
+  they don't beat on any stat. BiS picks don't change; the ~% of unranked items does, most of all for casters.
+
 ## [0.18.4-beta] - 2026-12-21
 
 ### Fixed

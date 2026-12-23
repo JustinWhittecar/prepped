@@ -32,9 +32,9 @@ content target is **Pre-raid**. Raid loot targets will follow once loot data for
 - **Item tooltips for every spec**: a line for each spec of your class and each setup, all as
   `% of BiS`, plus what the item adds over what you wear for the spec you're playing. An option shows
   the other lines only while Shift is held. Green upgrade arrows show on tooltips and in your bags
-  (the game's bags and Baganator).
+  (the game's bags, Baganator and EllesmereUI).
 - **Setups**: an equipment set tied to a spec and stat weights, with its own slot picks, consumable
-  picks and Custom weights. A setup's **AoE** box counts area damage on a pack (ranked by stat
+  picks, Custom weights and, if you like, its own filters and raid loot. A setup's **AoE** box counts area damage on a pack (ranked by stat
   weights until there's an AoE sim); a Holy or Discipline Priest's **Tank** box ranks gear for
   healing the tank.
 - **Tier 0.5 hand-ins**, every class and both factions: a tier 0.5 piece names the quest that gives
@@ -78,7 +78,8 @@ tabs; the window opens on the one you used last.
   spec, chosen or detected; `+ Add equipment set` adds a setup. Setting a row's weights to Custom
   opens the `Custom weights · <setup>` panel beside the window. Then **Leave out of BiS**:
   Reputation items, Darkmoon Faire items, Profession BoP items, PvP rank items and Nexus Crystal
-  enchants.
+  enchants, and **Raid loot**. With setups, **Filters for** picks whose choices the boxes show: every setup follows
+  `All sets` until you untick **Use the All sets filters** for it.
 - **Consumables** (this character): **Count consumables**, then **Raid night** in hours, **Include
   Winterspring Jujus**, and **Picks for <setup>**, the one stat at a time choice of buff (closed by
   default; it shows how many are your own picks).
@@ -100,6 +101,7 @@ tabs; the window opens on the one you used last.
 | `/prep setup <equipment set> <spec> [weights]` | Add or change a setup, e.g. `/prep setup RAWRTHREAT bear mythicsim`. While that set is worn, Prepped scores that spec and weights with that setup's own slot and consumable picks. The set you last equipped from the equipment manager (or `/equipset`) is the one scored, even with a piece swapped by hand; before you've equipped one, the set with the most pieces on counts; item tooltips show your other setups too, each against its own equipment set. A new setup starts from a copy of the spec's weights and picks. `/prep setup remove <equipment set>` removes one |
 | `/prep pick` | List your picks: slots where you chose your own target instead of Prepped's BiS |
 | `/prep pick <slot> <item link>` or `/prep pick <slot> auto` | Make an item your target for a slot (say a cheaper BoE), or go back to Prepped's BiS. Slots: head neck shoulder back chest wrist hands waist legs feet ring1 ring2 trinket1 trinket2 mainhand offhand ranged. Right-clicking a row in the slot panel does the same from a menu |
+| `/prep pick <slot> enchant <name>` or `auto` | Make an enchant your target for the slot, or go back to Prepped's pick |
 | `/prep equip` | Put on the best gear in your bags for the spec Prepped is scoring (the Equip best button under the slot panel does the same). Bind-on-equip items stay in your bags; out of combat and from level 60 only |
 | `/prep buffs never`, `instances` or `always` | When the buff reminder bar shows (Off, Dungeons and raids, Everywhere in the options) |
 | `/prep reset` | Put the tracker and buff bar back where they started |
@@ -130,8 +132,8 @@ beta channel.
 BiS comes from sim rankings: prepped-sim runs wowsims/forever on each slot's real gear options, one
 slot at a time with the rest of the best set on, and ships the results in `Prepped/data/sim/`. DPS
 specs are simmed against a level-63 boss with full raid buffs and no world buffs. Bears are ranked by
-damage taken from a boss built from UBRS kills, among sets that hold enough threat. Holy and
-Discipline Priests are ranked by how much they heal against healing demand measured from UBRS boss
+damage taken from a boss built from real kills, among sets that hold enough threat. Holy and
+Discipline Priests are ranked by how much they heal against healing demand measured from real boss
 kills (a model, not a full healing sim). An item within 0.5% of the best set reads `≈ BiS`, and if a
 set that close keeps gear you wear, BiS keeps your pieces. Items the sim hasn't ranked are estimated
 from weights and marked `~`; an estimate never ranks above the sim's own BiS. The other specs, an AoE

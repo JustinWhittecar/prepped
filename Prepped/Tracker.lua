@@ -51,7 +51,8 @@ end
 local function addGear(lines, todos)
   for i, t in ipairs(todos or {}) do
     if i > MAX_GEAR then return end
-    lines[#lines + 1] = { kind = "gear", text = t.label .. " (" .. gainText(t.gain) .. ")", itemID = t.id }
+    lines[#lines + 1] = { kind = "gear", text = t.label .. " (" .. gainText(t.gain) .. ")", itemID = t.id,
+      enchantInv = t.kind == "enchant" and t.inv or nil }
   end
 end
 
