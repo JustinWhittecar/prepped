@@ -53,10 +53,14 @@ for _, spec in ipairs(ns.Spec.specsOf(class:upper())) do
           T.eq(at .. ": unranked " .. c.name .. " reads no more than 100%", (tonumber(c.simText:match("^~([%d.]+)%%")) or 0) <= 100, true)
         end
       end
-      -- The two cat idols data/Overrides.lua values (#364) keep reading as good as the BiS.
+      -- The two cat idols data/Overrides.lua values (#364) never fall back to "~0%": each is the BiS, simmed, or an
+      -- estimate near it (the Dream is worth about 3/4 of Primal Attraction, the sim's BiS with the raids ticked).
       if spec == "FERAL_CAT" and case.raids then
-        T.eq(at .. ": Idol of Primal Attraction", text[278969], "~100%")
-        T.eq(at .. ": Idol of the Dream", text[220606], "~100%")
+        for id, name in pairs({ [278969] = "Idol of Primal Attraction", [220606] = "Idol of the Dream" }) do
+          local share = text[id] and tonumber(text[id]:match("^~([%d.]+)%%"))
+          T.eq(at .. ": " .. name .. " keeps its value, not " .. tostring(text[id]),
+            id == bis or Sim.row(sim.run, 18, id) ~= nil or (share or 0) >= 70, true)
+        end
       end
     end
   end
