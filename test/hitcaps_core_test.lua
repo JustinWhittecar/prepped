@@ -103,20 +103,26 @@ Core.changed(true)
 
 -- The raid case's own rows: read while the raid case is in force; the reference's otherwise.
 run.hit = nil
-local raidCase
-for _, c in ipairs(run.cases) do if c.filters[1] and c.filters[1]:find("hyjal") then raidCase = c end end
-assert(raidCase, "FURY has a raid case")
-local raidHead = raidCase.best[1]
-raidCase.slots = { [1] = { { raidHead, 0 }, { 99999, -7.5 } } }
+-- Every raid case gets them: the filters pick which one is in force (one more hides reputation items).
+local raidCases = {}
+for _, c in ipairs(run.cases) do
+  if c.filters[1] and c.filters[1]:find("hyjal") then
+    raidCases[#raidCases + 1] = c
+    c.slots = { [1] = { { c.best[1], 0 }, { 99999, -7.5 } } }
+  end
+end
+assert(raidCases[1], "FURY has a raid case")
 ns.cdb.filters.hyjal, ns.cdb.filters.barrow, ns.cdb.filters.onyxia = true, true, true
 Core.changed(true)
 set = Core.weightSetFor(SPEC)
 T.eq("raid case: the set reads its rows", ns.Sim.row(set.sim, 1, 99999) and ns.Sim.row(set.sim, 1, 99999).delta, -7.5)
+local raidHead -- of the raid case in force
+for _, c in ipairs(raidCases) do if ns.Sim.row(set.sim, 1, c.best[1]) then raidHead = c.best[1] end end
 T.eq("raid case: its best at 0", ns.Sim.row(set.sim, 1, raidHead) and ns.Sim.row(set.sim, 1, raidHead).delta, 0)
 ns.cdb.filters.hyjal, ns.cdb.filters.barrow, ns.cdb.filters.onyxia = false, false, false
 Core.changed(true)
 set = Core.weightSetFor(SPEC)
 T.eq("reference: the run's own rows", set.sim, run)
-raidCase.slots = nil
+for _, c in ipairs(raidCases) do c.slots = nil end
 
 T.done()

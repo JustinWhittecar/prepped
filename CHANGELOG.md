@@ -4,6 +4,15 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.9-beta] - 2026-12-23
+
+### Changed
+
+- New sim rankings for every spec, from wowsims v1.0.128.
+- Far fewer items beat their own BiS: the sim now tries the items it ranks in the best set, and keeps the ones that win.
+- Tanks: finer comparisons, so fewer items read "≈ BiS".
+- With raid loot ticked, hiding reputation or Darkmoon items now has its own simmed best set.
+
 ## [0.18.8-beta] - 2026-12-22
 
 ### Changed
