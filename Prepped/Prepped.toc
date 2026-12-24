@@ -40,7 +40,6 @@ data\VendorSources.lua
 data\Sources.lua
 data\Overrides.lua
 data\UniqueEquipped.lua
-data\Weights.lua
 data\SimRankings.lua
 data\sim\BALANCE.lua
 data\sim\FERAL_CAT.lua

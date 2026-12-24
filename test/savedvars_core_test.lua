@@ -35,7 +35,7 @@ T.eq("schema", ns.db.schema, ns.SavedVars.SCHEMA)
 T.eq("char schema", ns.cdb.schema, ns.SavedVars.SCHEMA)
 T.eq("buff bar off stays off", ns.db.buffBar, "never")
 T.eq("buffsRaid gone", ns.db.buffsRaid, nil)
-T.eq("weights renamed", ns.cdb.weights.FERAL_CAT, "mythicsim")
+T.eq("the old preset gone: the default", ns.cdb.weights.FERAL_CAT, nil)
 T.eq("import flag gone", ns.cdb.importedRaidReady, nil)
 T.eq("raid hours kept", ns.cdb.raidHours, 4)
 

@@ -59,7 +59,7 @@ local base = {
   client = { version = "1.60.1", build = "71037", interface = 16001, locale = "deDE" },
   class = "Druid", classToken = "DRUID", faction = "Alliance", level = 60,
   data = { loaded = true, generated = "2026-12-03" },
-  spec = "FERAL_CAT", specWhy = "chosen", weights = "mythicsim", group = 1, setup = "MEOW", instance = "none",
+  spec = "FERAL_CAT", specWhy = "chosen", weights = "custom", group = 1, setup = "MEOW", instance = "none",
   readiness = { pct = 0.812, gear = 0.9, enchants = 0.5 },
   rows = { { slot = "Head", name = "Wolfshead Helm", id = 8345, pct = 1 } },
   errors = { count = 0 },

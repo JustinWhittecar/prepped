@@ -31,7 +31,7 @@ T.eq("aoe: no sim", aoe.sim, nil)
 T.eq("aoe: no AoE run", aoe.simMissing, "aoe")
 
 -- A preset sets the sim aside anyway: nothing to say about the AoE run.
-T.eq("aoe with a preset: not missing", Core.weightSetFor(SPEC, "mythicsim", pkey).simMissing, nil)
+T.eq("aoe with Custom: not missing", Core.weightSetFor(SPEC, "custom", pkey).simMissing, nil)
 
 -- Worn, the view carries it to the slot panel's header and About.
 Core.activeSetup = function() return st end

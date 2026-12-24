@@ -308,7 +308,7 @@ local stampedAll = { FERAL_CAT = { preraid = { single = stamped } } }
 T.eq("a stamped run reads", S.run(stampedAll, "FERAL_CAT"), stamped)
 T.eq("a stamped spec has a run", S.has(stampedAll, "FERAL_CAT"), true)
 -- A preset or Custom weights chosen for a simmed spec set the sim aside, and the header says so.
-T.eq("provenance set aside", S.provenance(nil, "MythicSim"), "Rankings: estimated from MythicSim weights (sim set aside)")
+T.eq("provenance set aside", S.provenance(nil, "Custom"), "Rankings: estimated from Custom weights (sim set aside)")
 
 -- Near ties (a case's near list: alternatives to its best set within 0.5% of its figure, 2 DPS on 400, each { diff = its DPS minus best's,
 -- swap = { [inv] = id }, only the slots that differ }). Like a tie, a near tie goes to what you wear: the

@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.17-beta] - 2026-12-24
+
+### Removed
+
+- The MythicSim and Sixtysim stat weight presets (Feral cat and bear). Anything using one is back on the default; Custom weights are kept.
+
 ## [0.18.16-beta] - 2026-12-24
 
 ### Fixed

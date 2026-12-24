@@ -105,7 +105,7 @@ Open it with **/prep options**, the gear icon on the tracker, or a right-click o
 
 - **Loot alert** in chat when a BiS item or tier 0.5 hand-in drops or comes up for roll.
 - **Onyxia attunement**: a blocker line with your progress through the chain.
-- **Stat weights**: the sim rankings by default where a sim exists, otherwise SimGear Forever's weights; the **MythicSim** or **Sixtysim** presets for Feral; or your own. Choosing other weights sets the sim aside for that spec or setup.
+- **Stat weights**: the sim rankings by default where a sim exists, otherwise SimGear Forever's weights; or your own. Choosing other weights sets the sim aside for that spec or setup.
 - **Any game language**: Prepped's own text is English, but it reads the game's text on German, French and other clients too (food buffs, class-only items, set bonuses).
 - **Minimap addon menu**: left-click shows or hides the tracker, right-click opens the options.
 
@@ -145,7 +145,6 @@ If another addon already uses `/prep`, use `/prepped` instead.
 - Item data: [wowsims/forever](https://github.com/wowsims/forever) (MIT).
 - Stat weights and scoring code: [SimGear Forever](https://www.curseforge.com/wow/addons/simgearforever) by Flavius and contributors (weights GPL-3.0-or-later, simmed with MythicSim; code MIT).
 - Sim rankings: [wowsims/forever](https://github.com/wowsims/forever) (MIT), run by [prepped-sim](https://github.com/JustinWhittecar/prepped-sim).
-- Stat weight presets: [MythicSim](https://mythicsim.com/wow-forever/) and [Sixtysim](https://sixtysim.com/) (WoWSims Forever), from their level-60 feral stat pages.
 - Quest, reputation and attunement data: [cMaNGOS classic-db](https://github.com/cmangos/classic-db).
 - Consumable data: ProfPlanner community data and RankedBoost's WoW Forever consumables guide.
 

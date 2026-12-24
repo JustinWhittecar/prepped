@@ -901,7 +901,7 @@ function Sim.score(sim, best, weigh)
 end
 
 -- Where the rankings come from, for the slot panel's header and About. setAsideBy: the weights' name when the
--- player chose a preset or Custom over the sim. side: the player's faction; a run ranked for the other one (its
+-- player chose Custom over the sim. side: the player's faction; a run ranked for the other one (its
 -- faction, the reference profile's) says its side's own items fall back to weights (Bis.hiddenBy's "unavailable").
 -- missing: "aoe" when an AoE setup found no AoE run to read (#88), "raid" when a raid is ticked and the run has no
 -- raid case (Sim.case: data from before them), so it says why it's on weights.

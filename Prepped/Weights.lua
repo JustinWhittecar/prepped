@@ -1,4 +1,4 @@
--- Stat weights the player chooses in place of SimGear's: a preset (data/Weights.lua) or their own.
+-- Stat weights the player types in place of the default's (Custom).
 -- Chosen weights are in attack power units (1 AP = 1), the way sims and spreadsheets give them;
 -- Prepped scores in SimGear's points, so they're scaled to SimGear's own worth of one AP. Pure.
 local _, ns = ...
@@ -44,37 +44,24 @@ function Weights.parseEdit(text, simgear)
   return nil
 end
 
--- SimGear's own weights, named for the addon like the presets are named for their sites.
+-- The default weights' names: SimGear's own, and wowsims' stat weights (EP.lua).
 Weights.SIMGEAR = "SimGear Forever"
+Weights.EP = "wowsims/forever"
 
--- A saved choice under today's ids: the old "Raid Ready (MythicSim)" preset is MythicSim's now.
-local RENAMED = { raidready = "mythicsim" }
-function Weights.migrate(choice)
-  return RENAMED[choice] or choice
-end
-
--- The default for a spec with sim rankings (data/sim/<SPEC>.lua): the sim ranks its gear, SimGear's weights only
+-- The default for a spec with sim rankings (data/sim/<SPEC>.lua): the sim ranks its gear, the default weights only
 -- estimate what the sim didn't rank. Its id stays "simgear", the default.
 Weights.SIM = "Sim rankings (wowsims/forever)"
 
--- The choices for a spec: SimGear's (the sim's when simmed), the spec's presets, then Custom. { id, name }.
-function Weights.choices(spec, presets, simmed)
-  local out = { { id = "simgear", name = simmed and Weights.SIM or Weights.SIMGEAR } }
-  for _, p in ipairs(presets and presets[spec] or {}) do out[#out + 1] = { id = p.id, name = p.name } end
-  out[#out + 1] = { id = "custom", name = "Custom" }
-  return out
+-- The choices: the default (the sim's when simmed), then Custom. { id, name }.
+function Weights.choices(simmed)
+  return { { id = "simgear", name = simmed and Weights.SIM or Weights.SIMGEAR }, { id = "custom", name = "Custom" } }
 end
 
--- A choice's { id, name, weights (AP units) }, or nil for SimGear's own (also for a choice that
--- no longer exists). custom: { [spec] = weights }; not set yet, Custom starts from SimGear's.
-function Weights.resolve(choice, spec, presets, custom, simgear)
-  if choice == "custom" then
-    return { id = "custom", name = "Custom", weights = custom and custom[spec] or Weights.inAP(simgear) }
-  end
-  for _, p in ipairs(presets and presets[spec] or {}) do
-    if p.id == choice then return p end
-  end
-  return nil
+-- A choice's { id, name, weights (AP units) }, or nil for the default's own (also for a choice that no longer
+-- exists). mine: the player's Custom weights; not set yet, Custom starts from the default's (base, in points).
+function Weights.resolve(choice, mine, base)
+  if choice ~= "custom" then return nil end
+  return { id = "custom", name = "Custom", weights = mine or Weights.inAP(base) }
 end
 
 -- Readable stat names for the Custom panel; anything else is split at its capitals.
@@ -89,13 +76,18 @@ function Weights.label(stat)
   return LABELS[stat] or stat:gsub("(%l)(%u)", "%1 %2")
 end
 
--- The Custom panel's rows: { stat, label, value (yours, AP units; 0 if missing) } for each stat
--- SimGear weighs, biggest SimGear weight first.
-function Weights.rows(simgear, mine)
-  local out = {}
-  for stat, w in pairs(simgear) do
-    if w ~= 0 then out[#out + 1] = { stat = stat, label = Weights.label(stat), value = mine[stat] or 0, w = w } end
+-- The Custom panel's rows: { stat, label, value (yours, AP units; 0 if missing) } for each stat the default weights
+-- (base) or yours weigh, the default's biggest first.
+function Weights.rows(base, mine)
+  local out, seen = {}, {}
+  local function add(stat)
+    local w, value = base[stat] or 0, mine[stat] or 0
+    if seen[stat] or (w == 0 and value == 0) then return end
+    seen[stat] = true
+    out[#out + 1] = { stat = stat, label = Weights.label(stat), value = value, w = w }
   end
+  for stat in pairs(base) do add(stat) end
+  for stat in pairs(mine) do add(stat) end
   table.sort(out, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.stat < b.stat end)
   return out
 end

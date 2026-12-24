@@ -8,7 +8,7 @@ local base = {
   client = { version = "1.60.1", build = "71037", interface = 16001, locale = "enUS" },
   class = "Druid", classToken = "DRUID", faction = "Alliance", level = 60,
   data = { loaded = true, generated = "2026-12-03" },
-  spec = "FERAL_CAT", specWhy = "chosen", weights = "mythicsim", group = 1, setup = "MEOW", instance = "none",
+  spec = "FERAL_CAT", specWhy = "chosen", weights = "custom", group = 1, setup = "MEOW", instance = "none",
   readiness = { pct = 0.812, gear = 0.9, enchants = 0.5 },
   rows = { { slot = "Head", name = "Wolfshead Helm", id = 8345, pct = 1 }, { slot = "Neck", name = "Mark of Fordring", id = 15411, pct = 0.42 } },
   errors = { count = 0 },
@@ -21,7 +21,7 @@ do
   T.eq("client", l[2], "client 1.60.1 build 71037 · Interface 16001 · enUS")
   T.eq("character", l[3], "Druid (DRUID) · Alliance · level 60")
   T.eq("data loaded", l[4], "data: loaded, weights generated 2026-12-03")
-  T.eq("spec", l[5], "spec FERAL_CAT (chosen) · weights mythicsim · talent group 1 · setup MEOW · instance none")
+  T.eq("spec", l[5], "spec FERAL_CAT (chosen) · weights custom · talent group 1 · setup MEOW · instance none")
   T.eq("readiness", l[6], "readiness 81.2% (gear 90%, enchants 50%, consumables -)")
   T.eq("slot rows in order", l[7], "  Head: BiS Wolfshead Helm (8345), you 100%")
   T.eq("second slot", l[8], "  Neck: BiS Mark of Fordring (15411), you 42%")

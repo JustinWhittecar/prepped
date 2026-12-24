@@ -391,12 +391,12 @@ local function weightState(p)
   local set = Core.weightSetFor(p.spec, p.choice, p.key)
   local simgear = set and set.base
   if not simgear then return nil end
-  local custom = ns.Weights.resolve("custom", p.spec, ns.WeightPresets, { [p.spec] = ns.cdb.customWeights[p.key] }, simgear).weights
+  local custom = ns.Weights.resolve("custom", ns.cdb.customWeights[p.key], simgear).weights
   return { spec = p.spec, key = p.key, simgear = simgear, choice = p.choice, custom = custom, label = p.label }
 end
 
 -- The Custom weights panel, beside the options window while a setup row is on Custom (target() gives that row's
--- profile, or nil): one box per stat SimGear weighs, in attack power units. Enter or leaving a box saves it.
+-- profile, or nil): one box per stat the default or yours weigh, in attack power units. Enter or leaving a box saves it.
 local ROW = 24
 function UI.weightsPanel(parent, target)
   local panel = CreateFrame("Frame", "PreppedWeights", parent, "BackdropTemplate")
@@ -415,7 +415,6 @@ function UI.weightsPanel(parent, target)
   note:SetWordWrap(true)
   note:SetText("Value of one point of each stat, with attack power (or spell power) = 1. Press Enter to save.")
   panel.rows = {}
-  panel.buttons = {}
   local cancelled -- the box Escape left, so leaving it doesn't save
   local function state() return weightState(target()) end
 
@@ -453,23 +452,16 @@ function UI.weightsPanel(parent, target)
     return r
   end
 
-  local function startFrom(i, label, weightsFn)
-    local b = panel.buttons[i]
-    if not b then
-      b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-      b:SetSize(232, 22)
-      panel.buttons[i] = b
-    end
-    b:SetText(label)
-    b:SetScript("OnClick", function()
-      local st = state()
-      if not st then return end
-      ns.cdb.customWeights[st.key] = weightsFn(st)
-      Core.settingsChanged()
-    end)
-    b:Show()
-    return b
-  end
+  local start = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  start:SetSize(232, 22)
+  start:SetText("Start from default")
+  start:SetScript("OnClick", function()
+    local st = state()
+    if not st then return end
+    ns.cdb.customWeights[st.key] = ns.Weights.inAP(st.simgear)
+    Core.settingsChanged()
+  end)
+  panel.start = start
 
   panel.refresh = function()
     local st = state()
@@ -486,20 +478,8 @@ function UI.weightsPanel(parent, target)
     end
     for i = #rows + 1, #panel.rows do panel.rows[i].label:Hide(); panel.rows[i].box:Hide(); panel.rows[i].box.stat = nil end
     local by = -62 - #rows * ROW - 8
-    local n = 1
-    startFrom(n, "Start from " .. ns.Weights.SIMGEAR, function(s) return ns.Weights.inAP(s.simgear) end)
-      :SetPoint("TOPLEFT", 14, by)
-    for _, p in ipairs(ns.WeightPresets[st.spec] or {}) do
-      n = n + 1
-      local copy = p.weights
-      startFrom(n, "Start from " .. p.name, function()
-        local t = {}
-        for k, v in pairs(copy) do t[k] = v end
-        return t
-      end):SetPoint("TOPLEFT", 14, by - (n - 1) * 26)
-    end
-    for i = n + 1, #panel.buttons do panel.buttons[i]:Hide() end
-    panel:SetHeight(-by + n * 26 + 8)
+    start:SetPoint("TOPLEFT", 14, by)
+    panel:SetHeight(-by + 34)
     panel:Show()
   end
   return panel
@@ -538,7 +518,7 @@ end
 
 local function weightEntries(spec)
   local out = {}
-  for _, c in ipairs(spec and ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec)) or {}) do out[#out + 1] = { value = c.id, label = c.name } end
+  for _, c in ipairs(spec and ns.Weights.choices(Core.simmed(spec)) or {}) do out[#out + 1] = { value = c.id, label = c.name } end
   return out
 end
 
@@ -1493,7 +1473,7 @@ local function debug()
 end
 
 -- /prep weights: the spec's weights in use, in AP units. /prep weights <stat> <value>: set one in
--- Custom (starting from the weights in use) and switch to Custom. /prep weights simgear|<preset>|custom.
+-- Custom (starting from the weights in use) and switch to Custom. /prep weights simgear|custom.
 function UI.weights(arg)
   local spec, d = Core.spec(), Core.data()
   local set = spec and Core.weightSetFor(spec)
@@ -1501,7 +1481,7 @@ function UI.weights(arg)
   local simgear = set.base
   local function current() return set.weights and set.weights.weights or ns.Weights.inAP(simgear) end
   arg = arg or ""
-  for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do
+  for _, c in ipairs(ns.Weights.choices(Core.simmed(spec))) do
     if arg == c.id then
       Core.setWeightChoice(spec, c.id)
       Core.settingsChanged()
@@ -1511,7 +1491,7 @@ function UI.weights(arg)
   end
   if arg ~= "" then
     local stat, v = ns.Weights.parseEdit(arg, simgear)
-    if not stat then Core.print("/prep weights <stat> <value>: a stat SimGear weighs (Agility, MeleeCrit...) and a number 0 or more"); return end
+    if not stat then Core.print("/prep weights <stat> <value>: a stat (Agility, MeleeCrit...) and a number 0 or more"); return end
     local custom = {}
     local key = Core.pickKey(spec)
     for k, w in pairs(ns.cdb.customWeights[key] or current()) do custom[k] = w end
@@ -1522,13 +1502,13 @@ function UI.weights(arg)
     Core.print(string.format("weights: Custom, %s = %g", stat, v))
     return
   end
-  local name = set.weights and set.weights.name or (set.sim and ns.Weights.SIM or ns.Weights.SIMGEAR)
+  local name = set.weights and set.weights.name or (set.sim and ns.Weights.SIM or set.ep and ns.Weights.EP or ns.Weights.SIMGEAR)
   local parts = {}
   for k, w in pairs(current()) do if w ~= 0 then parts[#parts + 1] = string.format("%s %.3g", k, w) end end
   table.sort(parts)
   Core.print("weights (" .. name .. ", attack power = 1): " .. table.concat(parts, ", "))
   local ids = {}
-  for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do ids[#ids + 1] = c.id end
+  for _, c in ipairs(ns.Weights.choices(Core.simmed(spec))) do ids[#ids + 1] = c.id end
   Core.print("/prep weights " .. table.concat(ids, "|") .. " to switch · /prep weights <stat> <value> to edit Custom")
 end
 
@@ -1547,7 +1527,7 @@ function UI.setup(args)
   local token = select(2, UnitClass("player"))
   local list = ns.cdb.setups
   local function weightName(spec, choice)
-    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do
+    for _, c in ipairs(ns.Weights.choices(Core.simmed(spec))) do
       if c.id == (choice or "simgear") then return c.name end
     end
     return choice or ns.Weights.SIMGEAR
@@ -1574,7 +1554,7 @@ function UI.setup(args)
   end
   local function weightIds(spec)
     local ids = {}
-    for _, c in ipairs(ns.Weights.choices(spec, ns.WeightPresets, Core.simmed(spec))) do ids[c.id] = true end
+    for _, c in ipairs(ns.Weights.choices(Core.simmed(spec))) do ids[c.id] = true end
     return ids
   end
   local st, why = ns.Setups.parse(args, parseSpec, weightIds)
