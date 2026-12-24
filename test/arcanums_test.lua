@@ -1,7 +1,7 @@
 -- Libram arcanums as head and leg enchants: Lydros (Dire Maul) and Mathredis Firestar (Burning Steppes).
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua",
-  "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua")
+  "vendor/SimGear/Enchants.lua", "data/EnchantData.lua", "data/Arcanums.lua")
 
 -- Head and legs are enchant rows now, on their inventory slots.
 local bySlot = {}

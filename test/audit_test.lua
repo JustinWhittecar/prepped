@@ -21,6 +21,7 @@ T.eq("a quest as well: not rare", has(f, "rare"), false)
 -- Kinds that deserve a look when they're the only way to get it.
 T.eq("world drop only", has(A.flags({ sources = { { type = "world", origin = "cmangos" } } }), "world drop only"), true)
 T.eq("open-world mob only", has(A.flags({ sources = { { type = "drop", origin = "cmangos", name = "Emeriss", chance = 0.1 } } }), "open-world mob only"), true)
+T.eq("a wowsims drop may be in a dungeon", has(A.flags({ sources = { { type = "drop", origin = "wowsims", name = "King Gordok", zone = "Dire Maul" } } }), "open-world"), false)
 T.eq("dungeon mob is not open-world", has(A.flags({ sources = { { type = "drop", instance = "dungeon", chance = 0.1 } } }), "open-world"), false)
 T.eq("quest only in cMaNGOS", has(A.flags({ sources = { { type = "quest", origin = "cmangos", name = "Cenarion Battlegear" } } }), "quest only in cMaNGOS"), true)
 T.eq("community reports only", has(A.flags({ sources = { { type = "boss", origin = "seen" }, { type = "drop", origin = "lead" } } }), "community reports only"), true)
@@ -84,7 +85,7 @@ T.eq("Protection named by class", all:find("WARRIOR PROTECTION", 1, true) ~= nil
 T.eq("Enhancement dual wield audited", all:find("SHAMAN ENHANCEMENT dual wield", 1, true) ~= nil, true)
 T.eq("an unknown side fails", audit("--faction Hrode"):find("exit 0%s*$"), nil)
 T.eq("an unknown option fails", audit("--al"):find("exit 0%s*$"), nil)
-local broken = io.popen("PREPPED_TEST_DATA=nowhere luajit tools/bis_audit.lua 2>&1; echo exit $?")
+local broken = io.popen("PREPPED_DATA=none luajit tools/bis_audit.lua 2>&1; echo exit $?")
 T.eq("a class that doesn't load fails the audit", broken:read("*a"):find("exit 0%s*$"), nil)
 broken:close()
 

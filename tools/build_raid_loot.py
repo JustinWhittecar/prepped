@@ -142,9 +142,10 @@ STAT = {0: (("Strength",), 1), 1: (("Agility",), 1), 2: (("Stamina",), 1), 3: ((
 
 # wowsims proto PseudoStat index -> SimGear stats, percent as SimGear keeps them. db.json keeps some items' percent
 # stats here, not in stats (Legguards of Bitter Cold's 1% crit). Not in SimGear's stats, so left out: ranged-only crit
-# and hit (24, 25: SimGear's MeleeCrit and MeleeHit stand for physical attacks), feral combat skill (37), weapon skill
+# (25: MeleeCrit stands for physical attacks, and db.json names both), feral combat skill (37), weapon skill
 # (38, 39) and the rest (speed multipliers, school hit, crit taken).
-PSEUDO = {4: "Dodge", 5: "Parry", 12: "MeleeHit", 13: "SpellHit", 14: "MeleeCrit", 15: "SpellCrit", 16: "Block"}
+PSEUDO = {4: "Dodge", 5: "Parry", 12: "MeleeHit", 13: "SpellHit", 14: "MeleeCrit", 15: "SpellCrit", 16: "Block",
+          24: "RangedHit"}  # ranged-only hit, which Score.lua counts for ranged sets
 
 
 def kind(item):

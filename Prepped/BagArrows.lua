@@ -1,6 +1,7 @@
 -- Upgrade arrows on bag icons: a green arrow on gear that would raise readiness for the spec Prepped
 -- is scoring (the same test as the tooltip's arrow, ItemTooltip.isUpgrade). In Baganator as a corner
--- widget and an upgrade plugin (its Upgrades category); in the game's own bags on each item button.
+-- widget and an upgrade plugin (its Upgrades category); in EllesmereUI's bags through its overlay API; in
+-- the game's own bags on each item button.
 local _, ns = ...
 local Core, IT = ns.Core, ns.ItemTooltip
 local ATLAS = "bags-greenarrow"
@@ -36,6 +37,37 @@ local function baganator()
   return true
 end
 
+-- EllesmereUI's bags ------------------------------------------------------------------------------------
+-- Its overlay API (EUI_Bags.RegisterItemOverlayIcon) calls the painter for every slot it draws: bags, bank and
+-- list rows. Its rules: draw on btn._textOverlay, never on the secure button, and keep nothing from data.
+local painted = setmetatable({}, { __mode = "k" }) -- overlay -> { link, arrow }
+
+local function drawEllesmere(overlay, slot)
+  local show = slot.link and upgrade(slot.link) or false
+  if show and not slot.arrow then
+    slot.arrow = arrowTexture(overlay, 14)
+    -- Bottom right: item level holds the top left.
+    slot.arrow:SetPoint("BOTTOMRIGHT", -1, 1)
+  end
+  if slot.arrow then slot.arrow:SetShown(show) end
+end
+
+local function ellesmere()
+  local bags = EUI_Bags
+  if not (bags and bags.RegisterItemOverlayIcon) then return end
+  bags.RegisterItemOverlayIcon("Prepped", function(btn, data)
+    local overlay = btn._textOverlay
+    if not overlay then return end
+    local slot = painted[overlay] or {}
+    painted[overlay] = slot
+    slot.link = data.itemLink
+    drawEllesmere(overlay, slot)
+  end)
+  table.insert(Core.listeners, function()
+    for overlay, slot in pairs(painted) do drawEllesmere(overlay, slot) end
+  end)
+end
+
 -- The game's bags ---------------------------------------------------------------------------------------
 local function mark(button)
   local bag = button.GetBagID and button:GetBagID()
@@ -67,5 +99,6 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
+  Core.try(ellesmere)
   Core.try(function() if not baganator() then blizzard() end end)
 end)

@@ -247,7 +247,7 @@ end
 -- (Enchants.forSlot: rows worth nothing to the spec are left out), its default pick first. id is the
 -- SpellItemEnchantment effect (EnchantData's `enchant`), slot the candidate export's name.
 local ens = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua",
-  "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Arcanums.lua", "data/Nexus.lua")
+  "vendor/SimGear/Enchants.lua", "data/EnchantData.lua", "data/Arcanums.lua", "data/Nexus.lua")
 local catW = { source = { kind = "test" }, weights = { Agility = 2.75, Strength = 2.43, Stamina = 0.1, AttackPower = 1, Dodge = 0, Armor = 0 } }
 local function enchantRows(keys, extra)
   local slots = {}

@@ -7,12 +7,12 @@ local function b(id, name, points, sources, slot) return { id = id, item = item(
 local function byInv(rows) local o = {} for _, r in ipairs(rows) do o[r.inv] = r end return o end
 
 -- Paper-doll order, left column then right then weapons.
-local panel = SP.build({ spec = "FERAL_CAT", state = { badge = "SimGear live" }, slotData = { bis = {}, worn = {}, total = 100 } })
+local panel = SP.build({ spec = "FERAL_CAT", state = { badge = "Est. weights" }, slotData = { bis = {}, worn = {}, total = 100 } })
 local order = {}
 for i, r in ipairs(panel.rows) do order[i] = r.inv end
 T.eq("order", table.concat(order, ","), "1,2,3,15,5,9,10,6,7,8,11,12,13,14,16,17,18")
 T.eq("labels", panel.rows[11].label .. "/" .. panel.rows[12].label, "Ring 1/Ring 2")
-T.eq("badge kept", panel.badge, "SimGear live")
+T.eq("badge kept", panel.badge, "Est. weights")
 
 -- A slot: % of BiS from the points worn, the gain as a share of the whole readiness total.
 local bis = { [1] = b(100, "Helm of Bis", 40, { { type = "boss", name = "Rend", zone = "Blackrock Spire" } }) }
@@ -134,7 +134,7 @@ T.eq("only empty records", SP.sourcesText({ sources = { { kind = "forever" } } }
 T.eq("empty record skipped", SP.sourcesText({ sources = { { kind = "forever" }, { text = "A" } } }), "A")
 
 -- No data at all: the badge says why and there are no rows to draw.
-local note = { backupTitle = "Prepped Backup - Druid" }
+local note = { dataTitle = "Prepped Data - Druid" }
 panel = SP.build({ state = { badge = "No gear data", dataNote = note } })
 T.eq("no data rows", #panel.rows, 0)
 T.eq("no data badge", panel.badge, "No gear data")
@@ -175,7 +175,7 @@ do
   }
   local lworn = { [5] = { id = 205, points = 40 }, [8] = { id = 9, points = 5 } }
   for _, level in ipairs({ 30, 55, 59 }) do
-    local lp = SP.build({ state = { level = level, badge = "SimGear live" },
+    local lp = SP.build({ state = { level = level, badge = nil },
       slotData = { bis = lbis, worn = lworn, total = 300, places = { [205] = "worn", [208] = "bags", [207] = "bank" }, level = level } })
     local rows = byInv(lp.rows)
     T.eq("lv" .. level .. " rows", #lp.rows, 17)
@@ -199,12 +199,12 @@ do
     T.eq("lv" .. level .. " preraid flag", lp.preraid, true)
   end
   -- At 60 the panel is the readiness one again.
-  local at60 = SP.build({ state = { level = 60, badge = "SimGear live" }, slotData = { bis = lbis, worn = lworn, total = 300, level = 60 } })
+  local at60 = SP.build({ state = { level = 60, badge = nil }, slotData = { bis = lbis, worn = lworn, total = 300, level = 60 } })
   T.eq("lv60 pct back", byInv(at60.rows)[8].pctText, "17%")
   T.eq("lv60 not preraid", at60.preraid, nil)
 end
-panel = SP.build({ state = { level = 60, badge = "No gear data", dataNote = { backupTitle = "Prepped Backup - Druid" } } })
-T.eq("no data note", panel.note, 'No gear data. Install SimGear Forever from CurseForge, or turn on "Prepped Backup - Druid" in the AddOns list.')
+panel = SP.build({ state = { level = 60, badge = "No gear data", dataNote = { dataTitle = "Prepped Data - Druid" } } })
+T.eq("no data note", panel.note, 'No gear data. Turn on "Prepped Data - Druid" in the AddOns list, or reinstall Prepped.')
 
 -- The slot shown before any hover: the one with the biggest gain, else the first.
 bis = { [1] = b(100, "Helm", 40), [5] = b(101, "Chest", 60) }
@@ -215,30 +215,13 @@ T.eq("default first when none", SP.defaultSlot(SP.build({ state = {}, slotData =
 T.eq("default none without rows", SP.defaultSlot({}), nil)
 
 -- Badge help: what each status means, for the hover (the tracker header's and the slot panel badge's). note: Core's
--- state.dataNote: whether SimGear is installed, the snapshot's SimGear version and date, the class's backup title.
+-- state.dataNote: the class's data addon title.
 local EST = "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
-local snap = { notInstalled = true, simgear = "0.19.2-rc1", date = "6 Dec", backupTitle = "Prepped Backup - Warrior" }
-T.eq("help live", SP.badgeHelp("SimGear live"), "Scores use SimGear Forever's data, read live.")
 T.eq("help estimated", SP.badgeHelp("Est. weights"), EST)
-T.eq("help snapshot, not installed", SP.badgeHelp("Snapshot", snap),
-  "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with (SimGear 0.19.2-rc1, 6 Dec). "
-  .. "Install SimGear Forever from CurseForge to keep scores up to date.")
-local unread = { notInstalled = false, simgear = "0.19.2-rc1", date = "6 Dec" }
-T.eq("help snapshot, unreadable", SP.badgeHelp("Snapshot", unread),
-  "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with (SimGear 0.19.2-rc1, 6 Dec). "
-  .. "Updating Prepped or SimGear Forever may fix this.")
-T.eq("help snapshot + estimated: both", SP.badgeHelp("Snapshot · Est. weights", unread),
-  "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with (SimGear 0.19.2-rc1, 6 Dec). "
-  .. "Updating Prepped or SimGear Forever may fix this.\n" .. EST)
-T.eq("help snapshot without a stamp", SP.badgeHelp("Snapshot", { notInstalled = false }),
-  "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with. Updating Prepped or SimGear Forever may fix this.")
-T.eq("help snapshot, version only", SP.badgeHelp("Snapshot", { notInstalled = true, simgear = "0.19.2-rc1" }),
-  "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with (SimGear 0.19.2-rc1). "
-  .. "Install SimGear Forever from CurseForge to keep scores up to date.")
-T.eq("help no data", SP.badgeHelp("No gear data", snap),
-  'No gear data. Install SimGear Forever from CurseForge, or turn on "Prepped Backup - Warrior" in the AddOns list.')
+T.eq("help no data", SP.badgeHelp("No gear data", { dataTitle = "Prepped Data - Warrior" }),
+  'No gear data. Turn on "Prepped Data - Warrior" in the AddOns list, or reinstall Prepped.')
 T.eq("help no weights", SP.badgeHelp("No weights for this spec"),
-  "SimGear Forever has no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it in /prep options.")
+  "There are no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it in /prep options.")
 T.eq("help error", SP.badgeHelp("Error: /prep debug"),
   "Something went wrong. Type /prep debug and include what it shows in a bug report.")
 T.eq("help: the raw load reason never shows", SP.badgeHelp("Snapshot", { notInstalled = true, problem = "SimGearForever_Warrior: MISSING" }):find("MISSING"), nil)

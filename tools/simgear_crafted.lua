@@ -1,12 +1,11 @@
--- Prints every item SimGear lists as crafted, across all classes: one line per item,
+-- Prints every item the last SimGear snapshot (PreppedBackup_<Class>) lists as crafted, across all classes: one line per item,
 -- the item ID followed by its reagent item IDs.
--- Usage (repo root): luajit tools/simgear_crafted.lua [AddOns dir]
-package.path = "./?.lua;" .. package.path
-local T = dofile("test/lib.lua")
-if arg[1] then T.SIMGEAR_DIR = arg[1] end
+-- Usage (repo root): luajit tools/simgear_crafted.lua
 local seen = {}
 for _, cls in ipairs({ "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior" }) do
-  for id, it in pairs(T.simgearGlobal(cls)[cls:upper()].items.items) do
+  _G.PreppedBackupData = nil
+  assert(loadfile("PreppedBackup_" .. cls .. "/Data.lua"))("PreppedBackup_" .. cls, {})
+  for id, it in pairs(_G.PreppedBackupData[cls:upper()].items.items) do
     for _, s in ipairs(it.sources or {}) do
       if s.type == "crafted" and not seen[id] then
         seen[id] = true
