@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.14-beta] - 2026-12-24
+
+### Fixed
+
+- Protection Paladin: no longer recommends Dirge's Kickin' Chimaerok Chops, which can't be made on Forever yet.
+
 ## [0.18.13-beta] - 2026-12-24
 
 ### Changed
