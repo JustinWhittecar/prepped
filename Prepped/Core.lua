@@ -175,7 +175,7 @@ function Core.data()
   if data or dataProblem then return data, dataProblem end
   local token = classToken()
   local global, loadWhy = loadFor(classAddon(token), "PreppedItemData", token)
-  local d, why = ns.Sources.load(global, token, ns.ItemFacts, ns.RaidLootData)
+  local d, why = ns.Sources.load(global, token, ns.ItemFacts)
   if d then
     data, dataProblem = d, nil
     -- Raid loot the class can use (data/RaidLoot.lua), counted only while its raid's filter is ticked (Bis.hiddenBy).

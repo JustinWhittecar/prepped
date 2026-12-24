@@ -69,6 +69,15 @@ T.eq("Premier High Warlord's Blade: PvP", all[272452].pvp, true)
 T.eq("Premier Grand Marshal's Tome of Power: Alliance", all[278158].side, "Alliance")
 T.eq("Champion's Leggings (a world drop) isn't PvP gear", all[7539].pvp, nil)
 T.eq("Champion's Leggings: no side", all[7539].side, nil)
+T.eq("Champion's Leggings: a world drop", first(7539) and first(7539).type, "world")
+T.eq("Premier Dragonhide Helm: Horde", all[272471].side, "Horde")
+T.eq("Premier Mortarplate Boots: Horde", all[272477].side, "Horde")
+-- db.json says so, and each has its side's cape art; SimGear and the name said the other side.
+T.eq("Premier Sergeant's Cape 272589: Horde", all[272589].side, "Horde")
+T.eq("Premier Sergeant's Cloak 272698: Alliance", all[272698].side, "Alliance")
+local unsided = {}
+for id, x in pairs(all) do if x.pvp and x.name:find("^Premier ") and not x.side then unsided[#unsided + 1] = id end end
+T.eq("every Premier piece has a side", table.concat(unsided, " "), "")
 T.eq("Highlander's Plate Girdle: reputation first", first(20041).type .. " " .. first(20041).repFaction .. " " .. first(20041).standing,
   "reputation 509 5")
 
@@ -130,6 +139,8 @@ write(tmp .. "/kinds.json", db(table.concat({
   item:format(4, "Sold Hat", 1, 1, '{"pvp": {}}, {"soldBy": {"npcId": 7, "npcName": "Seller", "zoneId": 1, "faction": 2}}'),
   item:format(5, "Field Marshal's Hat", 1, 1, '{"pvp": {}}'),
   item:format(6, "Marshal's Hat", 1, 2, '{"pvp": {}}'),
+  item:format(7, "Premier Hat", 1, 1, '{"pvp": {"rankGear": true, "faction": 2}}'),
+  item:format(8, "Premier Sergeant's Cloak", 4, 1, '{"pvp": {"rankGear": true, "faction": 1}}'),
 }, ","), enchant))
 run("mkdir " .. tmp .. "/lua")
 local rc, out = run(PY .. " --report " .. tmp .. "/kinds.json --class Druid --lua-out " .. tmp .. "/lua")
@@ -147,6 +158,8 @@ T.eq("vendor before PvP", src(4).type .. " " .. src(4).faction .. " " .. src(4, 
 T.eq("sold: not PvP-only", items[4].pvp, nil)
 T.eq("rank name: Alliance", items[5].side, "Alliance")
 T.eq("rank name: PvP-only", items[5].pvp, true)
-T.eq("binds on equip: neither", tostring(items[6].pvp) .. tostring(items[6].side) .. #items[6].sources, "nilnil0")
+T.eq("binds on equip: a world drop", tostring(items[6].pvp) .. tostring(items[6].side) .. src(6).type .. #items[6].sources, "nilnilworld1")
+T.eq("no rank in the name: db.json's side", items[7].side, "Horde")
+T.eq("db.json's side before the name's", items[8].side, "Alliance")
 run("rm -rf " .. tmp)
 T.done()

@@ -25,8 +25,9 @@ dagger, sources), plus:
   bind        1 binds on pickup, 2 on equip, 3 on use (db.json's bindType, the client's ItemSparse.Bonding); absent: never
   phase       db.json's phase
   set         db.json's item set ID
-  side        "Alliance" or "Horde" for an item only that side gets: db.json's factionRestriction, else, for PvP gear
-              (db.json gives the Premier line no faction), the side whose rank its name carries (RANK_SIDE)
+  side        "Alliance" or "Horde" for an item only that side gets: db.json's factionRestriction, else, for PvP gear,
+              its PvP source's faction (the Premier line), else the side whose rank its name carries (RANK_SIDE),
+              else its set's
   pvp         true for gear only PvP gives: every db.json source is "pvp". Not for gear that binds on equip: db.json marks
               world drops named like rank gear ("Champion's Wall Shield") pvp too.
   sources     { type, ... } per db.json source, most useful first, all origin "wowsims":
@@ -424,8 +425,12 @@ def sources(db, item):
                    "faction": FACTION_SIDE.get(v.get("factionId"))}
         elif kind == "pvp":
             if item.get("bindType") == 2:
-                continue  # a world drop named like rank gear
-            rec = {"type": "pvp"}
+                # A world drop named like rank gear ("Champion's Wall Shield"), unless db.json also says where it drops.
+                if len(item["sources"]) > 1:
+                    continue
+                rec = {"type": "world"}
+            else:
+                rec = {"type": "pvp"}
         else:
             fail("item %d: unknown source kind in db.json: %s" % (item["id"], kind))
         rec = {k: x for k, x in rec.items() if x is not None}
@@ -436,15 +441,35 @@ def sources(db, item):
     return sorted(out, key=lambda r: (SOURCE_ORDER.index(r["type"]), "name" not in r))
 
 
-def side(item, srcs):
+def pvp_side(item):
+    """The side of the item's PvP source, or None (none given, or both)."""
+    sides = {FACTION_SIDE.get(s["pvp"].get("faction")) for s in item.get("sources") or [] if "pvp" in s}
+    return sides.pop() if len(sides) == 1 else None
+
+
+def set_side(db, item):
+    """The one side every sided PvP piece of the item's set has: Premier Chain Headguard (272491) is the only piece of
+    its set db.json gives no faction."""
+    if not item.get("setId"):
+        return None
+    sides = {pvp_side(i) for i in db.by_id.values() if i.get("setId") == item["setId"]} - {None}
+    return sides.pop() if len(sides) == 1 else None
+
+
+def side(db, item, srcs):
     """The only side that can get the item, or None."""
     own = FACTION_SIDE.get(item.get("factionRestriction"))
     if own:
         return own
     if any(r["type"] == "pvp" for r in srcs):
+        # db.json gives the Premier line its side: half those names carry no rank, and two capes the other side's.
+        given = pvp_side(item)
+        if given:
+            return given
         for name, ranks in RANK_SIDE:
             if ranks.search(item["name"]):
                 return name
+        return set_side(db, item)
     return None
 
 
@@ -466,7 +491,7 @@ def item_line(db, item):
     extra.append("phase = %d" % item["phase"])
     if item.get("setId"):
         extra.append("set = %d" % item["setId"])
-    s = side(item, srcs)
+    s = side(db, item, srcs)
     if s:
         extra.append('side = "%s"' % s)
     if srcs and all(r["type"] == "pvp" for r in srcs):

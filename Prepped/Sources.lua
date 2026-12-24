@@ -14,8 +14,7 @@ local STANDING = { [3] = "Neutral", [4] = "Friendly", [5] = "Honored", [6] = "Re
 local WARSONG = { Alliance = 890, Horde = 889 }
 Sources.WORLD_BOE = "World drop or Auction House"
 
--- raidLoot: data/RaidLoot.lua's records, whose items get their source there (never "World drop").
-local function complete(id, item, facts, raidLoot)
+local function complete(id, item, facts)
   item.pvpRank = facts.pvpRank[id]
   local srcs = item.sources
   -- db.json's "pvp" says nothing beside a vendor or a quest.
@@ -29,9 +28,9 @@ local function complete(id, item, facts, raidLoot)
       table.insert(srcs, 1, { type = "reputation", repFaction = WARSONG[side], standing = ws[side], faction = side, origin = "cmangos" })
     end
   end
-  -- Upstream names no source for most world drops. One that binds on equip can be bought; one that binds on pickup
-  -- stays without a source, and Bis.pick leaves it out (it may be unreleased).
-  if #srcs == 0 and item.bind == 2 and not (raidLoot and raidLoot[id]) then srcs[1] = { type = "world" } end
+  -- An item upstream names no source for stays without one, and Bis.pick leaves it out: upstream names its world drops,
+  -- and what's left is unreleased, a test item or loot Forever doesn't have (Abyssal Council). On 2026-12-23 every one of
+  -- its 560 level 50+ world drops had been on Forever's auction house, and no such unsourced item had.
   local level
   for _, src in ipairs(srcs) do
     if src.type == "reputation" then
@@ -61,14 +60,14 @@ local function problem(global, class)
   if not (isTable(c.weights) and isTable(c.weights.sets) and next(c.weights.sets)) then return "no " .. class .. " weights" end
 end
 
--- global: PreppedItemData; class: "DRUID"...; facts: ns.ItemFacts; raidLoot: ns.RaidLootData. Returns { items, specs, enchants, setBonusSims, sets,
+-- global: PreppedItemData; class: "DRUID"...; facts: ns.ItemFacts. Returns { items, specs, enchants, setBonusSims, sets,
 -- itemEffects, upstream (the wowsims/forever tag), simgearVersion (the weights'), generated (the weights' date) }, or nil, reason.
-function Sources.load(global, class, facts, raidLoot)
+function Sources.load(global, class, facts)
   local why = problem(global, class)
   if why then return nil, why end
   local c = global[class]
   if not c.completed then
-    for id, item in pairs(c.items.items) do complete(id, item, facts, raidLoot) end
+    for id, item in pairs(c.items.items) do complete(id, item, facts) end
     c.completed = true
   end
   return {

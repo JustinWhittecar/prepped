@@ -4,6 +4,13 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.12-beta] - 2026-12-23
+
+### Fixed
+
+- Premier PvP gear only your own faction can get is suggested. Half of it was offered to both sides.
+- Items nobody can get yet, like Band of the Cultist, no longer read "World drop or Auction House" or count as upgrades.
+
 ## [0.18.11-beta] - 2026-12-23
 
 ### Changed
