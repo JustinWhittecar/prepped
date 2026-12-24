@@ -52,6 +52,9 @@ r = rankings()
 r.X.preraid.single.effects, r.X.preraid.single.worthPerEP = {}, 1
 L.apply(r, nil)
 T.eq("worths taken away too", r.X.preraid.single.effects == nil and r.X.preraid.single.worthPerEP == nil, true)
+-- A healer's run can carry its own weights and worths in healing ("hps"), which the addon doesn't read (Sim.ep, Sim.worth).
+local healer = { ep = { StatHealingPower = 1 }, epMetric = "hps", effects = {}, setValues = {}, worthMetric = "hps" }
+T.eq("a healer's own fields aren't EP the addon uses", next(L.fields({ HOLY = { preraid = { group = healer } } })), nil)
 local EPF, WF = "--ep test/fixtures/ep_FERAL_CAT.lua", "--ep test/fixtures/worth_FERAL_CAT.lua"
 T.eq("worth report: EP without worths fails", ok(runs("--worths --class Druid " .. EPF)), false)
 T.eq("worth report: worths without EP fail", ok(runs("--worths --class Druid --partial " .. WF)), false)
