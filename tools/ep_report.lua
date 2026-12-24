@@ -6,6 +6,7 @@
 --   --partial         go on when a spec that should have EP (or, with --worths, worths) has none
 --   --worths          the second switch alone (Phase 4): the EP on both sides, and the runs' own set bonuses, item effects and
 --                     enchants (Worth.lua) only after. Without it neither side has them
+--   --kept            report the specs EP.KEEP and Worth.KEEP hold back too
 -- Four views a spec, each also with the enchants and consumables a bare character is told to get: default filters, every filter on, every raid ticked, and an AoE setup (weights only: no AoE sims).
 -- PREPPED_TEST_DATA=backup reads Prepped's snapshot, as CI does. Fails on missing, unreadable or half-read EP.
 local L = dofile("tools/ep_lib.lua")
@@ -16,6 +17,7 @@ while arg[a] do
   elseif arg[a] == "--class" then a = a + 1; opt.class = assert(arg[a], "--class needs a name")
   elseif arg[a] == "--out" then a = a + 1; opt.out = assert(arg[a], "--out needs a path")
   elseif arg[a] == "--partial" then opt.partial = true
+  elseif arg[a] == "--kept" then opt.kept = true
   elseif arg[a] == "--child" then opt.child = true
   elseif arg[a] == "--worths" then opt.worths = true
   else error("unknown option " .. arg[a], 0) end
@@ -43,6 +45,7 @@ if not opt.child then
     for _, f in ipairs(files) do cmd[#cmd + 1] = "--ep '" .. f .. "'" end
     if opt.partial then cmd[#cmd + 1] = "--partial" end
     if opt.worths then cmd[#cmd + 1] = "--worths" end
+    if opt.kept then cmd[#cmd + 1] = "--kept" end
     local p, done = assert(io.popen(table.concat(cmd, " "))), false
     for line in p:lines() do
       if line == "DONE" then done = true
@@ -196,7 +199,11 @@ for _, spec in ipairs(ns.Spec.specsOf(token)) do
   elseif not all[key] then
     say("  NO EP: SimGear's weights, as before")
     if not opt.partial then error(class .. " " .. spec .. " has no EP (--partial to go on)", 0) end
+  elseif opt.worths and ns.Worth.KEEP[spec] and not opt.kept then say("  held back (Worth.KEEP): effects, sets and enchants as before")
+  elseif ns.EP.KEEP[spec] and not opt.kept then say("  held back (EP.KEEP): SimGear's weights, as before; --kept to see its EP")
   else
+    ns.EP.KEEP[spec] = nil
+    if opt.kept then ns.Worth.KEEP[spec] = nil end
     shown = shown + 1
     local own = { [key] = all[key] }
     local ep = L.epOnly(own)

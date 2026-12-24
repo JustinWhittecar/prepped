@@ -32,6 +32,13 @@ local CRIT, HIT = { "MeleeCrit", "SpellCrit", StatCritRating = 14 }, { "MeleeHit
 -- sims' own order far more often (v1.0.128: Protection Paladin 79% of pairs against 49%, Warrior 85/67, bear 86/77).
 EP.TANK = { threat = 0.1, tmi = 1.15, threatReference = "StatStrength", tmiReference = "StatStamina" }
 
+-- Specs that keep SimGear's weights though their run has EP: on wowsims v1.0.128 the EP puts items in the sims' own
+-- order less well there. Retribution: 77% of pairs against 79%, estimates to 300% of the best neck. Arcane and Fire:
+-- upstream's preset gear runs out of mana sooner than the best set, so Spirit and Mp5 are far over (Lei of Lilies: 91%
+-- of Arcane's best neck by the EP, 29% simmed). Shadow: the preset gear is partly past the hit cap, so hit is half its
+-- worth. Look again (tools/ep_report.lua) when a run's EP changes.
+EP.KEEP = { RETRIBUTION = true, ARCANE = true, FIRE = true, SHADOW = true }
+
 -- Standard errors from 0 a weight needs to count.
 EP.NOISE = 2
 

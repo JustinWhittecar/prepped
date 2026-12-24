@@ -4,6 +4,33 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.17-beta] - 2026-12-24
+
+### Removed
+
+- The MythicSim and Sixtysim stat weight presets (Feral cat and bear). Anything using one is back on the default; Custom weights are kept.
+
+## [0.18.16-beta] - 2026-12-24
+
+### Fixed
+
+- Tanks: Winterfall Firewater, Dragonbreath Chili and weapon stones are recommended again. Only a better buff they conflict with replaces them.
+- The "% of BiS" hover text no longer credits SimGear for estimates.
+
+## [0.18.15-beta] - 2026-12-24
+
+### Changed
+
+- **New stat weights from wowsims** for 20 specs, so "~%" estimates on items that weren't simmed move. Default BiS picks stay the same.
+- Retribution, Arcane, Fire, Shadow, Smite and healers keep their current weights.
+- Recommended consumables change for most specs. Tanks now favor Stamina: Savory Turtle Stew and Elixir of Brute Force.
+
+## [0.18.14-beta] - 2026-12-24
+
+### Fixed
+
+- Protection Paladin: no longer recommends Dirge's Kickin' Chimaerok Chops, which can't be made on Forever yet.
+
 ## [0.18.13-beta] - 2026-12-24
 
 ### Changed

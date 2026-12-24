@@ -490,9 +490,10 @@ local function weightSet(spec, choice, pkey)
   local ws = setmetatable({ effectKinds = kinds }, { __index = raw })
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   -- The default weights: wowsims/forever's own (EP) from the spec's run, in SimGear's points (EP.lua); SimGear's set
-  -- for a spec without them. An AoE run without its own takes the single-target run's, as the hit cap does.
+  -- for a spec without them or in EP.KEEP. An AoE run without its own takes the single-target run's, as the hit cap does.
   local single = ns.Sim.run(ns.SimRankings, spec, "preraid", "single", token)
-  local ep = ns.Sim.ep(run) or ns.Sim.ep(single)
+  local held = ns.EP.KEEP[spec]
+  local ep = not held and (ns.Sim.ep(run) or ns.Sim.ep(single)) or nil
   local cap = ns.HitCaps.of(single)
   local epWeights, epInfo = ns.EP.points(ep, raw.weights, cap)
   local base = epWeights or raw.weights or {}
@@ -513,8 +514,10 @@ local function weightSet(spec, choice, pkey)
   local overrides = ns.Effects.withArea(ns.EffectOverrides, area)
   local function score(stats) return ns.Score.value(stats, ws) end
   -- Where the spec's run measured them, its own item effects, set bonuses and enchants come first (Worth.lua).
-  local own = ns.Worth.of(run, raw.weights, cap)
-  local measured = own or ns.Worth.of(single, raw.weights, cap)
+  -- Not for a spec in EP.KEEP: what makes its EP doubtful (the gear it was measured on) makes these so too. Nor in Worth.KEEP.
+  local keep = held or ns.Worth.KEEP[spec]
+  local own = not keep and ns.Worth.of(run, raw.weights, cap) or nil
+  local measured = own or not keep and ns.Worth.of(single, raw.weights, cap) or nil
   if measured then
     -- A single-target run says nothing about what area damage does to a pack.
     ws.effects, ws.effectKinds = ns.Worth.effects(measured, { overrides = overrides, simgear = effects, kinds = kinds, spec = spec,

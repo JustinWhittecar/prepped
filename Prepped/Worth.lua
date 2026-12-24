@@ -9,6 +9,12 @@ local _, ns = ...
 local Worth = {}
 ns.Worth = Worth
 
+-- Tanks keep Overrides.lua's and SimGear's effects, sets and enchants. On v1.0.128 the runs' own put raced items in the sims'
+-- order less often for Protection Paladin (75% of pairs with an effect against 81%) and hardly more for bear (70/66) and
+-- Protection Warrior (79/76); TMI is noisy (Idol of Brutality: a tenth of what the race gives it). Damage specs: 81-99%
+-- against 59-83%. Look again (tools/ep_report.lua --worths --kept) when a tank's worths are measured better.
+Worth.KEEP = { FERAL_BEAR = true, PROTECTION = true }
+
 -- A run's worths in points: { effects = { [item ID] = points }, sets = { [set ID] = { [pieces] = points } }, enchants =
 -- { [inventory slot] = { [enchant ID] = points, or false for a tie with no enchant } }, upstream }. base: SimGear's weights for
 -- the spec, hit: its hit cap, both as EP.points takes them. nil without worths, or without EP to put them in points.
