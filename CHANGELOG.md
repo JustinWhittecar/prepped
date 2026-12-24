@@ -4,6 +4,19 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.11-beta] - 2026-12-23
+
+### Changed
+
+- **Item data now comes from wowsims/forever.** SimGear Forever is no longer needed.
+- Classic PvP rank gear isn't in the game yet, so it's no longer offered. The Premier sets are.
+- Some items' stats and sources are corrected, so a few BiS picks change, mostly Horde trinkets.
+- Text: sims are measured from real boss kills, not only UBRS.
+
+### Fixed
+
+- Quest rewards only the other faction can get are no longer suggested, like Nature's Cull for Alliance bears.
+
 ## [0.18.10-beta] - 2026-12-23
 
 ### Added

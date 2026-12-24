@@ -50,7 +50,7 @@ and epic items db.json gives no source, and the harvested Forever items (data/Fo
                             leftover_db.json (items upstream calls non-simmable) or item_first_seen.json (every ID it
                             has ever seen). Without them those items are counted, not classified.
   --lua-out DIR             also writes DIR/<Class>.lua: the class's db.json items in SimGear's item shape
-                            (PreppedDbItems = { [id] = record }), for tools/compare_bis.lua. Refused inside the repo.
+                            (PreppedDbItems = { [id] = record }). Refused inside the repo.
 
 The inputs, at the wowsims/forever tag prepped-sim pins (v1.0.111 on 2026-12-21; prepped-sim's UPSTREAM_TAG):
   git -C <wowsims/forever> show v1.0.111:assets/database/db.json > db.json
@@ -652,7 +652,7 @@ def write_all(db, raw, tag, root, allow_count=False):
 def make_db(items, raw):
     db = Db(items, raid_loot_lib(), class_equip())
     db.zones = {z["id"]: z["name"] for z in raw.get("zones", [])}
-    db.npcs = {n["id"]: n["name"] for n in raw.get("npcs", [])}
+    db.npcs = {n["id"]: n["name"].strip() for n in raw.get("npcs", [])}
     return db
 
 

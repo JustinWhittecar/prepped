@@ -429,4 +429,16 @@ do
   T.eq("no run", S.caseRun(nil, raids), nil)
 end
 
+-- A case whose best set names an item the data doesn't have goes (the reference stands in); the reference and the raid
+-- case stay; an empty slot (0) is no item.
+do
+  local function case(key, id) return { filters = { key }, best = { [1] = id, [17] = 0 } } end
+  local run = { cases = { case("profession+pvp", 9), case("", 9), case("pvp", 1), case("barrow+hyjal+onyxia+pvp", 9) } }
+  ns.Sim.dropUnknown(run, function(id) return id == 1 end)
+  local keys = {}
+  for i, c in ipairs(run.cases) do keys[i] = c.filters[1] end
+  T.eq("unknown item: case dropped", table.concat(keys, " "), "profession+pvp pvp barrow+hyjal+onyxia+pvp")
+  T.eq("no run: nothing", ns.Sim.dropUnknown(nil, function() return false end), nil)
+end
+
 T.done()

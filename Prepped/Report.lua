@@ -25,9 +25,9 @@ end
 local function pct(x) return x and string.format("%.0f%%", x * 100) or "-" end
 
 -- info: {
---   prepped, simgear (the installed SimGearForever's version, nil if none), pin (tested with),
+--   prepped, items (the wowsims/forever tag), weightsVersion (SimGear's),
 --   client = { version, build, interface, locale }, class, classToken, faction, level,
---   data = { loaded, problem, generated, snapshot = { simgearVersion, built }, liveProblem },
+--   data = { loaded, problem, generated },
 --   spec, specWhy, weights, group, setup, instance,
 --   readiness = { pct, gear, enchants, consumables }, rows = { { slot, name, id, pct } } in slot order,
 --   errors = { count, first = { msg, stack }, last },
@@ -36,14 +36,7 @@ function Report.lines(info)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local d = info.data or {}
-  local sg
-  if d.snapshot then
-    sg = "SimGear backup " .. tostring(d.snapshot.simgearVersion or "?")
-      .. (info.simgear and (" (installed " .. info.simgear .. ")") or " (none installed)")
-  else
-    sg = "SimGear " .. (info.simgear or "not installed")
-  end
-  add(("Prepped %s · %s · tested with %s"):format(info.prepped or "?", sg, info.pin or "?"))
+  add(("Prepped %s · items wowsims/forever %s · weights SimGear %s"):format(info.prepped or "?", info.items or "?", info.weightsVersion or "?"))
   local c = info.client or {}
   add(("client %s build %s · Interface %s · %s"):format(tostring(c.version or "?"), tostring(c.build or "?"),
     tostring(c.interface or "?"), tostring(c.locale or "?")))
@@ -51,11 +44,8 @@ function Report.lines(info)
     tostring(info.faction or "?"), tostring(info.level or "?")))
   if not d.loaded then
     add("data: none (" .. tostring(d.problem) .. ")")
-  elseif d.snapshot then
-    add(("data: backup copy, SimGear %s built %s; live read failed: %s"):format(tostring(d.snapshot.simgearVersion),
-      tostring(d.snapshot.built), tostring(d.liveProblem)))
   else
-    add("data: SimGear live" .. (d.generated and (", weights generated " .. tostring(d.generated)) or ""))
+    add("data: loaded" .. (d.generated and (", weights generated " .. tostring(d.generated)) or ""))
   end
   if info.spec ~= nil or info.specWhy ~= nil then
     add(("spec %s (%s) · weights %s · talent group %s · setup %s · instance %s"):format(tostring(info.spec),
@@ -107,7 +97,7 @@ end
 
 -- The new-issue link for `info` (Report.lines' table) at most `limit` bytes long (default 7000).
 -- `note` (localized by the caller) ends the /prep debug field: the full report stays in the window.
--- Fields: prepped, simgear, who, locale; debug = the report's versions, client, data, spec, readiness
+-- Fields: prepped, who, locale; debug = the report's versions, client, data, spec, readiness
 -- and errors lines (slot rows left out); error = the first error, its stack and the last error; the
 -- title is the first error. "what" is left to the player. Over the limit, the stack loses lines
 -- first, then long lines are cut shorter, then the error and debug fields go.
@@ -136,7 +126,6 @@ function Report.issueURL(info, note, limit)
       { "template", "bug_report.yml" },
       first and { "title", Report.cut(first.msg, TITLE_MAX) } or false,
       { "prepped", Report.cut(info.prepped or "?", 40) },
-      { "simgear", Report.cut(info.simgear or "not installed", 40) },
       { "who", Report.cut(table.concat(who, ", "), TITLE_MAX) },
       { "locale", Report.cut(c.locale or "?", 20) },
     }

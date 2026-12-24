@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Player matrix (#101): plays every class and spec as Alliance and Horde, dual-wielders, talent group 2, Prepped's
-# backup data modes, a few levels and gear states, each in a fresh luajit process (tools/matrix_one.lua on
+# data that won't load, a few levels and gear states, each in a fresh luajit process (tools/matrix_one.lua on
 # tools/smoke.lua's stubs), and checks what the player would see: Lua errors, nil / NaN / raw item IDs in the
 # tracker, slot panel and tooltips, wrong-faction or wrong-class BiS, full BiS + enchants + consumables short of
 # 100%, the same item twice.
 #
-#   tools/matrix.sh [out dir]        (default: a temp dir; PREPPED_TEST_DATA=backup to run on the backup, as CI does)
+#   tools/matrix.sh [out dir]        (default: a temp dir)
 #
 # Fails closed: every planned combination must print RESULT ran=1 (a run that checks nothing fails), and every
 # ISSUE line must be in tools/matrix-expected.tsv (known bugs, each with its issue number). An expected entry that
@@ -57,10 +57,10 @@ for line in "${SPECS[@]}"; do
     add "$p M_SPEC=talents PREPPED_TALENTS=1 PREPPED_LEVEL=55 M_GEAR=bis"
     add "$p M_SPEC=talents PREPPED_TALENTS=2 PREPPED_LEVEL=59 M_GEAR=naked M_SCRIPT=levelup"
   done
-  # Prepped's backup data modes (smoke.lua's PREPPED_BACKUP), each spec at full BiS, both factions.
+  # Data that won't load (smoke.lua's PREPPED_DATA), each spec at full BiS, both factions.
   for fac in Alliance Horde; do
-    for mode in missing reshaped none; do
-      for spec in $specs; do add "M_CLASS=$class PREPPED_FACTION=$fac $dw PREPPED_BACKUP=$mode M_SPEC=$spec M_GEAR=bisfull"; done
+    for mode in reshaped none; do
+      for spec in $specs; do add "M_CLASS=$class PREPPED_FACTION=$fac $dw PREPPED_DATA=$mode M_SPEC=$spec M_GEAR=bisfull"; done
     done
   done
 done
@@ -78,7 +78,7 @@ done
 for s in FERAL_CAT FERAL_BEAR; do for w in mythicsim sixtysim; do add "M_CLASS=Druid M_SPEC=$s M_GEAR=bisfull M_WEIGHTS=$w"; done; done
 
 planned=$(wc -l <"$PLAN")
-echo "player matrix: $planned combinations, test data ${PREPPED_TEST_DATA:-simgear}, $(nproc) at a time"
+echo "player matrix: $planned combinations, $(nproc) at a time"
 start=$(date +%s.%N)
 # Each line is the child's environment; a child that dies prints EXIT so it's counted, not lost.
 xargs -P "$(nproc)" -I{} sh -c 'env PREPPED_SMOKE_SETUP=1 {} luajit tools/matrix_one.lua 2>/dev/null || echo "EXIT $? {}"' <"$PLAN" >"$OUT/raw.txt"

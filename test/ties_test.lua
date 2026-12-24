@@ -146,7 +146,7 @@ for i, order in ipairs({ { elixir(13452), elixir(9187) }, { elixir(9187), elixir
   T.eq("equal consumables, order " .. i .. ": owned wins the tie", row and row.item and row.item.id, 13452)
 end
 
--- Real data: Rogue waist, through Core (tools/smoke.lua's stubs, live SimGear or the backup copy).
+-- Real data: Rogue waist, through Core (tools/smoke.lua's stubs).
 local function load(class)
   local realPrint = print
   print = function() end

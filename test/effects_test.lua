@@ -69,7 +69,7 @@ T.eq("Idol of Synthesis: nothing for cat", SYNTH and E.value(SYNTH, "FERAL_CAT",
 -- Blackhand's Breadth is worth 1.33% crit in all: its +1% crit, plus its on-use +5% crit for 20 s every 5
 -- min (0.33% average). SimGear 0.19 lists the +1% in the item's stats, so the override adds only the on-use
 -- part: counted once, whatever SimGear's data says. Checked against the real Druid data.
-local druid = T.simgearGlobal("Druid").DRUID.items.items[13965]
+local druid = T.itemGlobal("Druid").DRUID.items.items[13965]
 local own = score(druid and druid.stats)
 T.near("Blackhand's Breadth: 1.33% crit, counted once", own + E.value(data[13965], "FERAL_CAT", WS, druid and druid.stats, score),
   score({ MeleeCrit = 1.33 }))
@@ -77,13 +77,13 @@ T.near("Blackhand's Breadth: 1.33% crit, counted once", own + E.value(data[13965
 -- (issue #31): one rule (data/Excluded.lua's RaidReagents), checked against the real Druid data.
 do
   local ex = T.load({}, "data/Excluded.lua")
-  local sg = T.load({}, "SimGear.lua").SimGear
-  local raidCrafts = sg.needsReagent(T.simgearGlobal("Druid").DRUID.items.items, ex.RaidReagents)
+  local s = T.load({}, "data/ItemFacts.lua", "Sources.lua")
+  local raidCrafts = s.Sources.needsReagent(s.Sources.load(T.itemGlobal("Druid"), "DRUID", s.ItemFacts).items, ex.RaidReagents)
   T.eq("Malleable Essence of Nature is a raid reagent", type(ex.RaidReagents[274030]), "string")
-  T.eq("Idol of Swiftness not a Pre-raid target", raidCrafts[279250], 274030)
-  T.eq("Idol of the Ursine Twins not a Pre-raid target", raidCrafts[279251], 274030)
-  T.eq("Grovekeeper Trousers not a Pre-raid target", raidCrafts[273884], 274030)
-  T.eq("Cloak of Earth and Sky not a Pre-raid target", raidCrafts[279270], 274030)
+  T.eq("Idol of Swiftness not a Pre-raid target", raidCrafts[279250], true)
+  T.eq("Idol of the Ursine Twins not a Pre-raid target", raidCrafts[279251], true)
+  T.eq("Grovekeeper Trousers not a Pre-raid target", raidCrafts[273884], true)
+  T.eq("Cloak of Earth and Sky not a Pre-raid target", raidCrafts[279270], true)
   T.eq("no longer listed by hand", ex.Excluded[279250] or ex.Excluded[279251] or ex.Excluded[279249], nil)
 end
 

@@ -62,7 +62,7 @@ local function problem(global, class)
 end
 
 -- global: PreppedItemData; class: "DRUID"...; facts: ns.ItemFacts; raidLoot: ns.RaidLootData. Returns { items, specs, enchants, setBonusSims, sets,
--- itemEffects, upstream (the wowsims/forever tag), generated (the weights' date) }, or nil, reason.
+-- itemEffects, upstream (the wowsims/forever tag), simgearVersion (the weights'), generated (the weights' date) }, or nil, reason.
 function Sources.load(global, class, facts, raidLoot)
   local why = problem(global, class)
   if why then return nil, why end
@@ -79,6 +79,7 @@ function Sources.load(global, class, facts, raidLoot)
     sets = isTable(c.extras) and c.extras.sets or nil,
     itemEffects = c.itemEffects,
     upstream = c.upstream,
+    simgearVersion = c.weights.simgearVersion,
     generated = isTable(c.weights.meta) and c.weights.meta.generated or nil,
   }
 end

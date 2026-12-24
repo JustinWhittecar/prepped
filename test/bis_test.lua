@@ -132,10 +132,10 @@ bis = B.pick({ items = {
 }, weightSet = CAT, tagged = { unavailable = { [961] = "Onyxia head quest" } } })
 T.eq("unavailable skipped with no filters", bis[2] and bis[2].id, 962)
 
--- Real data: cat and bear BiS at 60 from the installed SimGear Druid data.
-local SG = T.load(ns, "SimGear.lua").SimGear
-local data = assert(SG.load(T.simgearGlobal("Druid"), "DRUID"))
-print("source: SimGear Druid data, generated " .. tostring(data.generated))
+-- Real data: cat and bear BiS at 60 from the Druid data.
+T.load(ns, "data/ItemFacts.lua", "data/RaidLoot.lua", "Sources.lua")
+local data = assert(ns.Sources.load(T.itemGlobal("Druid"), "DRUID", ns.ItemFacts, ns.RaidLootData))
+print("source: Druid data, wowsims/forever " .. tostring(data.upstream))
 for _, spec in ipairs({ "FERAL_CAT", "FERAL_BEAR" }) do
   local real = B.pick({ items = data.items, weightSet = ns.Score.pickSet(data.specs[spec], 60), filters = { pvp = true } })
   local filled, sourceless = 0, 0

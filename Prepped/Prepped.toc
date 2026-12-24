@@ -1,11 +1,11 @@
 ## Interface: 16001
 ## Title: Prepped
-## Notes: Raid-night readiness for WoW Forever: one score across gear, enchants and consumables, attunement blockers, buff reminders and a to-do tracker. Built on SimGear Forever's data.
+## Notes: Raid-night readiness for WoW Forever: one score across gear, enchants and consumables, attunement blockers, buff reminders and a to-do tracker.
 ## Author: Justin Dielmann
 ## Version: @project-version@
 ## SavedVariables: PreppedDB
 ## SavedVariablesPerCharacter: PreppedCharDB
-## OptionalDeps: SimGearForever, Baganator, EllesmereUIBags
+## OptionalDeps: Baganator, EllesmereUIBags
 ## IconTexture: Interface\Icons\INV_Potion_93
 ## AddonCompartmentFunc: Prepped_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: Prepped_OnCompartmentEnter
@@ -18,14 +18,14 @@
 
 Locales\enUS.lua
 SimGearShim.lua
-SimGearPin.lua
 vendor\SimGear\HitCap.lua
 vendor\SimGear\Stats.lua
 vendor\SimGear\Score.lua
 vendor\SimGear\Classes.lua
 vendor\SimGear\Spec.lua
 vendor\SimGear\Enchants.lua
-vendor\SimGear\EnchantData.lua
+data\EnchantData.lua
+data\ItemFacts.lua
 data\Arcanums.lua
 data\Scopes.lua
 data\Nexus.lua
@@ -70,9 +70,9 @@ data\sim\SHAMAN_RESTORATION.lua
 data\sim\FERAL_BEAR.lua
 data\sim\WARRIOR_PROTECTION.lua
 data\sim\PALADIN_PROTECTION.lua
+Sources.lua
 SimGear.lua
 Sim.lua
-Backup.lua
 ForeverItems.lua
 RaidLoot.lua
 TradeIns.lua

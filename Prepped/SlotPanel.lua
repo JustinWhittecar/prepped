@@ -33,7 +33,7 @@ end
 -- Sources --------------------------------------------------------------------------------------------
 local KIND = { quest = "Quest", boss = "Boss", vendor = "Vendor", drop = "Drop", chest = "Chest" }
 
--- One source as text: Prepped's own ({ text }) as is, SimGear's records the way SimGear words them.
+-- One source as text: Prepped's own ({ text }) as is, else in words by kind.
 -- tradable: the item can be traded (not bound on pickup), so a craft can also be bought.
 function SlotPanel.sourceText(src, tradable)
   if src.text then return src.text end
@@ -54,7 +54,7 @@ function SlotPanel.sourceText(src, tradable)
   return text
 end
 
--- A PvP rank item's rank (SimGear's pvpRank, #72), after its sources.
+-- A PvP rank item's rank (data/ItemFacts.lua's, #72), after its sources.
 local function rankText(item)
   return type(item.pvpRank) == "number" and (" · needs PvP Rank " .. item.pvpRank) or ""
 end
@@ -313,34 +313,17 @@ function SlotPanel.detail(r)
 end
 
 -- What a data status badge means, for its hover: the tracker header's and the slot panel badge's, the same words.
--- note: Core's state.dataNote ({ notInstalled, simgear = snapshot's SimGear version, date, backupTitle }). The raw
--- LoadAddOn reason is for /prep debug only. "Snapshot · Est. weights" gets both explanations, one per line.
+-- note: Core's state.dataNote ({ dataTitle }). The raw LoadAddOn reason is for /prep debug only.
 local ESTIMATED = "SimGear's weights for this spec are placeholders, not sims: treat the score as rough."
-local function snapshotHelp(note)
-  local stamp = {}
-  if note.simgear then stamp[#stamp + 1] = "SimGear " .. note.simgear end
-  if note.date then stamp[#stamp + 1] = note.date end
-  local what = #stamp > 0 and (" (" .. table.concat(stamp, ", ") .. ")") or ""
-  if note.notInstalled then
-    return "SimGear Forever isn't installed, so Prepped is using the copy of its data it ships with" .. what
-      .. ". Install SimGear Forever from CurseForge to keep scores up to date."
-  end
-  return "Prepped couldn't read SimGear Forever's data, so it's using the copy it ships with" .. what
-    .. ". Updating Prepped or SimGear Forever may fix this."
-end
 
 function SlotPanel.badgeHelp(badge, note)
   note = note or {}
-  if badge == "SimGear live" then return "Scores use SimGear Forever's data, read live." end
   if badge == "Est. weights" then return ESTIMATED end
-  if badge == "Snapshot" then return snapshotHelp(note) end
-  if badge == "Snapshot · Est. weights" then return snapshotHelp(note) .. "\n" .. ESTIMATED end
   if badge == "No gear data" then
-    return "No gear data. Install SimGear Forever from CurseForge, or turn on \"" .. (note.backupTitle or "Prepped Backup")
-      .. "\" in the AddOns list."
+    return "No gear data. Turn on \"" .. (note.dataTitle or "Prepped Data") .. "\" in the AddOns list, or reinstall Prepped."
   end
   if badge == "No weights for this spec" then
-    return "SimGear Forever has no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it"
+    return "There are no stat weights for this spec, so Prepped can't score it. Choose Custom stat weights for it"
       .. " in /prep options."
   end
   return "Something went wrong. Type /prep debug and include what it shows in a bug report."

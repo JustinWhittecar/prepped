@@ -1164,12 +1164,12 @@ local function buildDisplayPage(page, add)
   add({ refresh = function()
     local v = Core.view
     local d = Core.data()
-    about1:SetText("Gear data and scoring: SimGear Forever" .. (d and d.generated and (" (weights " .. d.generated .. ")") or "")
-      .. ", simmed on the MythicSim engine. Sources: cMaNGOS classic-db."
+    about1:SetText("Items: wowsims/forever" .. (d and d.upstream and (" " .. d.upstream) or "") .. ". Weights: SimGear Forever"
+      .. (d and d.generated and (" (" .. d.generated .. ")") or "") .. ", simmed on MythicSim. Also: cMaNGOS classic-db."
       .. ((v and v.slotData) and (" " .. ns.Sim.provenance(v.slotData.sim and v.slotData.sim.run, v.slotData.simSetAside, v.state and v.state.faction,
         v.slotData.simMissing)
         .. (v.slotData.sim and " (wowsims/forever, MIT)" or "") .. ".") or ""))
-    about2:SetText("Status: " .. ((v and v.state and v.state.badge) or "?") .. ". Issues: github.com/JustinWhittecar/prepped/issues")
+    about2:SetText("Status: " .. ((v and v.state and v.state.badge) or "OK") .. ". Issues: github.com/JustinWhittecar/prepped/issues")
     -- FontStrings on a hidden page can read 0 tall: at least three lines for About, then the button.
     local textH = math.ceil((about1:GetStringHeight() or 0) + (about2:GetStringHeight() or 0)) + 2
     page.need = -ABOUT_TOP + math.max(textH, 40) + 6 + 22 + 10
@@ -1406,11 +1406,10 @@ function UI.debugInfo()
     end
   end
   return {
-    prepped = ask(meta, ADDON, "Version"), simgear = ask(meta, "SimGearForever", "Version"), pin = ns.SIMGEAR_PIN,
+    prepped = ask(meta, ADDON, "Version"), items = d and d.upstream, weightsVersion = d and d.simgearVersion,
     client = { version = version, build = build, interface = interface, locale = ask(GetLocale) },
     class = className, classToken = classToken, faction = ask(UnitFactionGroup, "player"), level = ask(UnitLevel, "player"),
-    data = { loaded = d ~= nil, problem = problem, generated = d and d.generated, snapshot = d and d.snapshot,
-      liveProblem = d and d.liveProblem },
+    data = { loaded = d ~= nil, problem = problem, generated = d and d.generated },
     spec = spec, specWhy = why, weights = spec and okSpec and ask(Core.weightChoice, spec), group = ask(Core.talentGroup),
     setup = setup and setup.name, instance = v and v.instance,
     readiness = v and v.readiness, rows = rows, errors = Core.errors,

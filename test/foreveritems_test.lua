@@ -62,6 +62,18 @@ T.eq("added source marked", merged[272396].addedSource, true)
 T.eq("SimGear's own not marked", merged[13340].addedSource, nil)
 T.eq("no new items", merged[99999], nil)
 
+-- An item the data only knows a vendor for takes the captured vendor's source (it has the price); one with another way
+-- keeps its own, and a source that isn't a vendor's never replaces one.
+do
+  local sold = { [1] = { sources = { { type = "vendor", name = "Pix Xizzix" } } },
+    [2] = { sources = { { type = "vendor", name = "Pix Xizzix" }, { type = "drop", name = "Boss" } } },
+    [3] = { sources = { { type = "vendor", name = "Pix Xizzix" } } } }
+  local got = F.addSources(sold, { [1] = { kind = "vendor", text = "Pix · 75" }, [2] = { kind = "vendor", text = "Pix · 75" }, [3] = { kind = "reputation", text = "x" } })
+  T.eq("captured price over a plain vendor", got[1].sources[1].text, "Pix · 75")
+  T.eq("another way kept", #got[2].sources, 2)
+  T.eq("not a vendor's: the vendor kept", got[3].sources[1].name, "Pix Xizzix")
+end
+
 -- Forever's names: where the game (a harvest record) or Prepped's hand-kept list names an item SimGear has
 -- differently, Forever's name wins, as a copy (SimGear's tables are shared). The harvest beats the hand list.
 local named = {

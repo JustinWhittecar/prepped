@@ -13,7 +13,7 @@ local ns = _G.PREPPED_NS
 local Core = ns.Core
 
 -- The game's answers.
-local META = { Prepped = { Version = "0.14.0-beta" }, SimGearForever = { Version = "0.19.3" } }
+local META = { Prepped = { Version = "0.14.0-beta" } }
 C_AddOns.GetAddOnMetadata = function(addon, field)
   if not META[addon] then error("Invalid AddOn name") end -- what the client does for one not installed
   return META[addon][field]
@@ -48,9 +48,7 @@ T.eq("read-only", PreppedDebugText.text, table.concat(l, "\n"))
 -- Escape in the box closes the window.
 PreppedDebugText.scripts.OnEscapePressed(PreppedDebugText)
 T.eq("Escape in the box closes", PreppedDebug.shown, false)
-T.eq("versions", l[1], "Prepped 0.14.0-beta · " .. (Core.data().snapshot
-  and ("SimGear backup " .. Core.data().snapshot.simgearVersion .. " (installed 0.19.3)") or "SimGear 0.19.3")
-  .. " · tested with " .. ns.SIMGEAR_PIN)
+T.eq("versions", l[1], "Prepped 0.14.0-beta · items wowsims/forever " .. Core.data().upstream .. " · weights SimGear " .. Core.data().simgearVersion)
 T.eq("client", l[2], "client 1.60.1 build 71037 · Interface 16001 · enUS")
 T.eq("character", l[3], "Druid (DRUID) · Alliance · level 60")
 T.eq("data source", l[4]:match("^data: ") ~= nil, true)
@@ -87,10 +85,6 @@ do
   T.eq("reopen: label", f.linkButton.text, "Report a bug")
 end
 
--- SimGear not installed: says so, no Lua error.
-META.SimGearForever = nil
-l = debugLines()
-T.eq("SimGear not installed", l[1]:find("not installed", 1, true) ~= nil or l[1]:find("none installed", 1, true) ~= nil, true)
 META.SimGearForever = { Version = "0.19.3" }
 
 -- A compute error, then a listener error: the first is kept with a stack naming where it was raised.

@@ -1,6 +1,6 @@
 -- #251: in the relic pick menu a relic the sim didn't rank never reads or sorts above the sim's BiS, and the sim's BiS
 -- comes before the relics that tie it. Druid, Paladin and Shaman, every spec with sim rankings, through tools/smoke.lua's
--- stubs and real SimGear data, with the default filters, every filter that hides gear, and the raids ticked on top.
+-- stubs and real item data, with the default filters, every filter that hides gear, and the raids ticked on top.
 --   luajit test/relics_core_test.lua            each class in its own process (smoke.lua loads one)
 local T = dofile("test/lib.lua")
 local class = arg and arg[1]

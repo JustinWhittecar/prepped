@@ -1,5 +1,5 @@
 -- The one ranking rule, for every list of candidates and every single winner (BiS and its pairs and
--- weapons, the pick menu, Equip best, enchants, consumables, and tools/backup_lib.lua's backup build):
+-- weapons, the pick menu, Equip best, enchants and consumables):
 -- more points first, and ties go to the lower item ID (an enchant's spell ID), so an exact tie never
 -- depends on table order (pairs() over a copied table iterates in another order). Points are compared
 -- rounded to 1e-6 (Rank.round): SimGear's stats sum in table order, so one item scored by two paths can

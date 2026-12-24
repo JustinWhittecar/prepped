@@ -432,6 +432,19 @@ local function caseFor(run, key)
   end
 end
 
+-- Takes out of a run the filter cases whose best set names an item the class's data doesn't have (has(id)): a run from
+-- before upstream moved the item to a later phase, so its figures are against a set nobody can wear. The reference
+-- (cases[1]) stands in for them, as for any combination no case lists; it and the raid case stay, weights filling the
+-- hole. The next run ranks without the item. Safe to call again.
+function Sim.dropUnknown(run, has)
+  for i = #(run and run.cases or {}), 2, -1 do
+    local case, raid, gone = run.cases[i], false, false
+    for _, key in ipairs(case.filters or {}) do if key:find("hyjal", 1, true) then raid = true end end
+    for _, id in pairs(case.best or {}) do if id ~= 0 and not has(id) then gone = true end end
+    if gone and not raid then table.remove(run.cases, i) end
+  end
+end
+
 -- The filter case for the ticked filters: the one listing their combination, else the reference (cases[1]). With a
 -- raid ticked, a raid case (owner 2026-12-10: prepped-sim sims the gear with every raid ticked): the one for the
 -- other ticked filters plus every raid, else the reference's filters plus every raid. The unticked raids' pieces of
