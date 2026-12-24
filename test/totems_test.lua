@@ -1,7 +1,7 @@
 -- Issue #16: Shaman totems. SimGear gives no totem any stats or sims, so each scored 0 and the Relic slot's BiS was
 -- whichever the tie-break picked. data/Overrides.lua values each totem's effect per spec (its comments give the
--- model and the shares); these checks run through the addon (Core.bisReport, tools/smoke.lua's stubs) on real
--- SimGear Shaman data, or Prepped's snapshot with PREPPED_TEST_DATA=backup.
+-- model and the shares); these checks run through the addon (Core.bisReport, tools/smoke.lua's stubs) on the
+-- real Shaman data.
 local T = dofile("test/lib.lua")
 local testName = arg and arg[0]
 local realPrint = print
@@ -46,7 +46,7 @@ local WANT = {
 local excluded = ns.Core.unavailableItems()
 T.eq("Totem of Urgency excluded as a raid reagent", excluded[279249], true)
 -- Issue #31: one rule for the reagent. No Shaman spec's BiS is crafted from it (Spiritcaller Boots were Elemental's).
-local raidCrafts = ns.SimGear.needsReagent(ns.Core.data().items, ns.RaidReagents)
+local raidCrafts = ns.Sources.needsReagent(ns.Core.data().items, ns.RaidReagents)
 for _, spec in ipairs({ "ELEMENTAL", "ELEMENTAL_DUNGEON", "ENHANCEMENT", "ENHANCEMENT_DUNGEON", "ENHANCEMENT_DW",
   "ENHANCEMENT_DW_DUNGEON", "RESTORATION" }) do
   local bad = {}

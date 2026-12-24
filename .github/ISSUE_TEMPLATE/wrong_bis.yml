@@ -7,10 +7,6 @@ body:
     attributes: { label: Prepped version, description: "Shown next to the title in /prep options, and first in /prep debug" }
     validations: { required: true }
   - type: input
-    id: simgear
-    attributes: { label: SimGear Forever version, description: "First line of /prep debug, or the game's AddOns list, or \"not installed\"" }
-    validations: { required: true }
-  - type: input
     id: who
     attributes: { label: "Class, spec and faction", placeholder: "Druid, Feral cat, Alliance" }
     validations: { required: true }

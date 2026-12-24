@@ -1,17 +1,10 @@
 -- /prep debug's lines (Report.lines): what a bug report needs first, from the info UI.debugInfo gathers.
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "SimGearPin.lua", "Report.lua")
+local ns = T.load({}, "Report.lua")
 local R = ns.Report
 
--- The version /prep debug calls "tested with" is tools/simgear-pin.txt's (tools/simgear_update.sh bumps both).
-local pin
-for line in io.lines("tools/simgear-pin.txt") do
-  if not line:match("^%s*#") and line:match("%S") then pin = line:match("^(%S+)"); break end
-end
-T.eq("SimGearPin.lua matches tools/simgear-pin.txt", ns.SIMGEAR_PIN, pin)
-
 local base = {
-  prepped = "0.14.0-beta", simgear = "0.19.3", pin = "0.19.2-rc1",
+  prepped = "0.14.0-beta", items = "v1.0.111", weightsVersion = "0.24.0",
   client = { version = "1.60.1", build = "71037", interface = 16001, locale = "enUS" },
   class = "Druid", classToken = "DRUID", faction = "Alliance", level = 60,
   data = { loaded = true, generated = "2026-12-03" },
@@ -24,10 +17,10 @@ local function copy(t) local o = {} for k, v in pairs(t) do o[k] = v end return 
 
 do
   local l = R.lines(base)
-  T.eq("versions first", l[1], "Prepped 0.14.0-beta · SimGear 0.19.3 · tested with 0.19.2-rc1")
+  T.eq("versions first", l[1], "Prepped 0.14.0-beta · items wowsims/forever v1.0.111 · weights SimGear 0.24.0")
   T.eq("client", l[2], "client 1.60.1 build 71037 · Interface 16001 · enUS")
   T.eq("character", l[3], "Druid (DRUID) · Alliance · level 60")
-  T.eq("data live", l[4], "data: SimGear live, weights generated 2026-12-03")
+  T.eq("data loaded", l[4], "data: loaded, weights generated 2026-12-03")
   T.eq("spec", l[5], "spec FERAL_CAT (chosen) · weights custom · talent group 1 · setup MEOW · instance none")
   T.eq("readiness", l[6], "readiness 81.2% (gear 90%, enchants 50%, consumables -)")
   T.eq("slot rows in order", l[7], "  Head: BiS Wolfshead Helm (8345), you 100%")
@@ -36,24 +29,13 @@ do
   T.eq("line count", #l, 9)
 end
 
--- Backup in use: SimGear's slot names the snapshot, and the installed one beside it.
+-- Nothing loaded, nothing scored.
 do
   local info = copy(base)
-  info.data = { loaded = true, snapshot = { simgearVersion = "0.19.2-rc1", built = "2026-12-06" }, liveProblem = "SimGearForever_Druid: MISSING" }
+  info.items, info.weightsVersion, info.data, info.readiness, info.rows = nil, nil, { loaded = false, problem = "PreppedData_Druid: DISABLED" }, nil, nil
   local l = R.lines(info)
-  T.eq("backup version", l[1], "Prepped 0.14.0-beta · SimGear backup 0.19.2-rc1 (installed 0.19.3) · tested with 0.19.2-rc1")
-  T.eq("backup data line", l[4], "data: backup copy, SimGear 0.19.2-rc1 built 2026-12-06; live read failed: SimGearForever_Druid: MISSING")
-  info.simgear = nil
-  T.eq("backup, none installed", R.lines(info)[1], "Prepped 0.14.0-beta · SimGear backup 0.19.2-rc1 (none installed) · tested with 0.19.2-rc1")
-end
-
--- Nothing loaded, SimGear not installed, nothing scored.
-do
-  local info = copy(base)
-  info.simgear, info.data, info.readiness, info.rows = nil, { loaded = false, problem = "SimGearForever_Druid: MISSING; backup: DISABLED" }, nil, nil
-  local l = R.lines(info)
-  T.eq("not installed", l[1], "Prepped 0.14.0-beta · SimGear not installed · tested with 0.19.2-rc1")
-  T.eq("no data", l[4], "data: none (SimGearForever_Druid: MISSING; backup: DISABLED)")
+  T.eq("no data: versions", l[1], "Prepped 0.14.0-beta · items wowsims/forever ? · weights SimGear ?")
+  T.eq("no data", l[4], "data: none (PreppedData_Druid: DISABLED)")
 end
 
 -- Errors: the first with its stack (AddOns paths shortened, at most 8 lines), then the last when it differs.

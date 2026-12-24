@@ -57,9 +57,10 @@ for _, spec in ipairs(DPS) do
     if k ~= spec then T.eq(spec .. ".lua leaves " .. k .. " alone", v, before[k]) end
   end
 end
--- Cat's run (the 2026-12-20 weekly rerun, upstream v1.0.104).
+-- Cat's run, whichever upstream tag the last weekly rerun used.
 local cat = ns.SimRankings.FERAL_CAT
-T.eq("cat's run is there", cat and cat.preraid and cat.preraid.single and cat.preraid.single.upstream, "v1.0.104")
+local tag = cat and cat.preraid and cat.preraid.single and cat.preraid.single.upstream
+T.eq("cat's run is there", tag ~= nil and tag:find("^v%d+%.%d+%.%d+$") ~= nil, true)
 T.eq("cat's best head", cat and cat.preraid.single.cases[1].best[1], 226792)
 
 T.done()

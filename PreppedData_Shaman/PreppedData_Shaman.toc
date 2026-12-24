@@ -2,7 +2,7 @@
 ## Title: Prepped Data - Shaman
 ## Notes: Prepped's Shaman items, from wowsims/forever's item database. Loaded when Prepped needs it; leave it enabled.
 ## Author: Justin Dielmann
-## Version: v1.0.111
+## Version: v1.0.128
 ## LoadOnDemand: 1
 
 Data.lua

@@ -5,7 +5,7 @@ local Tr = ns.Tracker
 local function texts(view) local o = {} for i, l in ipairs(view.lines) do o[i] = l.text end return table.concat(o, " | ") end
 
 -- Below 50 (#73): quiet, the header only, whatever else the state holds.
-local v = Tr.lines({ level = 30, badge = "SimGear live", blockers = { { text = "x" } } })
+local v = Tr.lines({ level = 30, badge = "Est. weights", blockers = { { text = "x" } } })
 T.eq("level 30 header", v.header, "Prepped · pre-raid planning from level 50")
 T.eq("level 30 no lines", #v.lines, 0)
 v = Tr.lines({ level = 49 })
@@ -19,8 +19,8 @@ local pre = { owned = 4, total = 16, now = {
   { id = 19044, name = "Might of the Timbermaw", where = "Leatherworking or Auction House", inv = 5 },
   { id = 99, name = "No Source" } }, later = { count = 6, min = 56, max = 60 } }
 local drake = { text = "Blocked: Drakefire Amulet missing for Onyxia", done = 3, total = 16, next = "The True Masters" }
-v = Tr.lines({ level = 55, badge = "SimGear live", preraid = pre, blockers = { drake } })
-T.eq("level 55 header", v.header, "Pre-raid BiS 4/16 · Lv 55 · SimGear live")
+v = Tr.lines({ level = 55, badge = "Est. weights", preraid = pre, blockers = { drake } })
+T.eq("level 55 header", v.header, "Pre-raid BiS 4/16 · Lv 55 · Est. weights")
 T.eq("level 55 lines", texts(v), "Blocked: Drakefire Amulet missing for Onyxia (3/16, next: The True Masters) | "
   .. "Swiftwalker Boots · Blackrock Depths | Might of the Timbermaw · Leatherworking or Auction House | No Source | +6 more at 56-60")
 T.eq("level 55 target kind", v.lines[2].kind, "gear")
@@ -49,8 +49,8 @@ v = Tr.lines({ level = 52, specChoices = { { label = "Cat", spec = "FERAL_CAT" }
 T.eq("choose spec at 52", v.lines[1] and v.lines[1].text, "Choose spec:")
 
 -- At 60 the header carries the readiness % (rounded) and the data status badge.
-v = Tr.lines({ level = 60, prep = 0.874, badge = "SimGear live" })
-T.eq("header", v.header, "Prep 87% · SimGear live")
+v = Tr.lines({ level = 60, prep = 0.874, badge = "Est. weights" })
+T.eq("header", v.header, "Prep 87% · Est. weights")
 v = Tr.lines({ level = 60, prep = 0.875, badge = "Snapshot" })
 T.eq("rounds half up", v.header, "Prep 88% · Snapshot")
 v = Tr.lines({ level = 60, prep = nil, badge = "Est. weights" })
@@ -108,7 +108,7 @@ T.eq("gear capped at 8", #v.lines, 8)
 T.eq("gear keeps order", v.lines[8].text, "Item 8 (+1%)")
 
 -- In a raid: "Raid now" beside "Prep" in the header, and the tracker collapses to it.
-v = Tr.lines({ level = 60, prep = 0.91, raidNow = 0.82, inRaid = true, badge = "SimGear live", consumables = cons, todos = todos })
+v = Tr.lines({ level = 60, prep = 0.91, raidNow = 0.82, inRaid = true, badge = "Est. weights", consumables = cons, todos = todos })
 T.eq("raid header", v.header, "Raid now 82% · Prep 91%")
 T.eq("raid collapses", #v.lines, 0)
 -- Collapsed by the player (and on first run): header only.

@@ -71,8 +71,8 @@ n = 0
 for _, l in ipairs(said) do if l:find("click the tracker's title for your to-do list.", 1, true) then n = n + 1 end end
 T.eq("welcomed once", n, 1)
 T.eq("account marked welcomed", ns.db.welcomed, true)
--- The badge's hover names this class's backup addon as the AddOns list does.
-T.eq("data note: backup title", ns.Core.view.state.dataNote.backupTitle, "Prepped Backup - Druid")
+-- The badge's hover names this class's data addon as the AddOns list does.
+T.eq("data note: addon title", ns.Core.view.state.dataNote.dataTitle, "Prepped Data - Druid")
 
 arg = { [0] = testName }
 T.done()

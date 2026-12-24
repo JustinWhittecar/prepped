@@ -81,19 +81,28 @@ function ForeverItems.forClass(records, token, have, normalize)
   return out
 end
 
--- Sources SimGear lacks: items with no source get Prepped's ({[id] = {kind, text}}), as copies, since
--- SimGear's tables are shared. Items with sources keep their own; extra IDs not in items are ignored.
--- Returns items itself when nothing changes.
+-- Whether Prepped's own source says more than an item's: it has none, or only the vendors that sell it (a captured
+-- vendor's says the price too).
+local function saysMore(item, src)
+  for _, s in ipairs(type(item.sources) == "table" and item.sources or {}) do
+    if src.kind ~= "vendor" or s.type ~= "vendor" then return false end
+  end
+  return true
+end
+
+-- Prepped's own sources ({[id] = {kind, text}}) for the items they say more about than the data does, as copies, since
+-- the data's tables are shared. Other items keep their own; extra IDs not in items are ignored. Returns items itself
+-- when nothing changes.
 function ForeverItems.addSources(items, extra)
   local changed
   for id, src in pairs(extra or {}) do
     local item = items[id]
-    if item and not (type(item.sources) == "table" and #item.sources > 0) then
+    if item and saysMore(item, src) then
       changed = changed or {}
       local copy = {}
       for k, v in pairs(item) do copy[k] = v end
       copy.sources = { src }
-      copy.addedSource = true -- Prepped's, not SimGear's: the item tooltip shows it
+      copy.addedSource = true -- Prepped's own: the item tooltip shows it
       changed[id] = copy
     end
   end

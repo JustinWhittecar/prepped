@@ -30,13 +30,13 @@ local function raidOnly(item, reagents)
 end
 
 -- items with the raid loot the class can use (records: data/RaidLoot.lua's), each carrying its raid (the filter that
--- counts it). An item SimGear already has keeps its record and gains the raid and Prepped's boss sources after its
--- own (Prepped's replaces SimGear's unconfirmed one for the same boss); one SimGear also has from outside a raid (a vendor, a quest) isn't raid loot to the filters, so it stays
--- counted whatever they say. A craft from a raid reagent (reagents: data/Excluded.lua's RaidReagents) is raid loot.
--- A record marked ownStats takes its own stats over SimGear's (Tier 1's crafted pieces: SimGear lists armor alone);
--- a record's setID (Tier 1: SimGear has no such set) is kept. A record marked turnIn (the Head of Onyxia's rewards, Quel'Serrar)
--- is raid loot though SimGear's source is a quest, and its source, the item turned in and its boss, replaces that quest.
--- A new table, since SimGear's are shared; items itself when nothing changes.
+-- counts it). An item the data already has keeps its record and gains the raid; Prepped's sources, which name tokens and
+-- bosses, replace its own raid ones (a raid drop, a craft from a raid reagent: reagents, data/Excluded.lua's
+-- RaidReagents). One it also has from outside a raid (a vendor, a quest) isn't raid loot to the filters, so it stays
+-- counted whatever they say, that source first. A record marked ownStats takes its own stats over the data's; a record's
+-- setID is kept where the data has none. A record marked turnIn (the Head of Onyxia's rewards, Quel'Serrar) is raid loot
+-- though the data's source is a quest, and its source, the item turned in and its boss, replaces that quest.
+-- A new table, since the data's are shared; items itself when nothing changes.
 function RaidLoot.withLoot(items, records, token, reagents)
   local changed
   for id, r in pairs(records or {}) do
@@ -46,17 +46,10 @@ function RaidLoot.withLoot(items, records, token, reagents)
       for k, v in pairs(have or r) do copy[k] = v end
       if have then
         local sources = {}
-        for _, src in ipairs(type(have.sources) == "table" and have.sources or {}) do sources[#sources + 1] = src end
-        local seen = {}
-        for i, src in ipairs(sources) do seen[tostring(src.name) .. "|" .. tostring(src.zone)] = i end
-        for _, src in ipairs(r.sources or {}) do
-          local at = seen[tostring(src.name) .. "|" .. tostring(src.zone)]
-          if not at then
-            sources[#sources + 1] = src
-          elseif sources[at].origin == "lead" or sources[at].unconfirmed then
-            sources[at] = src  -- SimGear 0.24's unconfirmed Onyxia for Tier 1 helms: Prepped's confirmed token source
-          end
+        for _, src in ipairs(type(have.sources) == "table" and have.sources or {}) do
+          if src.instance ~= "raid" and not raidCraft(src, reagents) then sources[#sources + 1] = src end
         end
+        for _, src in ipairs(r.sources or {}) do sources[#sources + 1] = src end
         copy.sources = sources
         copy.raid = raidOnly(have, reagents) and r.raid or nil
         copy.setID = copy.setID or r.setID

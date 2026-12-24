@@ -46,7 +46,7 @@ T.eq("hammer's source", hammer and ns.SlotPanel.sourcesText(hammer), "Boss: Ghar
 T.eq("plate isn't", items[272403], nil)
 T.eq("not unavailable: the filter decides", Core.unavailableItems()[HAMMER], nil)
 -- Tier 1 (#201): a token piece names its token and boss; a crafted piece (Malleable Essence of Nature, a raid reagent)
--- is raid loot too, not unavailable, with db.json's stats over SimGear's armor-only record.
+-- is raid loot too, not unavailable, with db.json's stats over the data's.
 local COVER, KILT = 280977, 273888 -- Grovekeeper Cover (helm token, Onyxia), Grovekeeper Kilt (Leatherworking)
 T.eq("cover in the Druid's items", items[COVER] and items[COVER].raid, "onyxia")
 T.eq("cover's source", items[COVER] and ns.SlotPanel.sourcesText(items[COVER]), "Corrupted Helm of the Warden, Onyxia")
@@ -54,13 +54,13 @@ T.eq("kilt: raid loot", items[KILT] and items[KILT].raid, "hyjal")
 T.eq("kilt: not unavailable", Core.unavailableItems()[KILT], nil)
 T.eq("kilt: db.json's stats", items[KILT] and items[KILT].stats.Strength, 18)
 T.eq("kilt's source", items[KILT] and ns.SlotPanel.sourcesText(items[KILT]), "Crafted: Leatherworking 300")
-T.eq("kilt: behind the profession filter too", Core.bisOptions(SPEC).tagged.profession[KILT], true)
--- The Head of Onyxia's rewards: Onyxia's loot, named like a token's piece, though SimGear lists a quest.
+T.eq("kilt: binds on equip, so not behind the profession filter", Core.bisOptions(SPEC).tagged.profession[KILT], nil)
+-- The Head of Onyxia's rewards: Onyxia's loot, named like a token's piece, though the data lists a quest.
 local PENDANT = 18404 -- Onyxia Tooth Pendant
 T.eq("pendant: raid loot", items[PENDANT] and items[PENDANT].raid, "onyxia")
 T.eq("pendant: not unavailable", Core.unavailableItems()[PENDANT], nil)
 T.eq("pendant's source", items[PENDANT] and ns.SlotPanel.sourcesText(items[PENDANT]), "Head of Onyxia, Onyxia")
-T.eq("pendant: SimGear's stats kept", items[PENDANT] and items[PENDANT].stats.Agility, 7)
+T.eq("pendant: the data's stats kept", items[PENDANT] and items[PENDANT].stats.Agility, 7)
 T.eq("a raid-reagent craft that isn't Tier 1 stays unavailable", Core.unavailableItems()[279250], true) -- Idol of Swiftness
 
 local function choice(inv, id)

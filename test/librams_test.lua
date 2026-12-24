@@ -1,8 +1,7 @@
 -- Issue #94: Paladin librams. SimGear gave no libram any stats or sims, so for Holy and Protection (no sim rankings then)
 -- each scored 0 and the Relic slot's BiS was the tie-break's pick, Libram of Truth. data/Overrides.lua values each
 -- libram's Forever effect per spec (its comments give the model). These checks run through the addon
--- (Core.bisReport, tools/smoke.lua's stubs) on real SimGear Paladin data, or Prepped's snapshot with
--- PREPPED_TEST_DATA=backup.
+-- (Core.bisReport, tools/smoke.lua's stubs) on the real Paladin data.
 local T = dofile("test/lib.lua")
 local realPrint = print
 print = function() end

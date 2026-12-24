@@ -373,6 +373,16 @@ function Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
   return Sim.shareText(diff, ref, estimated) or Sim.sideText(diff, estimated)
 end
 
+-- The pick menu's note: Sim.cellText, with how far a tie measured from BiS (owner 2026-12-22: a menu full of plain
+-- "≈ BiS" ranks nothing): "≈ BiS, -0.3%", as Sim.text words it. A gap that rounds to 0 stays plain.
+function Sim.menuText(diff, tie, estimated, run, belowFloor, ref)
+  local s = Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
+  local best = Sim.best(run)
+  if belowFloor or not tie or not (best and best > 0) then return s end
+  local gap = Sim.text(diff, best, nil, nil, run)
+  return gap:match("^0[ %%]") and s or (s .. ", " .. gap)
+end
+
 -- A difference against BiS, the figure an upgrade's gain is worded in. In a relative metric (DPS, a tank's TMI) a
 -- share of the best set's figure (best): "-1.5%", "~-3%" (whole percent) estimated from weights. Otherwise in its
 -- unit: "-4.2 HPS", "~-6 HPS" (whole) estimated. "≈ BiS" for a tie either way. run: whose metric (none: DPS).
@@ -419,6 +429,19 @@ end
 local function caseFor(run, key)
   for _, c in ipairs(run.cases or {}) do
     for _, f in ipairs(c.filters or {}) do if f == key then return c end end
+  end
+end
+
+-- Takes out of a run the filter cases whose best set names an item the class's data doesn't have (has(id)): a run from
+-- before upstream moved the item to a later phase, so its figures are against a set nobody can wear. The reference
+-- (cases[1]) stands in for them, as for any combination no case lists; it and the raid case stay, weights filling the
+-- hole. The next run ranks without the item. Safe to call again.
+function Sim.dropUnknown(run, has)
+  for i = #(run and run.cases or {}), 2, -1 do
+    local case, raid, gone = run.cases[i], false, false
+    for _, key in ipairs(case.filters or {}) do if key:find("hyjal", 1, true) then raid = true end end
+    for _, id in pairs(case.best or {}) do if id ~= 0 and not has(id) then gone = true end end
+    if gone and not raid then table.remove(run.cases, i) end
   end
 end
 

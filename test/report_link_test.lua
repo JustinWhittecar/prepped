@@ -1,7 +1,7 @@
 -- Report a bug (#149): a GitHub new-issue link that pre-fills the Bug report form
 -- (.github/ISSUE_TEMPLATE/bug_report.yml) through query parameters, one per field id. Pure.
 local T = dofile("test/lib.lua")
-local ns = T.load({}, "SimGearPin.lua", "Report.lua")
+local ns = T.load({}, "Report.lua")
 local R = ns.Report
 
 local NOTE = "Trimmed to fit the link: the full report is in the /prep debug window."
@@ -55,7 +55,7 @@ end
 
 -- issueURL -------------------------------------------------------------------------------------------
 local base = {
-  prepped = "0.14.0-beta", simgear = "0.19.3", pin = "0.19.2-rc1",
+  prepped = "0.14.0-beta", items = "v1.0.111", weightsVersion = "0.24.0",
   client = { version = "1.60.1", build = "71037", interface = 16001, locale = "deDE" },
   class = "Druid", classToken = "DRUID", faction = "Alliance", level = 60,
   data = { loaded = true, generated = "2026-12-03" },
@@ -75,7 +75,6 @@ do
   T.eq("template first", order[1], "template")
   T.eq("template", p.template, "bug_report.yml")
   T.eq("prepped field", p.prepped, "0.14.0-beta")
-  T.eq("simgear field", p.simgear, "0.19.3")
   T.eq("who field", p.who, "Druid, FERAL_CAT, Alliance, level 60")
   T.eq("locale field", p.locale, "deDE")
   T.eq("no title without an error", p.title, nil)
@@ -92,9 +91,7 @@ end
 -- SimGear missing: the form's own words.
 do
   local info = copy(base)
-  info.simgear = nil
   local _, p = params(R.issueURL(info, NOTE))
-  T.eq("simgear not installed", p.simgear, "not installed")
   info.spec = nil
   _, p = params(R.issueURL(info, NOTE))
   T.eq("who without a spec", p.who, "Druid, Alliance, level 60")

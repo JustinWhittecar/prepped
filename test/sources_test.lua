@@ -19,17 +19,18 @@ local items = {
   [10] = { name = "raid drop", bind = 1, req = 60, sources = { { type = "drop", id = 50, name = "Boss", zone = "Raid", instance = "raid" } } },
   [11] = { name = "world BoP", bind = 1, req = 50, sources = { { type = "world" } } },
   [12] = { name = "rep", bind = 1, req = 60, sources = { { type = "reputation", repFaction = 529, standing = 6 } } },
-  [13] = { name = "BoE raid loot, no source", bind = 2, req = 60, sources = {} },
+  [13] = { name = "world BoE", bind = 2, req = 50, sources = { { type = "world" } } },
 }
 local function global() return { DRUID = { items = { items = items }, weights = { sets = { FERAL_CAT = { {} } }, meta = { generated = "2026-12-01" } }, upstream = "v1.0.111" } } end
 local g = global()
-local d, why = S.load(g, "DRUID", FACTS, { [13] = {} })
+local d, why = S.load(g, "DRUID", FACTS)
 T.eq("loads", why, nil)
 T.eq("upstream tag", d.upstream, "v1.0.111")
 local text = function(id) return ns.SlotPanel.sourcesText(items[id], items[id].bind ~= 1) end
-T.eq("BoE without a source", text(1), "World drop or Auction House")
+-- Upstream names its world drops: no source means nobody has seen it (test items, Abyssal Council loot).
+T.eq("BoE without a source stays without", #items[1].sources, 0)
+T.eq("BoE world drop", text(13), "World drop or Auction House")
 T.eq("BoP without a source stays without", #items[2].sources, 0)
-T.eq("raid loot without a source stays without", #items[13].sources, 0)
 T.eq("craft that can be traded", text(3), "Crafted: Leatherworking · or Auction House")
 T.eq("BoP craft", text(4), "Crafted: Blacksmithing")
 T.eq("Warsong standings, both sides", items[5].sources[1].text .. "; " .. items[5].sources[2].text, "Silverwing Sentinels, Exalted; Warsong Outriders, Exalted")

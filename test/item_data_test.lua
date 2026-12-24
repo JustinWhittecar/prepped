@@ -31,15 +31,18 @@ for class, want in pairs(COUNT) do
       or type(it.stats) ~= "table" and "stats" or it.req > 60 and "req" or type(it.sources) ~= "table" and "sources"
       or (it.slot ~= "INVTYPE_TRINKET" and it.slot ~= "INVTYPE_RELIC" and it.ilvl < 25) and "ilvl"
       or (WEAPON[it.slot] and not it.speed) and "speed" or nil
-    for _, s in ipairs(it.sources or {}) do if not KINDS[s.type] then why = "source " .. tostring(s.type) end end
+    for _, s in ipairs(it.sources or {}) do 
+      if not KINDS[s.type] then why = "source " .. tostring(s.type) end
+      if s.name and s.name ~= s.name:match("^%s*(.-)%s*$") then why = "source name '" .. s.name .. "'" end
+    end
     if why then bad[#bad + 1] = id .. " " .. why end
   end
   if class == "Druid" then all_druid = n end
   T.eq(class .. ": item count in band (" .. n .. ", want about " .. want .. ")", inBand(n, want), true)
   T.eq(class .. ": every item well formed", table.concat(bad, ", "), "")
-  -- What Core reads besides items, in the shape SimGear.load checks.
-  local ns = T.load({}, "SimGear.lua")
-  local loaded, why = ns.SimGear.load(_G.PreppedItemData, class:upper())
+  -- What Core reads besides items, in the shape Sources.load checks.
+  local ns = T.load({}, "data/ItemFacts.lua", "Sources.lua")
+  local loaded, why = ns.Sources.load(_G.PreppedItemData, class:upper(), ns.ItemFacts)
   T.eq(class .. ": loads (" .. tostring(why) .. ")", loaded ~= nil, true)
   T.eq(class .. ": has item sets", next(loaded and loaded.sets or {}) ~= nil, true)
   local toc = assert(io.open("PreppedData_" .. class .. "/PreppedData_" .. class .. ".toc")):read("*a")
@@ -58,6 +61,7 @@ T.eq("phase 2 rank gear left out (Grand Marshal's Longsword)", all[12584], nil)
 T.eq("Lionheart Helm binds on equip", all[12640].bind, 2)
 T.eq("Lionheart Helm: crafted", first(12640).type .. " " .. first(12640).name, "crafted Blacksmithing")
 T.eq("Blackhand's Breadth: percent stats read", all[13965].stats.MeleeCrit, 1)
+T.eq("Trueaim Gauntlets: ranged hit", all[13255].stats.RangedHit, 3)
 T.eq("Girdle of Living Granite: haste", all[278268].stats.Haste, 20)
 T.eq("Don Julio's Band: each side's vendors", first(19325).faction .. " " .. all[19325].sources[3].faction, "Alliance Horde")
 T.eq("Premier High Warlord's Blade: Horde", all[272452].side, "Horde")
@@ -65,23 +69,28 @@ T.eq("Premier High Warlord's Blade: PvP", all[272452].pvp, true)
 T.eq("Premier Grand Marshal's Tome of Power: Alliance", all[278158].side, "Alliance")
 T.eq("Champion's Leggings (a world drop) isn't PvP gear", all[7539].pvp, nil)
 T.eq("Champion's Leggings: no side", all[7539].side, nil)
+T.eq("Champion's Leggings: a world drop", first(7539) and first(7539).type, "world")
+T.eq("Premier Dragonhide Helm: Horde", all[272471].side, "Horde")
+T.eq("Premier Mortarplate Boots: Horde", all[272477].side, "Horde")
+-- db.json says so, and each has its side's cape art; SimGear and the name said the other side.
+T.eq("Premier Sergeant's Cape 272589: Horde", all[272589].side, "Horde")
+T.eq("Premier Sergeant's Cloak 272698: Alliance", all[272698].side, "Alliance")
+local unsided = {}
+for id, x in pairs(all) do if x.pvp and x.name:find("^Premier ") and not x.side then unsided[#unsided + 1] = id end end
+T.eq("every Premier piece has a side", table.concat(unsided, " "), "")
 T.eq("Highlander's Plate Girdle: reputation first", first(20041).type .. " " .. first(20041).repFaction .. " " .. first(20041).standing,
   "reputation 509 5")
 
--- Enchants: the whole pool, and the ones SimGear's table and db.json both have agree on what they are for.
-local old = T.load({}, "vendor/SimGear/EnchantData.lua").EnchantData.rows
-local byKey, matched = {}, 0
-for _, r in ipairs(ens.EnchantData.rows) do byKey[r.spell .. ":" .. r.enchant] = r end
-for _, r in ipairs(old) do
-  local got = byKey[r.spell .. ":" .. r.enchant]
-  if got then
-    matched = matched + 1
-    T.eq("enchant " .. r.name .. ": slot", got.slot, r.slot)
-    T.eq("enchant " .. r.name .. ": proc", got.proc, r.proc)
-    T.eq("enchant " .. r.name .. ": weapon damage", got.damage, r.damage)
-  end
+-- Enchants: the whole list, one row per recipe.
+local recipes, twice = 0, {}
+local keys = {}
+for _, r in ipairs(ens.EnchantData.rows) do
+  local k = r.spell .. ":" .. r.enchant
+  if keys[k] then twice[#twice + 1] = k end
+  keys[k], recipes = true, recipes + 1
 end
-T.eq("enchants: all of SimGear's 176 matched", matched, 176)
+T.eq("enchants: 176 recipes", recipes, 176)
+T.eq("enchants: none twice", table.concat(twice, " "), "")
 
 -- The tool's refusals: a message, a failed exit, and nothing written.
 local function run(cmd)
@@ -130,6 +139,8 @@ write(tmp .. "/kinds.json", db(table.concat({
   item:format(4, "Sold Hat", 1, 1, '{"pvp": {}}, {"soldBy": {"npcId": 7, "npcName": "Seller", "zoneId": 1, "faction": 2}}'),
   item:format(5, "Field Marshal's Hat", 1, 1, '{"pvp": {}}'),
   item:format(6, "Marshal's Hat", 1, 2, '{"pvp": {}}'),
+  item:format(7, "Premier Hat", 1, 1, '{"pvp": {"rankGear": true, "faction": 2}}'),
+  item:format(8, "Premier Sergeant's Cloak", 4, 1, '{"pvp": {"rankGear": true, "faction": 1}}'),
 }, ","), enchant))
 run("mkdir " .. tmp .. "/lua")
 local rc, out = run(PY .. " --report " .. tmp .. "/kinds.json --class Druid --lua-out " .. tmp .. "/lua")
@@ -147,6 +158,8 @@ T.eq("vendor before PvP", src(4).type .. " " .. src(4).faction .. " " .. src(4, 
 T.eq("sold: not PvP-only", items[4].pvp, nil)
 T.eq("rank name: Alliance", items[5].side, "Alliance")
 T.eq("rank name: PvP-only", items[5].pvp, true)
-T.eq("binds on equip: neither", tostring(items[6].pvp) .. tostring(items[6].side) .. #items[6].sources, "nilnil0")
+T.eq("binds on equip: a world drop", tostring(items[6].pvp) .. tostring(items[6].side) .. src(6).type .. #items[6].sources, "nilnilworld1")
+T.eq("no rank in the name: db.json's side", items[7].side, "Horde")
+T.eq("db.json's side before the name's", items[8].side, "Alliance")
 run("rm -rf " .. tmp)
 T.done()

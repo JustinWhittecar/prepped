@@ -1,4 +1,4 @@
--- Smoke run: loads Prepped in .toc order against stubbed WoW API calls and real SimGear class data,
+-- Smoke run: loads Prepped in .toc order against stubbed WoW API calls and Prepped's real class data,
 -- fires the load events and prints what the tracker would show. A load check for the glue
 -- (Core.lua, UI.lua), not a test: it catches nil errors and wiring mistakes before the game does.
 --   luajit tools/smoke.lua [Class] [RaidReady.lua saved variables, for worn items and stock] [raid|-] [SPEC]
@@ -24,7 +24,7 @@ local group = tonumber(os.getenv("PREPPED_GROUP") or "1")
 local talentTree = tonumber(os.getenv("PREPPED_TALENTS") or "")
 local partyMode = os.getenv("PREPPED_INSTANCE") == "party"
 
-_G.SimGearForeverData = T.simgearGlobal(class)
+_G.PreppedItemData = T.itemGlobal(class)
 -- PREPPED_SV=<Prepped.lua saved variables>: use that character's settings (filters, picks).
 if os.getenv("PREPPED_SV") then
   local env = {}
@@ -39,19 +39,17 @@ if os.getenv("PREPPED_DB") then
   setfenv(chunk, env)()
   _G.PreppedDB = env.PreppedDB
 end
-local data = SimGearForeverData[token]
--- PREPPED_BACKUP=missing (or 1): SimGear's class addon won't load, so Core falls back to the backup
--- copy (PreppedBackup_<Class>/ in the repo). PREPPED_BACKUP=reshaped: SimGear loads but its weights
--- aren't where the adapter looks. PREPPED_BACKUP=none: neither loads. The stubs below still read
--- SimGear's items for names and slots.
-local backupMode = os.getenv("PREPPED_BACKUP")
-if backupMode == "1" then backupMode = "missing" end
-if backupMode == "missing" or backupMode == "none" then _G.SimGearForeverData = nil
-elseif backupMode == "reshaped" then
+local data = PreppedItemData[token]
+-- PREPPED_DATA=none: Prepped's data addon won't load. PREPPED_DATA=reshaped: it loads but its weights aren't where the
+-- loader looks. The stubs below still read the data's items for names and slots.
+local dataMode = os.getenv("PREPPED_DATA")
+assert(not dataMode or dataMode == "none" or dataMode == "reshaped", "PREPPED_DATA must be none or reshaped, got " .. tostring(dataMode))
+if dataMode == "none" then _G.PreppedItemData = nil
+elseif dataMode == "reshaped" then
   local copy = {}
   for k, v in pairs(data) do copy[k] = v end
   copy.weights = { FERAL_CAT = {} }
-  _G.SimGearForeverData = { [token] = copy }
+  _G.PreppedItemData = { [token] = copy }
 end
 
 local svCons
@@ -155,7 +153,7 @@ _G.C_Item = {
   IsBound = function() return false end,
   GetItemInfoInstant = function(link)
     local id = tonumber(tostring(link):match("item:(%d+)")) or tonumber(link)
-    -- Prepped's merged items (Forever's too) once loaded, then SimGear's, then the tooltip check's extras.
+    -- Prepped's merged items (Forever's too) once loaded, then the data's, then the tooltip check's extras.
     local merged = _G.Prepped and _G.Prepped.Core and _G.Prepped.Core.data() and _G.Prepped.Core.data().items
     local it = (merged and merged[id]) or data.items.items[id]
     local slot = (it and it.slot) or (C_Item.extraSlots and C_Item.extraSlots[id])
@@ -198,24 +196,15 @@ _G.GameTooltip = stub()
 _G.GameTooltip_Hide = function() end
 _G.UISpecialFrames = {}
 _G.tinsert = table.insert
--- Metadata: a dev version for every addon, and a PreppedBackup_<Class> addon's title as its .toc gives it.
+-- Metadata: a dev version for every addon, and a PreppedData_<Class> addon's title as its .toc gives it.
 _G.C_AddOns = { GetAddOnMetadata = function(addon, field)
   if field == "Title" then
-    local class = tostring(addon):match("^PreppedBackup_(%a+)$")
-    return class and ("Prepped Backup - " .. class) or nil
+    local class = tostring(addon):match("^PreppedData_(%a+)$")
+    return class and ("Prepped Data - " .. class) or nil
   end
   return "0.1.0-dev"
 end, LoadAddOn = function(name)
-  if (backupMode == "missing" or backupMode == "none") and name:find("^SimGearForever") then return false, "MISSING" end
-  if backupMode == "none" and name:find("^PreppedBackup_") then return false, "DISABLED" end
-  if name:find("^PreppedBackup_") then
-    -- Load it as the game does: its .toc's files, with (addon name, ns).
-    local ns = {}
-    for l in io.lines(name .. "/" .. name .. ".toc") do
-      if not l:match("^#") and l:match("%.lua%s*$") then assert(loadfile(name .. "/" .. l:gsub("%s+$", "")))(name, ns) end
-    end
-    print("loaded " .. name .. " (backup copy)")
-  end
+  if dataMode == "none" and name:find("^PreppedData_") then return false, "DISABLED" end
   return true
 end }
 _G.SlashCmdList = {}
@@ -342,7 +331,7 @@ if v.buffSlots then
   for _, m in ipairs(list) do print("  buff missing: " .. m.item.name .. " (" .. m.bags .. " in bags)") end
 end
 SlashCmdList.PREPPED("debug")
--- PREPPED_BIS_POINTS=1: each slot's BiS points, for comparing live against the backup (equal items,
+-- PREPPED_BIS_POINTS=1: each slot's BiS points, for comparing two trees (equal items,
 -- such as both sides' PvP sets, tie, and BiS takes either).
 if os.getenv("PREPPED_BIS_POINTS") then
   for inv = 1, 18 do

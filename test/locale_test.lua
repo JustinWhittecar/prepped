@@ -87,10 +87,13 @@ end }
 Core.resetClassTokens()
 
 -- The cat's best head, nothing worn: an upgrade. With PvP rank items in (a new character leaves them out, #72),
--- that's a PvP rank helm: an item only the tooltip can class, where Forever's T0.5 head is classed by its records.
+-- that's an item only the tooltip can class: Forever's T0.5 head is classed by its records.
 ns.cdb.filters.pvp = false
 Core.changed(true)
-local head = Core.pickChoices(SPEC, 1, 1)[1].id
+local head
+for _, c in ipairs(Core.pickChoices(SPEC, 1, 15)) do
+  if not head and not ns.ForeverItemData[c.id] and not c.filtered then head = c.id end
+end
 local link = "item:" .. head .. "::::::::60"
 Core.view.spec = SPEC
 Core.changed(true); IT.reset()
