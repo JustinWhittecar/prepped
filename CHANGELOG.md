@@ -4,6 +4,14 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.13-beta] - 2026-12-24
+
+### Changed
+
+- **New tank rankings** for Feral Druid, Protection Warrior and Protection Paladin, simmed with the corrected item data.
+- Tanks: an item that beats its BiS now becomes the BiS, and fewer items read "≈ BiS".
+- With PvP items allowed, tanks' best sets can include the Premier gear.
+
 ## [0.18.12-beta] - 2026-12-23
 
 ### Fixed
