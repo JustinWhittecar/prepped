@@ -32,6 +32,7 @@ local Core, L = ns.Core, dofile("tools/ep_lib.lua")
 ns.cdb.weights, ns.cdb.customWeights, ns.cdb.picks, ns.cdb.setups = {}, {}, {}, {}
 
 -- No EP, whatever the shipped data has.
+local shipped = L.fields(ns.SimRankings)
 L.apply(ns.SimRankings, nil)
 Core.changed(true)
 local n = 0
@@ -85,6 +86,16 @@ elseif class == "Paladin" then
   T.near("tank: stamina over attack power is the mix's", set.base.Stamina / set.base.AttackPower,
     (1.15 - 0.1 * 0.0178) / (0.1 * 0.453), 1e-6)
   T.eq("the other specs keep SimGear's", Core.weightSetFor("RETRIBUTION").ep == nil and Core.weightSetFor("HOLY").ep == nil, true)
+end
+
+-- The shipped data: every spec whose run has EP scores with it, but the ones EP.KEEP holds back.
+local HELD = { ARCANE = true, FIRE = true, RETRIBUTION = true, SHADOW = true }
+L.apply(ns.SimRankings, shipped)
+Core.changed(true)
+for _, spec in ipairs(ns.Spec.specsOf(class:upper())) do
+  local set, has = Core.weightSetFor(spec), shipped[class:upper() .. "_" .. spec] or shipped[spec]
+  T.eq(spec .. ": shipped EP used", set.ep ~= nil, has ~= nil and not HELD[spec])
+  if HELD[spec] then T.eq(spec .. ": has EP to hold back", has ~= nil, true) end
 end
 T.done()
 print("SPECS " .. n)

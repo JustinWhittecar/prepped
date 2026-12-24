@@ -490,9 +490,9 @@ local function weightSet(spec, choice, pkey)
   local ws = setmetatable({ effectKinds = kinds }, { __index = raw })
   local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   -- The default weights: wowsims/forever's own (EP) from the spec's run, in SimGear's points (EP.lua); SimGear's set
-  -- for a spec without them. An AoE run without its own takes the single-target run's, as the hit cap does.
+  -- for a spec without them or in EP.KEEP. An AoE run without its own takes the single-target run's, as the hit cap does.
   local single = ns.Sim.run(ns.SimRankings, spec, "preraid", "single", token)
-  local ep = ns.Sim.ep(run) or ns.Sim.ep(single)
+  local ep = not ns.EP.KEEP[spec] and (ns.Sim.ep(run) or ns.Sim.ep(single)) or nil
   local epWeights, epInfo = ns.EP.points(ep, raw.weights, ns.HitCaps.of(single))
   local base = epWeights or raw.weights or {}
   if epWeights then

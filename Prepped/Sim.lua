@@ -171,8 +171,8 @@ Sim.METRICS = {
       .. "best set on, tanking a boss built from real boss kills, where the BiS counts as its weight points at the sim's "
       .. "TMI per point (TMI: a measure of the damage spikes a tank takes, net of healing; lower is better). 70% means "
       .. "30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS in those kills isn't "
-      .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat "
-      .. "weights. Readiness gain (green) is in weight points, as Prep % is.",
+      .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from "
+      .. "stat weights. Readiness gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (real boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
