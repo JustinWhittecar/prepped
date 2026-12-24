@@ -80,6 +80,7 @@ Rank.lua
 HitCaps.lua
 Effects.lua
 Weights.lua
+EP.lua
 Readiness.lua
 Consumables.lua
 Bis.lua

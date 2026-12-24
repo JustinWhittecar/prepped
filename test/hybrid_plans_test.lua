@@ -9,6 +9,7 @@ local ok, err = pcall(dofile, "tools/smoke.lua")
 print = realPrint
 assert(ok, err)
 local ns = _G.PREPPED_NS
+T.simgearWeights(ns)
 
 local function planOf(spec)
   local set = ns.Core.weightSetFor(spec)

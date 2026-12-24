@@ -459,8 +459,8 @@ local function setKey(spec, token)
   return spec
 end
 
--- SimGear's level-60 weight set for a spec, with its simmed item effects layered on without
--- writing into SimGear's tables (a proxy whose `effects` merges both). choice and pkey: the weight
+-- The level-60 weight set for a spec: wowsims' weights (EP.lua) or SimGear's, with SimGear's simmed item effects
+-- layered on without writing into SimGear's tables (a proxy whose `effects` merges both). choice and pkey: the weight
 -- choice and the profile key (Core.profile) to score for, by default the spec's profile now. The set
 -- carries pkey, so BiS and consumables read that profile's picks.
 local setCache = {}
@@ -488,9 +488,20 @@ local function weightSet(spec, choice, pkey)
   if not raw then setCache[id] = false; return nil end
   local effects, kinds = ns.SimGear.effectsFor(raw, d.itemEffects, key)
   local ws = setmetatable({ effectKinds = kinds }, { __index = raw })
-  -- Weights the player chose (a preset or Custom, in AP units) replace SimGear's, scaled to its
+  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
+  -- The default weights: wowsims/forever's own (EP) from the spec's run, in SimGear's points (EP.lua); SimGear's set
+  -- for a spec without them or in EP.KEEP. An AoE run without its own takes the single-target run's, as the hit cap does.
+  local single = ns.Sim.run(ns.SimRankings, spec, "preraid", "single", token)
+  local ep = not ns.EP.KEEP[spec] and (ns.Sim.ep(run) or ns.Sim.ep(single)) or nil
+  local epWeights, epInfo = ns.EP.points(ep, raw.weights, ns.HitCaps.of(single))
+  local base = epWeights or raw.weights or {}
+  if epWeights then
+    ws.weights = epWeights
+    ws.source = { kind = "ep", name = "wowsims/forever " .. ep.upstream, maxLevel = raw.source.maxLevel, from = raw.source }
+  end
+  -- Weights the player chose (a preset or Custom, in AP units) replace the default ones, scaled to SimGear's
   -- points so its simmed trinkets and set bonuses keep their worth (data/Weights.lua).
-  local chosen = ns.Weights.resolve(choice, spec, ns.WeightPresets, { [spec] = ns.cdb.customWeights[pkey] }, raw.weights or {})
+  local chosen = ns.Weights.resolve(choice, spec, ns.WeightPresets, { [spec] = ns.cdb.customWeights[pkey] }, base)
   if chosen then
     ws.weights = ns.Weights.scaled(chosen.weights, raw.weights or {})
     ws.source = { kind = "chosen", name = chosen.name, maxLevel = raw.source.maxLevel, from = raw.source }
@@ -502,7 +513,6 @@ local function weightSet(spec, choice, pkey)
     function(stats) return ns.Score.value(stats, ws) end)
   -- Sim rankings (data/sim/<SPEC>.lua) rank the gear when the weights are the default; a preset or Custom
   -- sets them aside. An AoE setup reads the AoE run, a healer its profile's; a run naming another class, none.
-  local run = ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token)
   -- A raid ticked and a run with no raid case (Sim.case: none, data from before them) ranks by weights, as a spec with
   -- no run does.
   local noCase = run and not ns.Sim.case(run, filters)
@@ -513,8 +523,9 @@ local function weightSet(spec, choice, pkey)
   -- provenance says why.
   local missing = (not run and choice == "simgear" and encounter == "aoe") and "aoe"
     or (noCase and choice == "simgear") and "raid" or nil
-  setCache[id] = { ws = ws, raw = raw, key = key, id = id, weights = chosen, pkey = pkey, sim = sim, simSetAside = setAside,
-    simMissing = missing }
+  -- base: the default weights in points; ep: { hit } when they are wowsims' (EP.points), nil for SimGear's.
+  setCache[id] = { ws = ws, raw = raw, base = base, ep = epInfo, key = key, id = id, weights = chosen, pkey = pkey,
+    sim = sim, simSetAside = setAside, simMissing = missing }
   return setCache[id]
 end
 Core.weightSetFor = weightSet

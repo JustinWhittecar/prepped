@@ -11,6 +11,7 @@ local ok, err = pcall(dofile, "tools/smoke.lua")
 print, os.getenv = realPrint, getenv
 assert(ok, err)
 local ns = _G.PREPPED_NS
+T.simgearWeights(ns)
 local Core, IT, SPEC = ns.Core, ns.ItemTooltip, "FURY"
 local FURY_HIT = { pool = "melee", base = 0, caps = { 8, 27 }, past = { 0.3373 }, twoHand = { caps = { 8 }, past = {} } }
 local run = ns.SimRankings[SPEC].preraid.single

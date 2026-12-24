@@ -4,6 +4,14 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.15-beta] - 2026-12-24
+
+### Changed
+
+- **New stat weights from wowsims** for 20 specs, so "~%" estimates on items that weren't simmed move. Default BiS picks stay the same.
+- Retribution, Arcane, Fire, Shadow, Smite and healers keep their current weights.
+- Recommended consumables change for most specs. Tanks now favor Stamina: Savory Turtle Stew and Elixir of Brute Force.
+
 ## [0.18.14-beta] - 2026-12-24
 
 ### Fixed

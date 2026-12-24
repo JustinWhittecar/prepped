@@ -1,4 +1,4 @@
--- Sim.ep: a run's stat weights (prepped-sim's ep, prepped#271 Phase 1). Prepped reads them; nothing uses them yet.
+-- Sim.ep: a run's stat weights (prepped-sim's ep, prepped#271 Phase 1). EP.lua turns them into Prepped's weights.
 -- The shape is prepped-sim's emit: ep and epStdev keyed by upstream stat name, epGear, epMetric, epReference,
 -- epUpstream. Values made up.
 local T = dofile("test/lib.lua")
@@ -123,14 +123,6 @@ for name, breakIt in pairs(bad) do
   local r = catRun()
   breakIt(r)
   T.eq(name .. ": none", S.ep(r), nil)
-end
-
--- Nothing in Prepped reads Sim.ep yet (Phase 1 is data only): only Sim.lua defines it.
-for _, file in ipairs({ "Core.lua", "Weights.lua", "SlotPanel.lua", "Tooltip.lua", "Bis.lua", "Rank.lua", "Readiness.lua" }) do
-  local f = assert(io.open("Prepped/" .. file))
-  local src = f:read("*a")
-  f:close()
-  T.eq(file .. " doesn't use Sim.ep", src:find("Sim%.ep%f[%W]") == nil and src:find("%.epStdev") == nil, true)
 end
 
 T.done()

@@ -10,6 +10,7 @@ local ok, err = pcall(dofile, "tools/smoke.lua")
 print = realPrint
 assert(ok, err)
 local ns = _G.PREPPED_NS
+T.simgearWeights(ns)
 
 local LIBRAMS = {
   [22400] = "Libram of Truth", [22401] = "Libram of Hope", [23201] = "Libram of Divinity", [23203] = "Libram of Fervor",

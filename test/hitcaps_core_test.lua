@@ -10,6 +10,7 @@ local ok, err = pcall(dofile, "tools/smoke.lua")
 print = realPrint
 assert(ok, err)
 local ns = _G.PREPPED_NS
+T.simgearWeights(ns)
 local Core, SPEC = ns.Core, "FURY"
 local FURY_HIT = { pool = "melee", base = 0, caps = { 8, 27 }, past = { 0.3373 }, twoHand = { caps = { 8 }, past = {} } }
 local run = ns.SimRankings[SPEC].preraid.single

@@ -190,8 +190,8 @@ function Sim.metric(run)
 end
 
 -- A run's stat weights (prepped-sim's ep, prepped#271 Phase 1): upstream's StatWeights on the reference profile in
--- upstream's preset gear for the spec. Data only: nothing uses them yet. { weights = { [upstream stat name, e.g.
--- StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = each EP's standard error, reference = the stat at 1,
+-- upstream's preset gear for the spec, under upstream's names (EP.lua turns them into Prepped's). { weights = {
+-- [upstream stat name, e.g. StatAgility, PseudoStatMainHandDps] = EP over reference }, stdev = each EP's standard error, reference = the stat at 1,
 -- metric = "dps" or "tmi" (a tank's, over StatStamina), gear = the upstream gear file, upstream = the tag,
 -- drift = { [stat] = { ours, upstream, pct } } for each stat more than 15% from upstream's preset EP (empty: none),
 -- threat = { weights, stdev, reference }, a tank's threat EP, nil when the run has none }, as copies.
