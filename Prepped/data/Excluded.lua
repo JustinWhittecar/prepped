@@ -34,6 +34,7 @@ ns.Excluded = {
   [22632] = "Naxxramas: Atiesh", -- Atiesh, Greatstaff of the Guardian
   -- raid recipe
   [18262] = "raid recipe: Plans: Elemental Sharpening Stone drop in Molten Core", -- Elemental Sharpening Stone
+  [21023] = "raid recipe: Brood of Nozdormu reputation (Ahn'Qiraj), not on Forever", -- Dirge's Kickin' Chimaerok Chops
   -- not in game yet
   [20004] = "not in game yet (user 2026-11-30; Classic's recipe is Zandalar Tribe rep)", -- Major Troll's Blood Elixir
   -- Zul'Gurub / Zandalar Tribe: Forever's phase 1 holds neither (upstream wowsims/forever 4e7b2e4d38, PR #1533;
