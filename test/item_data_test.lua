@@ -89,7 +89,8 @@ for _, r in ipairs(ens.EnchantData.rows) do
   if keys[k] then twice[#twice + 1] = k end
   keys[k], recipes = true, recipes + 1
 end
-T.eq("enchants: 176 recipes", recipes, 176)
+-- A band, as for the items: an exact count would fail a weekly data update for one new recipe, after its sims ran.
+T.eq("enchants: recipe count in band (" .. recipes .. ", want about 176)", inBand(recipes, 176), true)
 T.eq("enchants: none twice", table.concat(twice, " "), "")
 
 -- The tool's refusals: a message, a failed exit, and nothing written.
