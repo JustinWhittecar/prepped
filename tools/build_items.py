@@ -2,7 +2,7 @@
 (PreppedData_<Class>/Data.lua, a load-on-demand addon) and Prepped's enchant table (Prepped/data/EnchantData.lua), and
 reports what they gain and lose against SimGear's snapshot (PreppedBackup_<Class>).
 
-  python3 -I tools/build_items.py --write <db.json> --tag <tag> [--out <dir, the repo root by default>]
+  python3 -I tools/build_items.py --write <db.json> --tag <tag> [--out <dir, the repo root by default>] [--allow-count]
   python3 -I tools/build_items.py --report <db.json> [--leftover <leftover_db.json>] [--first-seen <item_first_seen.json>]
                                   [--class Druid] [--phase 1] [--lua-out <dir outside the repo>]
 
@@ -10,8 +10,10 @@ reports what they gain and lose against SimGear's snapshot (PreppedBackup_<Class
 file it writes:
   git -C <wowsims/forever> show <tag>:assets/database/db.json > db.json
 It refuses a db.json that is missing, unreadable, without items or enchants, or that leaves a class with fewer than
-MIN_ITEMS items, and writes nothing until every class has passed. test/item_data_test.lua holds each class's count to a
-band, so a tag that drops a class's items can't pass unnoticed.
+MIN_ITEMS items, or with over 5% fewer or 15% more items (or enchants) than the repo's files have now, and writes nothing
+until every class has passed. --allow-count skips the comparison, once you've looked at what upstream changed (--report);
+test/item_data_test.lua's counts then move with it. prepped-sim runs --write on every new tag it takes, so this is what
+stops a tag that lost items. It exits 1 on any refusal.
 
 Which items: what the class can equip (Classes.lua's rules and db.json's class list) with required level 60 or less, in
 phase 1 (PHASE: db.json's phase 2 is content Forever hasn't opened, the classic rank gear among it), at item level 25 or
@@ -23,8 +25,9 @@ dagger, sources), plus:
   bind        1 binds on pickup, 2 on equip, 3 on use (db.json's bindType, the client's ItemSparse.Bonding); absent: never
   phase       db.json's phase
   set         db.json's item set ID
-  side        "Alliance" or "Horde" for an item only that side gets: db.json's factionRestriction, else, for PvP gear
-              (db.json gives the Premier line no faction), the side whose rank its name carries (RANK_SIDE)
+  side        "Alliance" or "Horde" for an item only that side gets: db.json's factionRestriction, else, for PvP gear,
+              its PvP source's faction (the Premier line), else the side whose rank its name carries (RANK_SIDE),
+              else its set's
   pvp         true for gear only PvP gives: every db.json source is "pvp". Not for gear that binds on equip: db.json marks
               world drops named like rank gear ("Champion's Wall Shield") pvp too.
   sources     { type, ... } per db.json source, most useful first, all origin "wowsims":
@@ -48,7 +51,7 @@ and epic items db.json gives no source, and the harvested Forever items (data/Fo
                             leftover_db.json (items upstream calls non-simmable) or item_first_seen.json (every ID it
                             has ever seen). Without them those items are counted, not classified.
   --lua-out DIR             also writes DIR/<Class>.lua: the class's db.json items in SimGear's item shape
-                            (PreppedDbItems = { [id] = record }), for tools/compare_bis.lua. Refused inside the repo.
+                            (PreppedDbItems = { [id] = record }). Refused inside the repo.
 
 The inputs, at the wowsims/forever tag prepped-sim pins (v1.0.111 on 2026-12-21; prepped-sim's UPSTREAM_TAG):
   git -C <wowsims/forever> show v1.0.111:assets/database/db.json > db.json
@@ -71,6 +74,7 @@ ILVL_FLOOR, LEVEL = 50, 60
 FACTION_SIDE = {1: "Alliance", 2: "Horde"}
 # --write: the phase that is open, the item level floor, and the fewest items a class can have (each has 2,000 or more).
 PHASE, POOL_FLOOR, MIN_ITEMS = 1, 25, 1500
+DROP, GROW = 0.05, 0.15  # how far a class's count may move from the files --write replaces
 ANY_LEVEL_SLOTS = {"INVTYPE_TRINKET", "INVTYPE_RELIC"}
 # PvP ranks by side, as item names carry them ("Premier Knight-Captain's Chain Legguards"). Checked against the side
 # SimGear 0.24.0 gives each of these items: they agree on all 440 both have.
@@ -421,8 +425,12 @@ def sources(db, item):
                    "faction": FACTION_SIDE.get(v.get("factionId"))}
         elif kind == "pvp":
             if item.get("bindType") == 2:
-                continue  # a world drop named like rank gear
-            rec = {"type": "pvp"}
+                # A world drop named like rank gear ("Champion's Wall Shield"), unless db.json also says where it drops.
+                if len(item["sources"]) > 1:
+                    continue
+                rec = {"type": "world"}
+            else:
+                rec = {"type": "pvp"}
         else:
             fail("item %d: unknown source kind in db.json: %s" % (item["id"], kind))
         rec = {k: x for k, x in rec.items() if x is not None}
@@ -433,15 +441,35 @@ def sources(db, item):
     return sorted(out, key=lambda r: (SOURCE_ORDER.index(r["type"]), "name" not in r))
 
 
-def side(item, srcs):
+def pvp_side(item):
+    """The side of the item's PvP source, or None (none given, or both)."""
+    sides = {FACTION_SIDE.get(s["pvp"].get("faction")) for s in item.get("sources") or [] if "pvp" in s}
+    return sides.pop() if len(sides) == 1 else None
+
+
+def set_side(db, item):
+    """The one side every sided PvP piece of the item's set has: Premier Chain Headguard (272491) is the only piece of
+    its set db.json gives no faction."""
+    if not item.get("setId"):
+        return None
+    sides = {pvp_side(i) for i in db.by_id.values() if i.get("setId") == item["setId"]} - {None}
+    return sides.pop() if len(sides) == 1 else None
+
+
+def side(db, item, srcs):
     """The only side that can get the item, or None."""
     own = FACTION_SIDE.get(item.get("factionRestriction"))
     if own:
         return own
     if any(r["type"] == "pvp" for r in srcs):
+        # db.json gives the Premier line its side: half those names carry no rank, and two capes the other side's.
+        given = pvp_side(item)
+        if given:
+            return given
         for name, ranks in RANK_SIDE:
             if ranks.search(item["name"]):
                 return name
+        return set_side(db, item)
     return None
 
 
@@ -463,7 +491,7 @@ def item_line(db, item):
     extra.append("phase = %d" % item["phase"])
     if item.get("setId"):
         extra.append("set = %d" % item["setId"])
-    s = side(item, srcs)
+    s = side(db, item, srcs)
     if s:
         extra.append('side = "%s"' % s)
     if srcs and all(r["type"] == "pvp" for r in srcs):
@@ -583,14 +611,39 @@ def enchant_rows(raw, lib):
     return [r[2] for r in sorted(rows, key=lambda r: (order.index(r[0]), r[1]))]
 
 
-def write_all(db, raw, tag, root):
+def current(path, row):
+    """The repo's generated file as it is now: (its upstream tag, how many rows match row)."""
+    try:
+        with open(os.path.join(REPO, path), encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        fail("can't compare with the current %s: %s (--allow-count skips this)" % (path, e))
+    tag = re.search(r'upstream = "(v[\d.]+)"', text)
+    return tag.group(1) if tag else "?", len(re.findall(row, text, re.M))
+
+
+def check_count(what, now, tag, path, row):
+    """Refuses a file whose rows moved too far from the one it replaces: a tag that lost items must not pass unnoticed."""
+    was_tag, was = current(path, row)
+    for bad, text in ((now < was * (1 - DROP), "%d%% fewer" % round(DROP * 100)), (now > was * (1 + GROW), "%d%% more" % round(GROW * 100))):
+        if bad:
+            fail("%s at %s, %d in the files it replaces: more than %s (they are from %s). Look at what upstream changed (--report), "
+                 "then pass --allow-count: not writing" % (what % now, tag, was, text, was_tag))
+    return was_tag, was
+
+
+def write_all(db, raw, tag, root, allow_count=False):
     """Everything is built before anything is written, so a db.json that fails a check changes no file."""
-    files, counts = {}, []
+    files, counts, before = {}, [], None
     for cls in CLASSES:
         items = pool(db, cls.upper())
         if len(items) < MIN_ITEMS:
             fail("%s has %d items in db.json, want %d or more: not writing" % (cls, len(items), MIN_ITEMS))
         d = "PreppedData_%s" % cls
+        was = ""
+        if not allow_count:
+            before, n = check_count(cls + " has %d items", len(items), tag, d + "/Data.lua", r"^  \[\d+\] = \{ name = ")
+            was = " (was %d)" % n if n != len(items) else ""
         files["%s/%s.toc" % (d, d)] = TOC % (cls, cls, tag)
         files[d + "/Data.lua"] = "\n".join([
             "-- GENERATED by tools/build_items.py from wowsims/forever %s's assets/database/db.json. Do not edit; regenerate." % tag,
@@ -599,10 +652,12 @@ def write_all(db, raw, tag, root):
             "PreppedItemData.%s = PreppedItemData.%s or {}" % (cls.upper(), cls.upper()),
             'PreppedItemData.%s.upstream = "%s"' % (cls.upper(), tag),
             "PreppedItemData.%s.items = { items = {" % cls.upper()] + [item_line(db, i) for i in items] + ["} }", ""])
-        counts.append("%s %d" % (cls, len(items)))
+        counts.append("%s %d%s" % (cls, len(items), was))
     rows = enchant_rows(raw["enchants"], db.lib)
     if len(rows) < 150:
         fail("%d enchant rows from db.json, want 150 or more: not writing" % len(rows))
+    if not allow_count:
+        check_count("db.json gives %d enchant recipes", len(rows), tag, "Prepped/data/EnchantData.lua", r"^\t\{ spell = ")
     files["Prepped/data/EnchantData.lua"] = "\n".join([
         "-- GENERATED by tools/build_items.py from wowsims/forever %s's assets/database/db.json. Do not edit; regenerate." % tag,
         "-- The Enchanting recipes: spell (the enchant spell), enchant (SpellItemEnchantment, the number in an item link), slot",
@@ -615,14 +670,14 @@ def write_all(db, raw, tag, root):
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "w", encoding="utf-8") as f:
             f.write(text)
-    print("wrote PreppedData_<Class> from db.json %s: %s" % (tag, ", ".join(counts)))
+    print("wrote PreppedData_<Class> from db.json %s%s: %s" % (tag, " (was %s)" % before if before else "", ", ".join(counts)))
     print("wrote Prepped/data/EnchantData.lua: %d recipes" % len(rows))
 
 
 def make_db(items, raw):
     db = Db(items, raid_loot_lib(), class_equip())
     db.zones = {z["id"]: z["name"] for z in raw.get("zones", [])}
-    db.npcs = {n["id"]: n["name"] for n in raw.get("npcs", [])}
+    db.npcs = {n["id"]: n["name"].strip() for n in raw.get("npcs", [])}
     return db
 
 
@@ -633,6 +688,7 @@ def main():
     mode.add_argument("--write", metavar="DB_JSON")
     ap.add_argument("--tag")
     ap.add_argument("--out", default=REPO)
+    ap.add_argument("--allow-count", action="store_true")
     ap.add_argument("--leftover")
     ap.add_argument("--first-seen")
     ap.add_argument("--class", dest="cls", choices=CLASSES)
@@ -646,7 +702,7 @@ def main():
         load_json(args.write, "db.json", "enchants")
         with open(args.write, encoding="utf-8") as f:
             raw = json.load(f)
-        write_all(make_db(items, raw), raw, args.tag, args.out)
+        write_all(make_db(items, raw), raw, args.tag, args.out, args.allow_count)
         return
     if args.lua_out:
         out = os.path.realpath(args.lua_out)

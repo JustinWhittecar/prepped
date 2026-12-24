@@ -21,7 +21,7 @@ for spell, name in pairs(GRAND) do
   T.eq(name .. " excluded as not in game yet", type(why) == "string" and why:find("^not in game yet") ~= nil, true)
 end
 local fullRows = {}
-for _, r in ipairs(T.load({}, "vendor/SimGear/EnchantData.lua").EnchantData.rows) do fullRows[r.spell] = true end
+for _, r in ipairs(T.load({}, "data/EnchantData.lua").EnchantData.rows) do fullRows[r.spell] = true end
 for spell in pairs(ns.ExcludedEnchants or {}) do
   T.eq("excluded spell " .. spell .. " is an enchant row", fullRows[spell], true)
 end

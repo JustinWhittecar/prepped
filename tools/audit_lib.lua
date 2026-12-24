@@ -1,5 +1,5 @@
 -- Why a BiS item might be a wrong pick, from its sources alone (tools/bis_audit.lua). Pure.
--- Sources are SimGear's ({type, origin, name, zone, instance, chance}) or Prepped's own ({kind, text}).
+-- Sources are PreppedData's (wowsims/forever's, {type, origin, name, zone, instance, chance}) or Prepped's own ({kind, text}).
 local A = {}
 
 local RARE = 0.02 -- every known chance under 2%
@@ -35,7 +35,8 @@ function A.flags(item)
     if best < RARE then out[#out + 1] = "rare: best chance " .. pct(best) end
   end
   if all(function(s) return s.type == "world" end) then out[#out + 1] = "world drop only" end
-  if all(function(s) return s.type == "drop" and not s.instance end) then out[#out + 1] = "open-world mob only" end
+  -- wowsims/forever names a drop's zone but not whether it's an instance: nothing to tell from.
+  if all(function(s) return s.type == "drop" and not s.instance and s.origin ~= "wowsims" end) then out[#out + 1] = "open-world mob only" end
   if all(function(s) return s.type == "quest" and s.origin == "cmangos" end) then
     out[#out + 1] = "quest only in cMaNGOS (not in Forever's client)"
   end

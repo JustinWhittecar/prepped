@@ -154,7 +154,7 @@ Sim.METRICS = {
     legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in effective healing per second "
       .. "(overhealing excluded) from the sim with the rest of the best set equipped, where the BiS counts as its weight "
       .. "points at the sim's HPS per point; the slot's details give the HPS difference. The sim heals the demand "
-      .. "measured from UBRS boss kills: a model of healing against measured demand, not a full healing sim. Sets that "
+      .. "measured from real boss kills: a model of healing against measured demand, not a full healing sim. Sets that "
       .. "last the fight on mana and heal the whole demand rank by how much more they could heal. ≈ BiS: within the "
       .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat weights. Readiness "
       .. "gain (green) is in weight points, as Prep % is.",
@@ -168,13 +168,13 @@ Sim.METRICS = {
     worse = "more damage taken", better = "less damage taken",
     legend = "% of BiS",
     legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in TMI from the sim with the rest of the "
-      .. "best set on, tanking a boss built from UBRS boss kills, where the BiS counts as its weight points at the sim's "
+      .. "best set on, tanking a boss built from real boss kills, where the BiS counts as its weight points at the sim's "
       .. "TMI per point (TMI: a measure of the damage spikes a tank takes, net of healing; lower is better). 70% means "
       .. "30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS in those kills isn't "
       .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat "
       .. "weights. Readiness gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
-      local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (UBRS boss kills), ranked by "
+      local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (real boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"
       if run.tps and run.floor and run.tps < run.floor then
         s = s .. "; best set below the threat floor (" .. whole(run.tps) .. " TPS)"
@@ -240,6 +240,94 @@ function Sim.ep(run)
     upstream = run.epUpstream, drift = drift, threat = threat }
 end
 
+-- A run's set bonus and item effect worths (prepped-sim's setValues and effects, prepped#271 Phase 4): what stats can't
+-- state, to replace SimGear's setBonusSims and effects and data/Overrides.lua's. Data only: nothing uses them yet.
+-- { sets = { [set ID] = { [pieces] = value } } (a bonus on its own, on top of the set's smaller ones), effects =
+-- { [item ID] = value } (beyond the item's plain stats), metric = "dps" or "tmi", gear, upstream, perEP = what one
+-- Sim.ep point is worth in metric (nil: unknown; v / perEP is in points), perThreatEP = the same for a tank's threat },
+-- as copies. value = { v = in metric, more is better (a tank's: TMI taken off), se = its standard error, threat =
+-- { v, se } in TPS, a tank's only }. An ID that isn't there wasn't measured; v = 0 was, and does nothing.
+-- nil for a run without them (healers, runs before Phase 4) or with any field not in that shape.
+local function valueSE(x)
+  if type(x) ~= "table" or not finite(x.v) or not finite(x.se) or x.se < 0 then return nil end
+  return { v = x.v, se = x.se }
+end
+local function worthValue(x, tank)
+  local out = valueSE(x)
+  if not out or (x.threat ~= nil) ~= tank then return nil end
+  if tank then
+    out.threat = valueSE(x.threat)
+    if not out.threat then return nil end
+  end
+  return out
+end
+local function id(k) return type(k) == "number" and k >= 1 and k % 1 == 0 end
+function Sim.worth(run)
+  if type(run) ~= "table" or not EP_METRICS[run.worthMetric] or type(run.worthGear) ~= "string"
+    or type(run.worthUpstream) ~= "string" or type(run.setValues) ~= "table" or type(run.effects) ~= "table" then
+    return nil
+  end
+  local tank = run.worthMetric == "tmi"
+  for _, per in ipairs({ "worthPerEP", "worthPerThreatEP" }) do
+    if run[per] ~= nil and not (finite(run[per]) and run[per] > 0) then return nil end
+  end
+  local function values(from)
+    if type(from) ~= "table" then return nil end
+    local out = {}
+    for k, x in pairs(from) do
+      out[k] = id(k) and worthValue(x, tank) or nil
+      if not out[k] then return nil end
+    end
+    return out
+  end
+  local sets = {}
+  for setID, bonuses in pairs(run.setValues) do
+    sets[setID] = id(setID) and values(bonuses) or nil
+    if not sets[setID] then return nil end
+  end
+  local effects = values(run.effects)
+  if not effects then return nil end
+  return { sets = sets, effects = effects, metric = run.worthMetric, gear = run.worthGear, upstream = run.worthUpstream,
+    perEP = run.worthPerEP, perThreatEP = run.worthPerThreatEP }
+end
+
+-- Upstream's item sets (data/wowsims/ItemSets.lua, written by prepped-sim's cmd/sets; prepped#271 Phase 4), to replace
+-- SimGear's. Data only: nothing uses them yet, and the .toc doesn't load the file. data: ns.ItemSets.
+-- { upstream = the tag, sets = { [set ID] = { name, items = { item IDs }, bonuses = { { n = pieces, stats = { [upstream
+-- stat name] = amount }, effect = true when only a sim can value it (Sim.worth) }, ... } } } }, as copies; a bonus with
+-- no stats and no effect is one upstream models nothing for. nil for no data, or any of it not in that shape.
+function Sim.itemSets(data)
+  if type(data) ~= "table" or type(data.upstream) ~= "string" or type(data.sets) ~= "table" or not next(data.sets) then
+    return nil
+  end
+  local sets = {}
+  for setID, s in pairs(data.sets) do
+    if not id(setID) or type(s) ~= "table" or type(s.name) ~= "string" or type(s.items) ~= "table" or #s.items == 0
+      or type(s.bonuses) ~= "table" then
+      return nil
+    end
+    local set = { name = s.name, items = {}, bonuses = {} }
+    for i, item in ipairs(s.items) do
+      if not id(item) then return nil end
+      set.items[i] = item
+    end
+    for i, b in ipairs(s.bonuses) do
+      if type(b) ~= "table" or not id(b.n) or (b.effect ~= nil and b.effect ~= true)
+        or (b.stats ~= nil and type(b.stats) ~= "table") then
+        return nil
+      end
+      local stats = {}
+      for k, v in pairs(b.stats or {}) do
+        if type(k) ~= "string" or not (k:match("^Stat%u%w*$") or k:match("^PseudoStat%u%w*$")) or not finite(v) then return nil end
+        stats[k] = v
+      end
+      set.bonuses[i] = { n = b.n, stats = stats, effect = b.effect }
+    end
+    sets[setID] = set
+  end
+  return { upstream = data.upstream, sets = sets }
+end
+
 -- The best set's figure in its metric: dps, or a healer's hps.
 function Sim.best(run)
   return run and run[Sim.metric(run).field]
@@ -283,6 +371,16 @@ function Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
   if belowFloor then return "Low threat" end
   if tie then return "≈ BiS" end
   return Sim.shareText(diff, ref, estimated) or Sim.sideText(diff, estimated)
+end
+
+-- The pick menu's note: Sim.cellText, with how far a tie measured from BiS (owner 2026-12-22: a menu full of plain
+-- "≈ BiS" ranks nothing): "≈ BiS, -0.3%", as Sim.text words it. A gap that rounds to 0 stays plain.
+function Sim.menuText(diff, tie, estimated, run, belowFloor, ref)
+  local s = Sim.cellText(diff, tie, estimated, run, belowFloor, ref)
+  local best = Sim.best(run)
+  if belowFloor or not tie or not (best and best > 0) then return s end
+  local gap = Sim.text(diff, best, nil, nil, run)
+  return gap:match("^0[ %%]") and s or (s .. ", " .. gap)
 end
 
 -- A difference against BiS, the figure an upgrade's gain is worded in. In a relative metric (DPS, a tank's TMI) a
@@ -331,6 +429,19 @@ end
 local function caseFor(run, key)
   for _, c in ipairs(run.cases or {}) do
     for _, f in ipairs(c.filters or {}) do if f == key then return c end end
+  end
+end
+
+-- Takes out of a run the filter cases whose best set names an item the class's data doesn't have (has(id)): a run from
+-- before upstream moved the item to a later phase, so its figures are against a set nobody can wear. The reference
+-- (cases[1]) stands in for them, as for any combination no case lists; it and the raid case stay, weights filling the
+-- hole. The next run ranks without the item. Safe to call again.
+function Sim.dropUnknown(run, has)
+  for i = #(run and run.cases or {}), 2, -1 do
+    local case, raid, gone = run.cases[i], false, false
+    for _, key in ipairs(case.filters or {}) do if key:find("hyjal", 1, true) then raid = true end end
+    for _, id in pairs(case.best or {}) do if id ~= 0 and not has(id) then gone = true end end
+    if gone and not raid then table.remove(run.cases, i) end
   end
 end
 
@@ -477,7 +588,7 @@ end
 
 -- What an estimate is measured from in a tank's or healer's run, whose rows rank whole items: per slot, its raced items
 -- as { points, delta (0 for a tie) }. weigh(id): weight points, nil for an unknown item. Not the hands (a two-hander's
--- points and a one-hander's don't compare), and nil for a DPS run, whose rows are the items weights score badly.
+-- points and a one-hander's don't compare), and nil for a DPS run (Sim.estimates).
 function Sim.anchors(run, weigh)
   if not (run and (run.role == "tank" or run.role == "healer")) then return nil end
   local out = {}
@@ -491,6 +602,56 @@ function Sim.anchors(run, weigh)
     end
   end
   return out
+end
+
+-- What an estimate is measured from in a DPS run: per armor or jewelry slot, { base, rows }. The best set's item can be
+-- worth more than its points (it completes a set, or carries a proc), so the slot's plain rows say what points are worth
+-- there: an item's difference from the best set is base + its points x perPoint, base the average over those rows (nil
+-- under MIN_PLAIN of them: measured from the best item, as before). rows: every raced item, for held below.
+-- weigh(id): weight points; stats(id): its stats, nil for an unknown item; plain(id): its worth is its stats alone (no
+-- simmed or hand-set effect, no set). nil for a tank's or healer's run (Sim.anchors).
+local MIN_PLAIN = 3
+function Sim.estimates(run, perPoint, weigh, stats, plain)
+  if not (run and perPoint) or run.role == "tank" or run.role == "healer" then return nil end
+  local out = { weigh = weigh, stats = stats }
+  for inv, rows in pairs(run.slots or {}) do
+    if inv < 16 and inv ~= 13 then
+      local e, sum, n = { rows = {} }, 0, 0
+      for _, r in ipairs(rows) do
+        local p, st = weigh(r[1]), stats(r[1])
+        if p and st then
+          e.rows[#e.rows + 1] = { id = r[1], points = p, stats = st }
+          if plain(r[1]) then sum, n = sum + (r[3] and 0 or r[2]) - p * perPoint, n + 1 end
+        end
+      end
+      if n >= MIN_PLAIN then e.base = sum / n end
+      out[inv] = e
+    end
+  end
+  return out
+end
+
+-- The lowest of the raced items an unraced one beats in no stat, each as Sim.versus puts it against the target's row b:
+-- the item can't be worth more. nil without one, or when item.points aren't its stats' on file (another suffix roll).
+local function held(sim, e, inv, item, b)
+  local mine = sim.estimates.stats(item.id)
+  local own = mine and next(mine) and sim.estimates.weigh(item.id)
+  if not own or math.abs(own - item.points) > 1e-6 then return nil end
+  local low
+  for _, r in ipairs(e.rows) do
+    if r.points >= item.points then
+      local under = true
+      for k, v in pairs(mine) do
+        if type(v) == "number" and v > (r.stats[k] or 0) then under = false; break end
+      end
+      if under then
+        local a = Sim.row(sim.run, inv, r.id)
+        local d = a.tie and (b.delta == 0 or b.tie) and 0 or a.delta - b.delta
+        if not low or d < low then low = d end
+      end
+    end
+  end
+  return low
 end
 
 -- An unraced item's estimated difference from the best set: the lowest its weight points give it from any raced item
@@ -530,6 +691,12 @@ function Sim.versus(sim, inv, item, target)
   if b and not a then
     local low = anchored(sim, inv, item.points)
     if low then diff = math.min(diff, low - (b.tie and 0 or b.delta)) end
+    local e = sim.estimates and sim.estimates[LIST[inv] or inv]
+    if e then
+      if e.base then diff = e.base + item.points * sim.perPoint - (b.tie and 0 or b.delta) end
+      local top = held(sim, e, inv, item, b)
+      if top and top <= 0 and diff >= top then return { diff = top, estimated = true, capped = true } end
+    end
   end
   -- An item the sim didn't race never reads better than one it did (issue: SimGear's weights moved on from the ones
   -- the run chose its candidates by, and an unraced trinket's estimate sorted above the sim's BiS), nor as good as one

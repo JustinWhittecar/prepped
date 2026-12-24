@@ -1,7 +1,7 @@
 -- Enchants that need Nexus Crystal (item 20725): BiS, but a player can skip them (filters.nexus).
 local T = dofile("test/lib.lua")
 local ns = T.load({}, "vendor/SimGear/Stats.lua", "vendor/SimGear/Score.lua",
-  "vendor/SimGear/Enchants.lua", "vendor/SimGear/EnchantData.lua", "data/Nexus.lua")
+  "vendor/SimGear/Enchants.lua", "data/EnchantData.lua", "data/Nexus.lua")
 
 local function row(spell)
   for _, r in ipairs(ns.EnchantData.rows) do if r.spell == spell then return r end end

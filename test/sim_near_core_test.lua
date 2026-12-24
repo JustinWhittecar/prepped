@@ -1,6 +1,6 @@
 -- Near ties in the addon (prepped-sim's near lists, Sim.near): a filter case's alternative within 0.5% (3 DPS on 600) of its best
--- set takes BiS when you wear its swap, as a tie goes to what you wear. Through tools/smoke.lua's stubs and real
--- SimGear Druid data, Feral cat; the run is made up in prepped-sim's run format, its items the two best
+-- set takes BiS when you wear its swap, as a tie goes to what you wear. Through tools/smoke.lua's stubs and the
+-- real Druid data, Feral cat; the run is made up in prepped-sim's run format, its items the two best
 -- unfiltered items by weights in shoulder, feet and wrist (each slot's first is the sim's best, the second the
 -- near tie's swap).
 local T = dofile("test/lib.lua")
@@ -79,7 +79,7 @@ for _, c in ipairs(ns.Core.pickChoices(SPEC, 3, 15)) do texts[c.id] = c.simText 
 T.eq("pick menu: the swapped-in BiS", texts[swap[3]], "BiS")
 T.eq("pick menu: the best set's item", texts[best[3]], "≈ BiS")
 -- Others read their share of the swapped-in BiS (Sim.cellText), measured from its -1.8.
-T.eq("pick menu: others against the swapped-in item at its -1.8", texts[third[3]], "68%")
+T.eq("pick menu: others against the swapped-in item at its -1.8", texts[third[3]], "70%")
 wear({})
 sim = ns.Core.simFor(SPEC, ns.Core.weightSetFor(SPEC))
 T.eq("swap not worn: no near tie in the sim info", sim.near, nil)

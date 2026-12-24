@@ -1,6 +1,5 @@
 -- tools/sim_export.lua on real class data (#78): every stat on every item has an upstream rule, and the export runs for
--- every spec. The data is what the other tests read: live SimGear, or Prepped's backup with PREPPED_TEST_DATA=backup, so
--- a SimGear release (or a backup rebuilt from it) with a stat simexport_lib doesn't know fails here, not in prepped-sim.
+-- every spec: a tag bump with a stat simexport_lib doesn't know fails here, not in prepped-sim.
 local T = dofile("test/lib.lua")
 local X = dofile("tools/simexport_lib.lua")
 local ns = T.load({}, "SimGearShim.lua", "vendor/SimGear/Classes.lua", "vendor/SimGear/Spec.lua")
@@ -8,7 +7,7 @@ local CLASSES = { "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Sham
 
 -- 1. Every item's stats convert. Counted, so an empty or misread data set can't pass by checking nothing.
 for _, class in ipairs(CLASSES) do
-  local data = T.simgearGlobal(class)[class:upper()]
+  local data = T.itemGlobal(class)[class:upper()]
   local n, bad = 0, {}
   for id, item in pairs(data.items.items) do
     n = n + 1
@@ -21,7 +20,7 @@ for _, class in ipairs(CLASSES) do
   local list = {}
   for stat, id in pairs(bad) do list[#list + 1] = stat .. " (item " .. id .. ")" end
   table.sort(list)
-  T.eq(class .. ": items read (" .. T.DATA .. ")", n > 1000, true)
+  T.eq(class .. ": items read", n > 1000, true)
   T.eq(class .. ": stats without an upstream rule", table.concat(list, ", "), "")
 end
 

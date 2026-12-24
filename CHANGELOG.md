@@ -4,6 +4,77 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.13-beta] - 2026-12-24
+
+### Changed
+
+- **New tank rankings** for Feral Druid, Protection Warrior and Protection Paladin, simmed with the corrected item data.
+- Tanks: an item that beats its BiS now becomes the BiS, and fewer items read "≈ BiS".
+- With PvP items allowed, tanks' best sets can include the Premier gear.
+
+## [0.18.12-beta] - 2026-12-23
+
+### Fixed
+
+- Premier PvP gear only your own faction can get is suggested. Half of it was offered to both sides.
+- Items nobody can get yet, like Band of the Cultist, no longer read "World drop or Auction House" or count as upgrades.
+
+## [0.18.11-beta] - 2026-12-23
+
+### Changed
+
+- **Item data now comes from wowsims/forever.** SimGear Forever is no longer needed.
+- Classic PvP rank gear isn't in the game yet, so it's no longer offered. The Premier sets are.
+- Some items' stats and sources are corrected, so a few BiS picks change, mostly Horde trinkets.
+- Text: sims are measured from real boss kills, not only UBRS.
+
+### Fixed
+
+- Quest rewards only the other faction can get are no longer suggested, like Nature's Cull for Alliance bears.
+
+## [0.18.10-beta] - 2026-12-23
+
+### Added
+
+- **Filters per setup.** On the options' Gear tab, pick an equipment set under **Filters for** and untick **Use the All sets
+  filters** to give it its own Leave out of BiS and Raid loot choices, so one set can count Onyxia's loot while another
+  stays pre-raid.
+
+## [0.18.9-beta] - 2026-12-23
+
+### Changed
+
+- New sim rankings for every spec, from wowsims v1.0.128.
+- Far fewer items beat their own BiS: the sim now tries the items it ranks in the best set, and keeps the ones that win.
+- Tanks: finer comparisons, so fewer items read "≈ BiS".
+- With raid loot ticked, hiding reputation or Darkmoon items now has its own simmed best set.
+
+## [0.18.8-beta] - 2026-12-22
+
+### Changed
+
+- Right-click item menu: items the sim calls a tie show the gap it measured, like "≈ BiS, -0.3%".
+
+## [0.18.7-beta] - 2026-12-22
+
+### Added
+
+- Upgrade arrows in EllesmereUI's bags and bank.
+
+## [0.18.6-beta] - 2026-12-21
+
+### Added
+
+- **Choose your own enchant.** Right-click a slot on the character sheet and open **Enchant**, or right-click an enchant on
+  the to-do list. Your choice becomes the slot's target. Also `/prep pick <slot> enchant <name>`.
+
+## [0.18.5-beta] - 2026-12-21
+
+### Changed
+
+- DPS specs: items the sim didn't rank are estimated from their slot's own ranked items, and never read above a ranked item
+  they don't beat on any stat. BiS picks don't change; the ~% of unranked items does, most of all for casters.
+
 ## [0.18.4-beta] - 2026-12-21
 
 ### Fixed

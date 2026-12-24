@@ -27,6 +27,13 @@ T.eq("a tank has the AoE switch", S.switch(all, "FERAL_BEAR", "DRUID"), "aoe")
 T.eq("tmi cell", S.cellText(-40, false, false, bear, false, 80), "50%")
 T.eq("tmi cell decimal", S.cellText(-0.3, false, false, bear, false, 80), "99.6%")
 T.eq("tmi cell tie", S.cellText(-4.1, true, false, bear, false, 80), "≈ BiS")
+local figures = { metric = "tmi", tmi = 20000 }
+T.eq("menu tie with its gap", S.menuText(-80, true, false, figures, false, 80), "≈ BiS, -0.4%")
+T.eq("menu tie ahead", S.menuText(40, true, false, figures, false, 80), "≈ BiS, +0.2%")
+T.eq("menu tie that rounds to 0", S.menuText(-5, true, false, figures, false, 80), "≈ BiS")
+T.eq("menu tie in HPS", S.menuText(-4.2, true, false, { metric = "hps", hps = 500 }), "≈ BiS, -4.2 HPS")
+T.eq("menu: no tie, the cell's share", S.menuText(-40, false, false, figures, false, 80), "50%")
+T.eq("menu: low threat", S.menuText(nil, false, false, figures, true), "Low threat")
 T.eq("tmi cell estimated", S.cellText(-57, false, true, bear, false, 80), "~29%")
 T.eq("tmi cell without a worth", S.cellText(-40, false, false, bear), "below BiS")
 T.eq("tmi cell above BiS without a worth", S.cellText(5, false, false, bear), "above BiS")
@@ -46,7 +53,7 @@ T.eq("dps enchant text unchanged", S.enchantText(6.2, false, false), "+6.2 DPS")
 -- Provenance: the boss model and the threat floor, in About and the legend's hover.
 T.eq("tank provenance", S.provenance(bear),
   "Rankings: wowsims/forever v1.0.30, run 2026-12-08, Pre-raid, single target vs the UBRS pooled boss model "
-  .. "(UBRS boss kills), ranked by TMI (lower is better) above a 589 TPS threat floor")
+  .. "(real boss kills), ranked by TMI (lower is better) above a 589 TPS threat floor")
 -- A best set under the floor (nothing clears it): said in the provenance.
 local low = setmetatable({ tps = 500 }, { __index = bear })
 T.eq("best set below the floor", S.provenance(low):find("best set below the threat floor (500 TPS)", 1, true) ~= nil, true)
@@ -95,7 +102,7 @@ T.eq("panel: readiness gain stays in weight points", head.gainText, "+5%")
 T.eq("panel: legend", panel.legend, "★ BiS · ⚑ your pick · % of BiS · gain")
 T.eq("panel: legend help", panel.legendHelp,
   "% of BiS: how much of the slot's BiS the worn item is worth, in TMI from the sim with the rest of the best set on, "
-  .. "tanking a boss built from UBRS boss kills, where the BiS counts as its weight points at the sim's TMI per point "
+  .. "tanking a boss built from real boss kills, where the BiS counts as its weight points at the sim's TMI per point "
   .. "(TMI: a measure of the damage spikes a tank takes, net of healing; lower is better). 70% means 30% short: more "
   .. "damage taken. Low threat: a set that can't hold threat over the top DPS in those kills isn't ranked. ≈ BiS: "
   .. "within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat weights. "

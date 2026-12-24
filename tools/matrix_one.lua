@@ -1,6 +1,6 @@
 -- Player matrix child (#101): one player, one fresh process, on tools/smoke.lua's stubs. tools/matrix.sh plans the
 -- combinations and runs this once per line. Who plays is smoke.lua's PREPPED_* knobs (faction, level, known spells,
--- talent group and talents, instance, PREPPED_BACKUP data modes); what happens to them is this file's M_* knobs:
+-- talent group and talents, instance, PREPPED_DATA modes); what happens to them is this file's M_* knobs:
 --   M_CLASS (Druid...)  M_SPEC (auto | talents | <SPEC>: chosen for the active group)
 --   M_GEAR (naked | partial: every other BiS slot | bis | bisfull: BiS, BiS enchants and the planned consumables)
 --   M_FILTERS (none | all: every "Obtainable" filter on)  M_WEIGHTS (custom | custom-anchor0)
@@ -18,7 +18,7 @@ local faction = E("PREPPED_FACTION", "Alliance")
 local level = tonumber(E("PREPPED_LEVEL", "60"))
 local group = tonumber(E("PREPPED_GROUP", "1"))
 local raidMode = E("M_RAID", "0") == "1"
-local dataMode = E("PREPPED_BACKUP", "live")
+local dataMode = E("PREPPED_DATA", "live")
 local tree = E("PREPPED_TALENTS", nil)
 local forced = (specMode ~= "auto" and specMode ~= "talents") and specMode or nil
 local combo = table.concat({ class, faction, "L" .. level, "dw-" .. (E("PREPPED_KNOWN", ""):find("674") and "1" or "0"),
@@ -130,13 +130,13 @@ local function pct(x) return x and string.format("%.1f", x * 100) or "-" end
 local function badNum(x) return x ~= nil and (x ~= x or x == math.huge or x == -math.huge or x < -1e-9 or x > 1 + 1e-9) end
 
 local v, t = check("first")
--- Which data it ran on (test/lib.lua's PREPPED_TEST_DATA, smoke.lua's PREPPED_BACKUP) and how much of it: a run on
+-- Which data it ran on (smoke.lua's PREPPED_DATA) and how much of it: a run on
 -- nothing must not pass as a clean one.
 local nItems = 0
 for _ in pairs(ns.Core.data() and ns.Core.data().items or {}) do nItems = nItems + 1 end
 local fields = { ran = 1, spec = v and tostring(v.spec), badge = v and tostring(v.state.badge),
-  data = E("PREPPED_TEST_DATA", "simgear") .. "/" .. dataMode, items = nItems }
-if dataMode ~= "none" and nItems < 1000 then issue("no-data", "only " .. nItems .. " items loaded") end
+  data = dataMode, items = nItems }
+if dataMode == "live" and nItems < 1000 then issue("no-data", "only " .. nItems .. " items loaded") end
 if not v then finish(fields) os.exit(1) end
 fields.header = t and ("'" .. t.header .. "'") or "?"
 fields.lines = t and #t.lines or -1
@@ -169,9 +169,7 @@ local function wrongSide(id, item)
     if src.type == "vendor" and OWN_QM[src.id] then ownVendor = true end
   end
   if f and REPSIDE[f] and REPSIDE[f] ~= faction and not ownVendor then return "replist:" .. f end
-  local rep = d and d.reps and d.reps[id]
-  local fac = rep and d.factions and d.factions[rep[1]]
-  if fac and fac.side and fac.side ~= faction then return "simgear-rep:" .. tostring(fac.name) end
+  if item and item.side and item.side ~= faction then return "side:" .. item.side end
   for _, src in ipairs(type(item and item.sources) == "table" and item.sources or {}) do
     local z = type(src.zone) == "string" and src.zone:match("^(%a+) PVP Barracks$")
     if z and z ~= faction then return "barracks:" .. z end
@@ -236,7 +234,7 @@ if r then
     if knowsDW and not offWeapon then issue("dw-no-offhand", v.spec .. " knows Dual Wield, off hand BiS " .. tostring(off and off.name) .. " (" .. tostring(offSlot) .. ")") end
   end
   if not knowsDW and offWeapon then issue("offhand-without-dw", tostring(off.name) .. " (" .. offSlot .. ") in the off hand without Dual Wield") end
-elseif level >= 60 and dataMode ~= "none" then
+elseif level >= 60 and dataMode == "live" then
   issue("not-scored", "badge=" .. tostring(v.state.badge) .. " problem=" .. tostring(v.problem))
 end
 if level >= 60 and t and #t.lines == 0 and not (r and r.pct and r.pct >= 0.999) and not (t.header:find("Error") == nil and v.state.inRaid) then
@@ -267,7 +265,7 @@ local function belowMax(stage, vv, tt)
       if (gearMode == "bis" or gearMode == "bisfull") and stage == "geared" and p.owned ~= p.total then
         issue("below60-owned", stage .. " wearing every target but " .. p.owned .. "/" .. p.total)
       end
-    elseif dataMode ~= "none" then issue("below60-tracker", stage .. " no pre-raid plan at " .. level) end
+    elseif dataMode == "live" then issue("below60-tracker", stage .. " no pre-raid plan at " .. level) end
   end
   for inv, b in pairs(vv.slotData and vv.slotData.bis or {}) do
     if type(inv) == "number" and b then
@@ -391,5 +389,5 @@ if gearMode ~= "naked" and v.slotData then
   end
 end
 fields.bisrows = nBis
-if dataMode ~= "none" and nBis == 0 then issue("no-bis", "0 BiS rows") end
+if dataMode == "live" and nBis == 0 then issue("no-bis", "0 BiS rows") end
 finish(fields)

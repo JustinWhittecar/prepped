@@ -40,7 +40,7 @@ if arg[1] == "--class" then
         table.concat(A.flags(item), "; "), table.concat(tags, ", "), table.concat(srcs, " | ") }, "\t"))
     end
   end
-  realPrint("DONE\t" .. n .. "\t" .. dofile("test/lib.lua").DATA)
+  realPrint("DONE\t" .. n .. "\t" .. "wowsims/forever " .. tostring(d and d.upstream))
   os.exit(0)
 end
 
