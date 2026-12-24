@@ -134,7 +134,7 @@ T.eq("unavailable skipped with no filters", bis[2] and bis[2].id, 962)
 
 -- Real data: cat and bear BiS at 60 from the Druid data.
 T.load(ns, "data/ItemFacts.lua", "data/RaidLoot.lua", "Sources.lua")
-local data = assert(ns.Sources.load(T.itemGlobal("Druid"), "DRUID", ns.ItemFacts, ns.RaidLootData))
+local data = assert(ns.Sources.load(T.itemGlobal("Druid"), "DRUID", ns.ItemFacts))
 print("source: Druid data, wowsims/forever " .. tostring(data.upstream))
 for _, spec in ipairs({ "FERAL_CAT", "FERAL_BEAR" }) do
   local real = B.pick({ items = data.items, weightSet = ns.Score.pickSet(data.specs[spec], 60), filters = { pvp = true } })
