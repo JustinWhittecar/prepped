@@ -272,6 +272,26 @@ do
   T.eq("floor: flask alone kept", familyRow(plan({ catalog = { FLASK } }), "flask").item.id, 11)
   T.eq("floor: pick wins", names(plan({ catalog = { GRIZZLY, TINY }, picks = { AttackPower = 9 } }), "buff"), "Elixir of the Grizzly, Tiny elixir")
   T.eq("floor: flask pick wins", familyRow(plan({ catalog = { GRIZZLY, FLASK }, picks = { flask = 11 } }), "flask").item.id, 11)
+  -- A tank's Stamina buffs dwarf its threat buffs, which conflict with nothing: what the catalog lists for tanks is
+  -- planned at any worth above 0 (owner 2026-12-24). A real conflict still goes to the better buff.
+  local BIG = { id = 12, name = "Big elixir", family = "buff", stats = { Strength = 500 }, duration = 1800 }
+  local TANKS = { melee = true, tank = true }
+  local WATER = { id = 13, name = "Firewater", family = "buff", stats = { AttackPower = 2 }, duration = 1800, roles = TANKS }
+  local CHILI = { id = 14, name = "Chili", family = "extra", stats = { AttackPower = 2 }, duration = 1800, roles = TANKS }
+  local STONE = { id = 15, name = "Stone", family = "weapon", stats = { AttackPower = 2 }, duration = 1800, roles = TANKS }
+  local NONE = { id = 16, name = "Worthless", family = "food", stats = { Hp5 = 1 }, duration = 1800, roles = TANKS }
+  local CLASH = { id = 17, name = "Clash", family = "buff", stats = { Strength = 1 }, duration = 1800, roles = TANKS }
+  local function planned(role, also)
+    local out = {}
+    local catalog = ns.Consumables.forSpec({ BIG, TINY, WATER, CHILI, STONE, NONE, CLASH }, { role = role, also = also })
+    for _, r in ipairs(plan({ catalog = catalog }).rows) do out[#out + 1] = r.item.name end
+    table.sort(out)
+    return table.concat(out, ", ")
+  end
+  T.eq("floor: a tank keeps small threat buffs", planned("tank"), "Big elixir, Chili, Firewater, Stone")
+  T.eq("floor: a bear, which also takes a tank's", planned("bear", "tank"), "Big elixir, Chili, Firewater, Stone")
+  T.eq("floor: other roles as before", planned("melee"), "Big elixir")
+  T.eq("floor: the catalog isn't written", WATER.keep, nil)
 end
 
 -- A tie goes to the buff that wastes nothing and lasts longer: a mage scores Elixir of Cunning's Agility
