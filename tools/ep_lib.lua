@@ -6,12 +6,13 @@ local FIELDS = { "ep", "epStdev", "epGear", "epMetric", "epReference", "epUpstre
 local WORTHS = { "setValues", "effects", "worthMetric", "worthGear", "worthUpstream", "worthPerEP", "worthPerThreatEP" }
 
 -- Every Pre-raid run with EP or worth fields in rankings ({ [key][tier][encounter] = run }): { [key] = { [encounter] =
--- fields } }. worths: false leaves the worths out.
+-- fields } }. worths: false leaves the worths out. A healer's, in healing ("hps"), are left out: the addon doesn't read them.
 function L.fields(rankings, worths)
   local out = {}
   for key, d in pairs(rankings or {}) do
     for enc, run in pairs(type(d) == "table" and d.preraid or {}) do
-      if run.ep or (worths ~= false and run.effects) then
+      local healer = run.epMetric == "hps" or run.worthMetric == "hps"
+      if not healer and (run.ep or (worths ~= false and run.effects)) then
         out[key] = out[key] or {}
         out[key][enc] = {}
         for _, f in ipairs(FIELDS) do out[key][enc][f] = run[f] end
