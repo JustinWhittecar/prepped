@@ -88,13 +88,15 @@ elseif class == "Paladin" then
   T.eq("the other specs keep SimGear's", Core.weightSetFor("RETRIBUTION").ep == nil and Core.weightSetFor("HOLY").ep == nil, true)
 end
 
--- The shipped data: every spec whose run has EP scores with it, but the ones EP.KEEP holds back.
+-- The shipped data: every spec whose run has EP scores with it, but the ones EP.KEEP holds back; the same for its worths, and Worth.KEEP.
 local HELD = { ARCANE = true, FIRE = true, RETRIBUTION = true, SHADOW = true }
+local TANKS = { FERAL_BEAR = true, PROTECTION = true } -- Worth.KEEP: tanks score effects, sets and enchants as before
 L.apply(ns.SimRankings, shipped)
 Core.changed(true)
 for _, spec in ipairs(ns.Spec.specsOf(class:upper())) do
   local set, has = Core.weightSetFor(spec), shipped[class:upper() .. "_" .. spec] or shipped[spec]
   T.eq(spec .. ": shipped EP used", set.ep ~= nil, has ~= nil and not HELD[spec])
+  T.eq(spec .. ": shipped worths used", set.measured ~= nil, has ~= nil and not HELD[spec] and not TANKS[spec])
   if HELD[spec] then T.eq(spec .. ": has EP to hold back", has ~= nil, true) end
 end
 T.done()

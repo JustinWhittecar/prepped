@@ -40,6 +40,7 @@ data\VendorSources.lua
 data\Sources.lua
 data\Overrides.lua
 data\UniqueEquipped.lua
+data\wowsims\ItemSets.lua
 data\SimRankings.lua
 data\sim\BALANCE.lua
 data\sim\FERAL_CAT.lua
@@ -80,6 +81,7 @@ HitCaps.lua
 Effects.lua
 Weights.lua
 EP.lua
+Worth.lua
 Readiness.lua
 Consumables.lua
 Bis.lua

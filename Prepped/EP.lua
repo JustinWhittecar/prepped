@@ -61,7 +61,7 @@ local function positive(t, k) return (t[k] or 0) > 0 end
 
 -- ep: Sim.ep's; base: SimGear's weights for the spec ({ [stat] = points }); hit: the spec's hit cap (HitCaps.of) or nil.
 -- Returns { [stat] = points }, every stat of base included (0 where upstream doesn't weigh it), and { hit = "ep" or
--- "simgear" }: whose hit weight it is. nil without EP, or without a shared attack or spell power to scale by.
+-- "simgear": whose hit weight it is, scale = the points one EP is (EP.worth) }. nil without EP, or without a shared attack or spell power to scale by.
 function EP.points(ep, base, hit)
   if not (ep and base) then return nil end
   local w, sd = mixed(ep)
@@ -90,11 +90,50 @@ function EP.points(ep, base, hit)
   -- HitCaps wants hit's worth below the cap, but upstream's preset gear can sit past it, where the EP is what hit is
   -- worth there: 0, or a soft cap's share. When the EP is nearer that share of SimGear's hit weight (measured at 5%,
   -- under every cap) than all of it, SimGear's stays.
-  local info, key = { hit = "ep" }, positive(base, "MeleeHit") and "MeleeHit" or "SpellHit"
+  local info, key = { hit = "ep", scale = scale }, positive(base, "MeleeHit") and "MeleeHit" or "SpellHit"
   if hit and positive(base, key) and out[key] then
     local past = math.min(hit.past and hit.past[1] or 0, ns.HitCaps.MAX_PAST)
     if past < 1 and out[key] < base[key] * (1 + past) / 2 then out[key], info.hit = base[key], "simgear" end
   end
   for stat in pairs(base) do if out[stat] == nil then out[stat] = 0 end end
   return out, info
+end
+
+-- One of a run's worths (x: a value of Sim.worth's, w) in the points EP.points gives: over what one EP is worth in its metric,
+-- a tank's two parts in EP.TANK's mix, times scale (EP.points' info). A part within NOISE standard errors of 0 counts 0, each
+-- on its own: a tank's TMI is far noisier than its threat. nil when the run doesn't say what an EP is worth.
+function EP.worth(x, w, scale)
+  if not w.perEP then return nil end
+  local function part(y, per) return math.abs(y.v) > EP.NOISE * y.se and y.v / per or 0 end
+  if w.metric ~= "tmi" then return part(x, w.perEP) * scale end
+  if not w.perThreatEP then return nil end
+  return (EP.TANK.tmi * part(x, w.perEP) + EP.TANK.threat * part(x.threat, w.perThreatEP)) * scale
+end
+
+-- Upstream's stat -> { Prepped's stat, upstream points in one of it }, from STATS; the shared lines are EP.stats' own.
+local FROM = { PseudoStatMeleeCritPercent = { "MeleeCrit", 1 }, PseudoStatSpellCritPercent = { "SpellCrit", 1 },
+  PseudoStatMeleeHitPercent = { "MeleeHit", 1 }, PseudoStatSpellHitPercent = { "SpellHit", 1 },
+  PseudoStatBlockPercent = { "Block", 1 }, PseudoStatExpertisePercent = { "Expertise", 0.1 }, -- 10 rating to a percent
+  StatArmorNoMods = { "Armor", 1 } }
+for stat, parts in pairs(STATS) do
+  local k, f = next(parts)
+  if next(parts, k) == nil and k:match("^Stat") then FROM[k] = { stat, f } end
+end
+FROM.StatRangedAttackPower, FROM.StatHealingPower = nil, nil
+
+-- Stats by upstream's names (Sim.itemSets) as Prepped lists an item's: a rating line is melee and spell alike, attack power is
+-- ranged attack power too, and equal healing and spell damage are one SpellPower. Stats Prepped doesn't have are left out.
+function EP.stats(up)
+  local out = {}
+  local function add(stat, v) if v ~= 0 then out[stat] = (out[stat] or 0) + v end end
+  for k, v in pairs(up) do if FROM[k] then add(FROM[k][1], v / FROM[k][2]) end end
+  for _, pair in ipairs({ CRIT, HIT }) do
+    for k, per in pairs(pair) do
+      if type(k) == "string" then for i = 1, 2 do add(pair[i], (up[k] or 0) / per) end end
+    end
+  end
+  add("AttackPower", up.StatAttackPower or 0)
+  add("RangedAttackPower", math.max((up.StatRangedAttackPower or 0) - (up.StatAttackPower or 0), 0))
+  if (up.StatHealingPower or 0) ~= (up.StatSpellDamage or 0) then add("HealingPower", up.StatHealingPower or 0) end
+  return out
 end

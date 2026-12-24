@@ -28,6 +28,11 @@ local function report(spec)
   return r.slots[18] and r.slots[18].id, pts
 end
 
+-- The hand-set worths (data/Overrides.lua) first: without the runs' own, which go before them (Worth.lua).
+local EPL = dofile("tools/ep_lib.lua")
+local shipped = EPL.fields(ns.SimRankings)
+EPL.apply(ns.SimRankings, EPL.epOnly(shipped))
+ns.Core.changed(true)
 -- The best totem per spec, and the order of the ones that count.
 local WANT = {
   ELEMENTAL = { 23199, 272433, 228176, 22395 },
@@ -91,4 +96,14 @@ T.eq("Maelstrom: dual-wield dungeon", mael.ENHANCEMENT_DW_DUNGEON, 11)
 T.eq("Maelstrom: worth less dual wielding", report and select(2, report("ENHANCEMENT_DW"))[272432] < select(2, report("ENHANCEMENT"))[272432], true)
 
 arg = { [0] = testName }
+-- With the runs' own worths, as shipped: the best totem stays, and what a run measured counts.
+EPL.apply(ns.SimRankings, shipped)
+ns.Core.changed(true)
+for _, spec in ipairs({ "ELEMENTAL", "ENHANCEMENT" }) do
+  local bis, pts = report(spec)
+  T.eq(spec .. ": the run's worths are used", ns.Core.weightSetFor(spec).measured ~= nil, true)
+  T.eq(spec .. ": BiS relic with them", bis, WANT[spec][1])
+  local v = shipped[spec].single.effects[249398] -- Polished Driftwood Icon: 0 by hand
+  T.eq(spec .. ": Polished Driftwood Icon counts as measured", pts[249398] > 0, v.v > 2 * v.se)
+end
 T.done()

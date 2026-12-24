@@ -4,6 +4,13 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.18-beta] - 2026-12-24
+
+### Changed
+
+- **Set bonuses, trinkets, procs and enchants** are now valued by wowsims for 17 damage specs. Default BiS picks stay the same; AoE setups and "~%" estimates move.
+- Tanks, healers, Retribution, Arcane, Fire, Shadow and Smite keep their current values.
+
 ## [0.18.17-beta] - 2026-12-24
 
 ### Removed

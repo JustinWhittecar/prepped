@@ -102,11 +102,12 @@ function Effects.formDamageValue(row, spec, rule, ws, score)
 end
 
 -- r: Enchants.forSlot's result. Re-values its weapon-damage enchants for the form (formDamageValue) and
--- re-ranks r.list, so SimGear's sims (which swing the weapon's own damage) don't decide them. Returns r.
-function Effects.formEnchants(r, spec, rule, ws, score)
+-- re-ranks r.list, so SimGear's sims (which swing the weapon's own damage) don't decide them. measured: { [enchant ID] =
+-- true } for those the spec's own run valued, which keep that. Returns r.
+function Effects.formEnchants(r, spec, rule, ws, score, measured)
   if not (rule and rule[spec]) then return r end
   for _, e in ipairs(r.list) do
-    local v = Effects.formDamageValue(e.row, spec, rule, ws, score)
+    local v = not (measured and measured[e.row.enchant]) and Effects.formDamageValue(e.row, spec, rule, ws, score)
     if v then e.value, e.worth, e.sim, e.se, e.seWorth = v, v, "form", nil, nil end
   end
   local kept = {}

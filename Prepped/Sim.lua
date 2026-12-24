@@ -241,7 +241,7 @@ function Sim.ep(run)
 end
 
 -- A run's set bonus and item effect worths (prepped-sim's setValues and effects, prepped#271 Phase 4): what stats can't
--- state, to replace SimGear's setBonusSims and effects and data/Overrides.lua's. Data only: nothing uses them yet.
+-- state, in place of SimGear's setBonusSims and effects (Worth.lua turns them into points).
 -- { sets = { [set ID] = { [pieces] = value } } (a bonus on its own, on top of the set's smaller ones), effects =
 -- { [item ID] = value } (beyond the item's plain stats), metric = "dps" or "tmi", gear, upstream, perEP = what one
 -- Sim.ep point is worth in metric (nil: unknown; v / perEP is in points), perThreatEP = the same for a tank's threat },
@@ -292,7 +292,7 @@ function Sim.worth(run)
 end
 
 -- Upstream's item sets (data/wowsims/ItemSets.lua, written by prepped-sim's cmd/sets; prepped#271 Phase 4), to replace
--- SimGear's. Data only: nothing uses them yet, and the .toc doesn't load the file. data: ns.ItemSets.
+-- SimGear's where a spec's run measured set bonuses (Worth.sets). data: ns.ItemSets.
 -- { upstream = the tag, sets = { [set ID] = { name, items = { item IDs }, bonuses = { { n = pieces, stats = { [upstream
 -- stat name] = amount }, effect = true when only a sim can value it (Sim.worth) }, ... } } } }, as copies; a bonus with
 -- no stats and no effect is one upstream models nothing for. nil for no data, or any of it not in that shape.
