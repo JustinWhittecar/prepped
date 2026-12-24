@@ -147,7 +147,7 @@ Sim.METRICS = {
     legendHelp = "% of BiS: how much of the slot's BiS the worn item is worth, in DPS from the sim with the rest of the "
       .. "best set equipped, where the BiS counts as its weight points at the sim's DPS per point; the slot's details "
       .. "give the DPS difference. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, "
-      .. "estimated from SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
+      .. "estimated from stat weights. Readiness gain (green) is in weight points, as Prep % is.",
   },
   hps = {
     unit = "HPS", field = "hps", relative = false, legend = "% of BiS",
@@ -156,7 +156,7 @@ Sim.METRICS = {
       .. "points at the sim's HPS per point; the slot's details give the HPS difference. The sim heals the demand "
       .. "measured from real boss kills: a model of healing against measured demand, not a full healing sim. Sets that "
       .. "last the fight on mana and heal the whole demand rank by how much more they could heal. ≈ BiS: within the "
-      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from SimGear's weights. Readiness "
+      .. "sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from stat weights. Readiness "
       .. "gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       return tostring(run.encounter) .. " vs " .. tostring(run.demand) .. ". Model: healing against measured demand, "
@@ -172,7 +172,7 @@ Sim.METRICS = {
       .. "TMI per point (TMI: a measure of the damage spikes a tank takes, net of healing; lower is better). 70% means "
       .. "30% short: more damage taken. Low threat: a set that can't hold threat over the top DPS in those kills isn't "
       .. "ranked. ≈ BiS: within the sim's noise of the best item. ~N%: an item the sim didn't rank, estimated from "
-      .. "SimGear's weights. Readiness gain (green) is in weight points, as Prep % is.",
+      .. "stat weights. Readiness gain (green) is in weight points, as Prep % is.",
     provenance = function(run)
       local s = tostring(run.encounter) .. " vs the " .. tostring(run.boss) .. " boss model (real boss kills), ranked by "
         .. "TMI (lower is better) above a " .. whole(run.floor or 0) .. " TPS threat floor"

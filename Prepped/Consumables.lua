@@ -74,6 +74,11 @@ end
 -- The hand an entry's `hand` (Rogue poisons: Instant on the main hand, Deadly on the off hand) prefers on a tie.
 local HAND = { weapon = "main", offweapon = "off" }
 
+-- Whether an entry's points clear the floor. A tank's own consumables (`keep`, forSpec) need only be worth something.
+local function worthPlanning(e, pts, opts)
+  return pts >= (opts.floor or 0) or (e.keep == true and pts > 0)
+end
+
 -- The best entry of a single family, or the player's pick ("none" = nothing). The off hand follows the weapon
 -- pick when the picked item fits it. An `always` entry (a poison no sim weighs yet) is planned under the floor.
 local function single(family, opts)
@@ -98,7 +103,7 @@ local function single(family, opts)
         elseif owned ~= bestOwned then better = owned
         else better = ns.Rank.lowerID(e.id, target.id) end
       end
-      if not excluded(e, opts) and (pts >= (opts.floor or 0) or e.always) and better then
+      if not excluded(e, opts) and (worthPlanning(e, pts, opts) or e.always) and better then
         target, best, bestOwned = e, pts, owned
       end
     end
@@ -189,7 +194,7 @@ local function bestBuffs(opts)
   for _, e in ipairs(buffPool(opts)) do
     if not forced[e.id] and not excluded(e, opts) then
       local pts, keys = opts.score(e.stats), keysOf(e, opts)
-      if pts > 0 and pts >= (opts.floor or 0) and not overlaps(keys, used) then cands[#cands + 1] = { e = e, pts = pts, keys = keys } end
+      if pts > 0 and worthPlanning(e, pts, opts) and not overlaps(keys, used) then cands[#cands + 1] = { e = e, pts = pts, keys = keys } end
     end
   end
   -- Best first; on an exact tie what the player owns comes first, then the longer-lasting one (fewer a
@@ -351,6 +356,17 @@ function Consumables.forSpec(catalog, opts)
     end
   end
   for _, c in ipairs(offs) do out[#out + 1] = c end
+  -- A tank's Stamina buffs dwarf its threat buffs, so the floor would drop Firewater, chili and stones that conflict
+  -- with nothing: what the catalog lists for tanks is kept (owner 2026-12-24).
+  if role == "tank" or also == "tank" then
+    for i, e in ipairs(out) do
+      if e.roles and e.roles.tank and e.family ~= "potion" then
+        local c = copyOf(e)
+        c.keep = true
+        out[i] = c
+      end
+    end
+  end
   return out
 end
 
@@ -362,7 +378,8 @@ end
 -- Returns { rows = { slot, item, have, need, points, max, unknown?, pool?, label? }, have, bis, classBuffs (the class buffs planned) }. pool: the item IDs
 -- a pooled row counts (Dark and Demonic Runes), first is row.item; label: the pool's name (poolLabel).
 -- A buff, flask, food or weapon buff worth under FLOOR of the spec's best buff isn't planned: that is noise
--- in the weights (Fury's 0.001 Stamina put Flask of the Titans on it), not a reason to buy it. Picks still win.
+-- in the weights (Fury's 0.001 Stamina put Flask of the Titans on it), not a reason to buy it. Picks still win, and
+-- a tank's own consumables are exempt (forSpec's `keep`).
 Consumables.FLOOR = 0.05
 
 function Consumables.plan(opts)
