@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.20-beta] - 2026-12-25
+
+### Changed
+
+- **Feral bear:** hit now counts in the gear rankings, for bosses where a missed taunt kills someone. Each 1% hit is worth about 1% less damage taken, until taunts can't miss.
+
 ## [0.18.19-beta] - 2026-12-24
 
 ### Removed
