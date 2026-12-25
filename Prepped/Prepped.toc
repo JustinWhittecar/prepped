@@ -78,6 +78,7 @@ RaidLoot.lua
 TradeIns.lua
 Rank.lua
 HitCaps.lua
+TauntHit.lua
 Effects.lua
 Weights.lua
 EP.lua
