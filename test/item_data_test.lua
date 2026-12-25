@@ -3,7 +3,7 @@
 local T = dofile("test/lib.lua")
 
 -- Items per class at v1.0.111. A tag bump may move these a little; a class outside 95%-115% of its count fails, so look
--- at what upstream added or removed (tools/build_items.py --report) before changing a number here.
+-- at what upstream added or removed (git diff after a --write) before changing a number here.
 local COUNT = { Druid = 3648, Hunter = 4470, Mage = 2510, Paladin = 5297, Priest = 2546, Rogue = 3475, Shaman = 4693,
   Warlock = 2517, Warrior = 5672 }
 local SLOTS = {}
@@ -116,6 +116,9 @@ local function refuses(name, args, message)
   T.eq(name .. ": says so", out:find(message, 1, true) ~= nil or out, true)
   T.eq(name .. ": writes nothing", (select(2, run("ls -d " .. tmp .. "/Prepped*"))):find("PreppedData_Druid", 1, true), nil)
 end
+refuses("no db.json", tmp .. "/nope.json --tag v1.0.111", "db.json not found: " .. tmp .. "/nope.json")
+write(tmp .. "/blank.json", "")
+refuses("an empty db.json", tmp .. "/blank.json --tag v1.0.111", "db.json unreadable")
 write(tmp .. "/noitems.json", '{"enchants": [' .. enchant .. "]}")
 refuses("db.json without items", tmp .. "/noitems.json --tag v1.0.111", "db.json has no items rows")
 write(tmp .. "/noenchants.json", db(item:format(1, "Test Hat", 1, 1, "")))
@@ -132,7 +135,7 @@ T.eq("--allow-count: the count check lets it by", allowed:find("more than 5% few
 T.eq("--allow-count: the other checks still run", allowed:find("LATER_ENCHANTS", 1, true) ~= nil or allowed, true)
 refuses("no tag", tmp .. "/small.json", "--write needs --tag")
 
--- One item per source kind, through --lua-out (the same item writer).
+-- One item per source kind, through --print (the same item writer).
 write(tmp .. "/kinds.json", db(table.concat({
   item:format(1, "Raid Hat", 1, 1, '{"drop": {"npcId": 1, "zoneId": 1, "difficulty": 2}}'),
   item:format(2, "Trash Hat", 1, 1, '{"drop": {"otherName": "Trash", "zoneId": 1, "difficulty": 1}}'),
@@ -143,11 +146,10 @@ write(tmp .. "/kinds.json", db(table.concat({
   item:format(7, "Premier Hat", 1, 1, '{"pvp": {"rankGear": true, "faction": 2}}'),
   item:format(8, "Premier Sergeant's Cloak", 4, 1, '{"pvp": {"rankGear": true, "faction": 1}}'),
 }, ","), enchant))
-run("mkdir " .. tmp .. "/lua")
-local rc, out = run(PY .. " --report " .. tmp .. "/kinds.json --class Druid --lua-out " .. tmp .. "/lua")
+local rc, out = run("{ " .. PY .. " --print " .. tmp .. "/kinds.json --class Druid >" .. tmp .. "/Druid.lua; }")
 if rc ~= 0 then print(out) end
 local env = {}
-setfenv(assert(loadfile(tmp .. "/lua/Druid.lua")), env)()
+setfenv(assert(loadfile(tmp .. "/Druid.lua")), env)()
 local items = env.PreppedDbItems
 local function src(id, i) return items[id].sources[i or 1] or {} end
 T.eq("raid drop: instance raid", src(1).instance, "raid")

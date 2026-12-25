@@ -316,10 +316,9 @@ maintainers and aren't in the in-game help:
    edit either file by hand.
 4. Run `./run_tests.sh` and commit.
 
-Other tools: `tools/build_lists.py` regenerates `data/Lists.lua` from cMaNGOS,
+Other tools: `tools/build_lists.py` regenerates `data/Lists.lua` from cMaNGOS and `tools/crafted-reagents.txt`,
 `tools/build_unique.py` regenerates `data/UniqueEquipped.lua` (unique-equipped groups) from wowsims/forever's item
 database,
 `tools/smoke.lua` loads the whole addon against stubbed WoW API calls, `tools/matrix.sh` plays every
 class and spec through those stubs (Alliance and Horde, dual-wielders, talent group 2, data that won't
-load; CI runs it, and `tools/matrix-expected.tsv` lists the known bugs it still finds), and
-`tools/simgear_crafted.lua` lists the last SimGear snapshot's crafted items, for `build_lists.py`.
+load; CI runs it, and `tools/matrix-expected.tsv` lists the known bugs it still finds).
