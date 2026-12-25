@@ -33,15 +33,14 @@ T.eq("source text", A.sourceText({ type = "boss", origin = "cmangos", name = "Ba
   "boss Baron Rivendare (Stratholme) 11.1% [cmangos]")
 T.eq("Prepped source text", A.sourceText({ kind = "reputation", text = "Timbermaw Hold, Exalted" }), "reputation: Timbermaw Hold, Exalted")
 
--- The runs (#100): every class on both sides, knowing Dual Wield where the class trains it; Enhancement once more with it.
+-- The runs (#100): every class on both sides, knowing Dual Wield where the class trains it.
 local seen = {}
-for _, p in ipairs(A.passes()) do seen[p.class .. " " .. p.faction .. (p.only and (" " .. p.only .. " " .. p.label) or "")] = p.known end
+for _, p in ipairs(A.passes()) do seen[p.class .. " " .. p.faction] = p.known end
 for _, side in ipairs({ "Alliance", "Horde" }) do
   for _, class in ipairs({ "Hunter", "Rogue", "Warrior" }) do
     T.eq(class .. ", " .. side .. ": knows Dual Wield", (seen[class .. " " .. side] or ""):match("^674") ~= nil, true)
   end
   T.eq("Shaman, " .. side .. ": two-handed", seen["Shaman " .. side], "")
-  T.eq("Enhancement, " .. side .. ": dual wield too", seen["Shaman " .. side .. " ENHANCEMENT ENHANCEMENT dual wield"], "674")
   T.eq("Druid, " .. side, seen["Druid " .. side], "")
 end
 local horde = A.passes("Horde")
@@ -82,7 +81,6 @@ end
 local all = audit("--all --faction Horde")
 T.eq("the audit runs", all:find("exit 0%s*$") ~= nil, true)
 T.eq("Protection named by class", all:find("WARRIOR PROTECTION", 1, true) ~= nil and all:find("PALADIN PROTECTION", 1, true) ~= nil, true)
-T.eq("Enhancement dual wield audited", all:find("SHAMAN ENHANCEMENT dual wield", 1, true) ~= nil, true)
 T.eq("an unknown side fails", audit("--faction Hrode"):find("exit 0%s*$"), nil)
 T.eq("an unknown option fails", audit("--al"):find("exit 0%s*$"), nil)
 local broken = io.popen("PREPPED_DATA=none luajit tools/bis_audit.lua 2>&1; echo exit $?")

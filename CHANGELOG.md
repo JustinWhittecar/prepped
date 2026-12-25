@@ -4,6 +4,12 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
+## [0.18.19-beta] - 2026-12-24
+
+### Removed
+
+- **Enhancement Shaman:** dual wield is no longer supported, because the sims have no dual-wield build. Prepped treats every Enhancement Shaman as two-handed.
+
 ## [0.18.18-beta] - 2026-12-24
 
 ### Changed

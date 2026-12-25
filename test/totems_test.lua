@@ -42,8 +42,6 @@ local WANT = {
   ENHANCEMENT = { 272432, 23199, 22395, 228176 },
   -- Issue #32: in a dungeon pack Totem of the Maelstrom measured below Totem of Rage (data/Overrides.lua).
   ENHANCEMENT_DUNGEON = { 22395, 272432, 23199, 228176 },
-  ENHANCEMENT_DW = { 272432, 22395, 23199, 228176 },
-  ENHANCEMENT_DW_DUNGEON = { 22395, 272432, 23199, 228176 },
   RESTORATION = { 249398, 272431 },
 }
 -- Totem of Urgency takes a raid reagent (274030, Malleable Essence of Nature), as the epic Enchanting idols do, so
@@ -52,8 +50,7 @@ local excluded = ns.Core.unavailableItems()
 T.eq("Totem of Urgency excluded as a raid reagent", excluded[279249], true)
 -- Issue #31: one rule for the reagent. No Shaman spec's BiS is crafted from it (Spiritcaller Boots were Elemental's).
 local raidCrafts = ns.Sources.needsReagent(ns.Core.data().items, ns.RaidReagents)
-for _, spec in ipairs({ "ELEMENTAL", "ELEMENTAL_DUNGEON", "ENHANCEMENT", "ENHANCEMENT_DUNGEON", "ENHANCEMENT_DW",
-  "ENHANCEMENT_DW_DUNGEON", "RESTORATION" }) do
+for _, spec in ipairs({ "ELEMENTAL", "ELEMENTAL_DUNGEON", "ENHANCEMENT", "ENHANCEMENT_DUNGEON", "RESTORATION" }) do
   local bad = {}
   for slot, b in pairs(ns.Core.bisReport(spec).slots) do if raidCrafts[b.id] then bad[#bad + 1] = slot .. ":" .. b.name end end
   T.eq(spec .. ": no BiS needs a raid reagent", table.concat(bad, ", "), "")
@@ -87,13 +84,10 @@ for _, c in ipairs(ns.Core.pickChoices("ENHANCEMENT", 18, 20) or {}) do if c.id 
 T.eq("pick menu names it Totem of the Maelstrom", pickName, "Totem of the Maelstrom")
 
 -- Issue #32: Totem of the Maelstrom is valued per Enhancement variant, from a wowsims run of each (attack power
--- equivalents in data/Overrides.lua). A dual wielder's faster main hand gets fewer procs per Lightning Bolt.
+-- equivalents in data/Overrides.lua).
 local mael = ns.EffectOverrides[272432].ap
 T.eq("Maelstrom: two-hander", mael.ENHANCEMENT, 33)
-T.eq("Maelstrom: dual wield", mael.ENHANCEMENT_DW, 29)
 T.eq("Maelstrom: dungeon", mael.ENHANCEMENT_DUNGEON, 12)
-T.eq("Maelstrom: dual-wield dungeon", mael.ENHANCEMENT_DW_DUNGEON, 11)
-T.eq("Maelstrom: worth less dual wielding", report and select(2, report("ENHANCEMENT_DW"))[272432] < select(2, report("ENHANCEMENT"))[272432], true)
 
 arg = { [0] = testName }
 -- With the runs' own worths, as shipped: the best totem stays, and what a run measured counts.

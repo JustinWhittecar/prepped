@@ -47,18 +47,17 @@ local PHYSICAL = { melee = true, tank = true, ranged = true }
 local MELEE = { melee = true, tank = true }  -- melee attack power only (Firewater's tooltip says so)
 local TANK = { tank = true }                 -- armor and health: what only a tank (bear too) is simmed for
 -- Hybrid specs by class and spec (Consumables.forSpec's `specs`). SimGear's own weights, AP = 1: Prot Paladin
--- SpellPower 4.86, HolyPower 4.63; Ret 2.52, 2.31; Enhancement SpellPower 1.03, dual wield 1.14 (issue #91).
+-- SpellPower 4.86, HolyPower 4.63; Ret 2.52, 2.31; Enhancement SpellPower 1.03 (issue #91).
 -- What the owner chose on PR #114 for the open questions there: Ret's flask, food and oil, mana potions and runes for
 -- Ret and Enhancement too, and Flask of Distilled Wisdom for Marksmanship (Intellect 1.6 per AP).
 local RET = { PALADIN_RETRIBUTION = true }
 local PALADIN_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true }
-local HYBRID_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true,
-  SHAMAN_ENHANCEMENT_DW = true }
+local HYBRID_SPELL = { PALADIN_PROTECTION = true, PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true }
 local HYBRID_MANA = HYBRID_SPELL -- mana potions and runes
 local MM = { HUNTER_MARKSMANSHIP = true }
 -- Per-pull shares for the hybrids that drink mana: Ret and Enhancement split the cooldown as a cat does (mana 0.35,
 -- Frenzy 0.2), Prot Paladin gives mana what its tank potions leave (0.3); a rune about every other pull for all.
-local MELEE_MANA = { PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true, SHAMAN_ENHANCEMENT_DW = true }
+local MELEE_MANA = { PALADIN_RETRIBUTION = true, SHAMAN_ENHANCEMENT = true }
 local function shares(t, specs, v)
   for k in pairs(specs) do t[k] = v end
   return t
@@ -201,7 +200,7 @@ ns.ConsumableRoles = {
   HOLY = "healer", PROTECTION = "tank", RETRIBUTION = "melee",
   DISCIPLINE = "healer", SHADOW = "caster", SMITE = "caster",
   ASSASSINATION = "melee", COMBAT = "melee", SUBTLETY = "melee",
-  ELEMENTAL = "caster", ENHANCEMENT = "melee", ENHANCEMENT_DW = "melee",
+  ELEMENTAL = "caster", ENHANCEMENT = "melee",
   AFFLICTION = "caster", DEMONOLOGY = "caster", DESTRUCTION = "caster",
   ARMS = "melee", FURY = "melee",
 }
@@ -212,7 +211,7 @@ ns.ConsumableStatAs = { ELEMENTAL = { NaturePower = "SpellPower" } }
 -- planned for either hand: Enhancement's Windfury Weapon (prepped-sim's Enhancement profile uses it). A shaman imbue
 -- replaces a stone in Classic; on Forever that's not checked in game yet, so this keeps the plan from asking for
 -- stones the imbue would wipe.
-ns.ConsumableNoWeapon = { ENHANCEMENT = "Windfury Weapon", ENHANCEMENT_DW = "Windfury Weapon" }
+ns.ConsumableNoWeapon = { ENHANCEMENT = "Windfury Weapon" }
 -- A role that takes another role's items as well.
 ns.ConsumableRoleAlso = { feral = "melee", bear = "tank" }
 -- A weapon's edge by item subclass: sharpening stones go on sharp weapons, weightstones on blunt ones.

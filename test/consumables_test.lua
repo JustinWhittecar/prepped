@@ -527,7 +527,7 @@ do
   for _, name in ipairs({ "Flask of Supreme Power", "Lobster Stew", "Wizard Oil" }) do
     T.eq("ret: " .. name, get("RETRIBUTION", "PALADIN", name) ~= nil, true)
   end
-  for _, sc in ipairs({ { "RETRIBUTION", "PALADIN" }, { "ENHANCEMENT", "SHAMAN" }, { "ENHANCEMENT_DW", "SHAMAN" } }) do
+  for _, sc in ipairs({ { "RETRIBUTION", "PALADIN" }, { "ENHANCEMENT", "SHAMAN" } }) do
     local tag = sc[1] .. ": "
     T.eq(tag .. "mana share", (get(sc[1], sc[2], "Major Mana Potion") or {}).perPull, 0.35)
     T.eq(tag .. "Demonic Rune share", (get(sc[1], sc[2], "Demonic Rune") or {}).perPull, 0.5)
@@ -553,7 +553,6 @@ do
   T.eq("ret: Greater Arcane Elixir", get("RETRIBUTION", "PALADIN", "Greater Arcane Elixir") ~= nil, true)
   T.eq("ret: Elixir of Holy Power", get("RETRIBUTION", "PALADIN", "Elixir of Holy Power") ~= nil, true)
   T.eq("enhancement: Greater Arcane Elixir", get("ENHANCEMENT", "SHAMAN", "Greater Arcane Elixir") ~= nil, true)
-  T.eq("enhancement dw: Greater Arcane Elixir", get("ENHANCEMENT_DW", "SHAMAN", "Greater Arcane Elixir") ~= nil, true)
   T.eq("fury: no Greater Arcane Elixir", get("FURY", "WARRIOR", "Greater Arcane Elixir"), nil)
   T.eq("holy paladin: no Greater Arcane Elixir", get("HOLY", "PALADIN", "Greater Arcane Elixir"), nil)
   -- Without the spec, forSpec keeps to the role (the catalog's other callers).
@@ -732,7 +731,6 @@ do
     T.eq("real: " .. spec .. " poisons", weaponIDs(spec, "ROGUE"), "8928,8985")
   end
   T.eq("real: Enhancement none", weaponIDs("ENHANCEMENT", "SHAMAN"), "")
-  T.eq("real: Enhancement DW none", weaponIDs("ENHANCEMENT_DW", "SHAMAN"), "")
   T.eq("real: Fury stones", weaponIDs("FURY", "WARRIOR"), "12404,12643")
   T.eq("real: Retribution stones", weaponIDs("RETRIBUTION", "PALADIN"), "12404,12643")
 end

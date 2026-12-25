@@ -222,17 +222,18 @@ if r then
   scanBis("first", v.slotData and v.slotData.bis)
   scanTodos("first", r)
   -- A dual-wielder (Dual Wield known, a one-hander in the main hand) holds a weapon in the off hand; without Dual
-  -- Wield it can't. Rogues, Fury and Enhancement are the specs built around it.
+  -- Wield it can't. Rogues and Fury are the specs built around it; Enhancement stays two-handed.
   local bis = v.slotData and v.slotData.bis or {}
   local main, off = bis[16] and bis[16].item, bis[17] and bis[17].item
   local offSlot = off and off.slot
   local offWeapon = offSlot == "INVTYPE_WEAPON" or offSlot == "INVTYPE_WEAPONOFFHAND"
-  local DW_SPECS = { ASSASSINATION = true, COMBAT = true, SUBTLETY = true, FURY = true, ENHANCEMENT = true }
+  local DW_SPECS = { ASSASSINATION = true, COMBAT = true, SUBTLETY = true, FURY = true }
   local knowsDW = E("PREPPED_KNOWN", ""):find("674") ~= nil
   fields.offhand = offSlot or "none"
   if level >= 60 and v.spec and DW_SPECS[v.spec] and main and main.slot ~= "INVTYPE_2HWEAPON" then
     if knowsDW and not offWeapon then issue("dw-no-offhand", v.spec .. " knows Dual Wield, off hand BiS " .. tostring(off and off.name) .. " (" .. tostring(offSlot) .. ")") end
   end
+  if v.spec == "ENHANCEMENT" and offWeapon then issue("enhancement-offhand", tostring(off.name) .. " in the off hand") end
   if not knowsDW and offWeapon then issue("offhand-without-dw", tostring(off.name) .. " (" .. offSlot .. ") in the off hand without Dual Wield") end
 elseif level >= 60 and dataMode == "live" then
   issue("not-scored", "badge=" .. tostring(v.state.badge) .. " problem=" .. tostring(v.problem))
