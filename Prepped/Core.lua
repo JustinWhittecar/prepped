@@ -451,14 +451,6 @@ function Core.setSpec(spec, group)
   Core.changed()
 end
 
--- The weight-set key: a Shaman that can dual-wield scores Enhancement on the dual-wield sim.
-local function setKey(spec, token)
-  local c = ns.Classes.get(token)
-  local dw = c and c.dualWieldSets and c.dualWieldSets[spec]
-  if dw and knows(674) then return dw end
-  return spec
-end
-
 -- The level-60 weight set for a spec: wowsims' weights (EP.lua) or SimGear's, with SimGear's simmed item effects
 -- layered on without writing into SimGear's tables (a proxy whose `effects` merges both). choice and pkey: the weight
 -- choice and the profile key (Core.profile) to score for, by default the spec's profile now. The set
@@ -468,7 +460,7 @@ local function weightSet(spec, choice, pkey)
   local d = Core.data()
   if not d then return nil end
   local token = classToken()
-  local key = setKey(spec, token)
+  local key = spec
   if not (choice and pkey) then
     local p = Core.profileFor(spec)
     choice, pkey = choice or p.choice, pkey or p.key

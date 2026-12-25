@@ -45,15 +45,13 @@ function A.flags(item)
 end
 
 -- The runs an audit makes: { class, faction, known (smoke.lua's PREPPED_KNOWN) }, both sides or one. Warriors, Rogues and
--- Hunters train Dual Wield (674), and an Assassination rogue knows Mutilate (1329: daggers only). A Shaman has Dual Wield
--- from talents alone, so Enhancement is run again with it: only (the spec that run is for) and label (its name there).
+-- Hunters train Dual Wield (674), and an Assassination rogue knows Mutilate (1329: daggers only).
 local CLASSES = { "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior" }
 local KNOWN = { Hunter = "674", Rogue = "674,1329", Warrior = "674" }
 function A.passes(faction)
   local out = {}
   for _, side in ipairs(faction and { faction } or { "Alliance", "Horde" }) do
     for _, class in ipairs(CLASSES) do out[#out + 1] = { class = class, faction = side, known = KNOWN[class] or "" } end
-    out[#out + 1] = { class = "Shaman", faction = side, known = "674", only = "ENHANCEMENT", label = "ENHANCEMENT dual wield" }
   end
   return out
 end

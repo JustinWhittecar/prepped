@@ -64,7 +64,7 @@ for line in "${SPECS[@]}"; do
     done
   done
 done
-# Shaman dual-wield Enhancement (talent): with and without Dual Wield known.
+# A Shaman who knows Dual Wield (talent): Enhancement stays two-handed.
 for fac in Alliance Horde; do
   for g in naked bisfull; do add "M_CLASS=Shaman PREPPED_FACTION=$fac PREPPED_KNOWN=674 M_SPEC=ENHANCEMENT M_GEAR=$g"; done
 done

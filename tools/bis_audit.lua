@@ -67,15 +67,13 @@ for _, pass in ipairs(passes) do
       line:match("^(%d+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
     if id then
       got = got + 1
-      if not pass.only or pass.only == spec then
-        local it = items[id]
-        if not it then
-          it = { id = id, name = name, slot = slot, flags = flags, tags = tags, srcs = srcs, who = {} }
-          items[id] = it
-          order[#order + 1] = it
-        end
-        A.addPick(it.who, token, pass.label or spec, pass.faction)
+      local it = items[id]
+      if not it then
+        it = { id = id, name = name, slot = slot, flags = flags, tags = tags, srcs = srcs, who = {} }
+        items[id] = it
+        order[#order + 1] = it
       end
+      A.addPick(it.who, token, spec, pass.faction)
     else
       local n, data = line:match("^DONE\t(%d+)\t(.*)$")
       if n then done, source = tonumber(n), data end

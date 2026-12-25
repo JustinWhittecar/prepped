@@ -42,30 +42,21 @@ Classes.PALADIN = {
 }
 
 -- Tree order (Elemental, Enhancement, Restoration) is the Classic layout; confirm in game with
--- /sgf spec on a Shaman. Dual Wield: the client gives Shamans the skill (SkillRaceClassInfo 2455) but
--- never learns it for them automatically (SkillLineAbility 48686, AcquireMethod 3), as with TBC's
--- Enhancement talent; a low-level Shaman can't dual-wield (in game 2026-10-19). So Enhancement gets
--- off-hand weapons only once the client says Dual Wield (674) is known: no dualWieldFrom, so a previewed
--- level never assumes it. The engine's Lv60 Enhancement sim dual-wields.
+-- /sgf spec on a Shaman. Changed by Prepped (owner 2026-12-22): Enhancement is two-handed, Dual Wield known or not, as
+-- wowsims/forever, the only sim behind it, dropped its dual-wield build (2026-10-02).
 Classes.SHAMAN = {
 	name = "Shaman",
 	trees = { "ELEMENTAL", "ENHANCEMENT", "RESTORATION" },
 	classicArt = { ELEMENTAL = "ShamanElementalCombat", ENHANCEMENT = "ShamanEnhancement", RESTORATION = "ShamanRestoration" },
-	short ={ ELEMENTAL = "Ele", ELEMENTAL_DUNGEON = "Ele dungeon", ENHANCEMENT = "Enh", ENHANCEMENT_DW = "Enh DW", ENHANCEMENT_DUNGEON = "Enh dungeon", ENHANCEMENT_DW_DUNGEON = "Enh DW dungeon", RESTORATION = "Resto" },
-	long = { ELEMENTAL = "Elemental", ELEMENTAL_DUNGEON = "Elemental (dungeon)", ENHANCEMENT = "Enhancement", ENHANCEMENT_DW = "Enhancement (dual-wield)", ENHANCEMENT_DUNGEON = "Enhancement (dungeon)", ENHANCEMENT_DW_DUNGEON = "Enhancement (dual-wield, dungeon)", RESTORATION = "Restoration" },
+	short ={ ELEMENTAL = "Ele", ELEMENTAL_DUNGEON = "Ele dungeon", ENHANCEMENT = "Enh", ENHANCEMENT_DUNGEON = "Enh dungeon", RESTORATION = "Resto" },
+	long = { ELEMENTAL = "Elemental", ELEMENTAL_DUNGEON = "Elemental (dungeon)", ENHANCEMENT = "Enhancement", ENHANCEMENT_DUNGEON = "Enhancement (dungeon)", RESTORATION = "Restoration" },
 	aliases = {
 		ele = "ELEMENTAL", elemental = "ELEMENTAL",
 		enh = "ENHANCEMENT", enhance = "ENHANCEMENT", enhancement = "ENHANCEMENT",
 		resto = "RESTORATION", restoration = "RESTORATION",
 	},
 	gearRules = {},
-	dualWield = { ENHANCEMENT = true },
-	-- Weight sets for a spec once you can dual-wield (Gear setsFor); the spec's own sets hold a two-hander.
-	dualWieldSets = { ENHANCEMENT = "ENHANCEMENT_DW" },
-	-- Shown in the Guide's "about" lines for the spec.
-	simNotes = {
-		ENHANCEMENT = ns.N("The level 60 sim holds a two-hander (The Unstoppable Force, Windfury). Shamans don't learn Dual Wield from the trainer: once yours can dual-wield, SimGear switches to a dual-wield sim (Windfury on both hands)."),
-	},
+	dualWield = {},
 	equip = { weapons = { 0, 1, 4, 5, 10, 13, 15 }, armor = { 0, 1, 2, 3, 6, 9 } },
 	-- Two-handed axes and maces come from a weapon master although their skill rows carry a flag no other weapon row
 	-- has (phase 122, in game 2026-11-16): Orgrimmar's Hanashi and Sayoc offer Two-Handed Axes to a level 1 Shaman,
@@ -413,7 +404,7 @@ end
 -- counts only plate, so the two would disagree. Feral Cat keeps it: both count leather only.
 local OWN_ARMOR_SPECS = {
 	PALADIN = { PROTECTION = true },
-	SHAMAN = { ENHANCEMENT = true, ENHANCEMENT_DW = true },
+	SHAMAN = { ENHANCEMENT = true },
 	WARRIOR = true, ROGUE = true, HUNTER = true,
 	DRUID = { FERAL_CAT = true, FERAL_BEAR = true },
 }

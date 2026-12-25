@@ -52,8 +52,7 @@ ns.EffectOverrides = {
 -- longer Flame Shock, a Maelstrom Weapon proc), the value is the gain that run measured with the totem against an
 -- empty relic slot, rounded down to whole DPS; gains under 1 DPS are within its noise (two mana totems measured
 -- -0.3 and -0.4), so they count as 0.
--- The dungeon variants and dual-wield Enhancement take the same stat equivalents, but for Totem of the Maelstrom,
--- measured per variant (below).
+-- The dungeon variants take the same stat equivalents, but for Totem of the Maelstrom, measured per variant (below).
 -- Restoration has no sim: as the druid idols, about 400 healing per second while healing and 0.4 per point of
 -- healing power; Lesser Healing Wave 30% of the healing, a heal crit worth half a heal; a 4-minute fight spending
 -- 6,000 mana, Healing Wave 40% of it; Spirit regeneration 15 mana per second outside the five-second rule, casting
@@ -67,7 +66,7 @@ local function forSpecs(specs, stats)
   return out
 end
 local ELE = { "ELEMENTAL", "ELEMENTAL_DUNGEON" }
-local ENH = { "ENHANCEMENT", "ENHANCEMENT_DUNGEON", "ENHANCEMENT_DW", "ENHANCEMENT_DW_DUNGEON" }
+local ENH = { "ENHANCEMENT", "ENHANCEMENT_DUNGEON" }
 local function merge(a, b)
   local out = {}
   for k, v in pairs(a) do out[k] = v end
@@ -101,15 +100,11 @@ ns.EffectOverrides[22395] = { specStats = forSpecs(ELE, { SpellPower = 3.5 }), a
 --   two-hander: SimGear's reference weapon, The Unstoppable Force (3.6 s), also Prepped's two-hander BiS with PvP
 --     gear filtered; one level-63 target, 180 s, full buffs: +6.6 DPS (mean of 4 independent 10,000-iteration runs,
 --     Dwarf and Orc) at 0.201 DPS per AP = 33.
---   dual wield: Persuader (2.8 s) and Frostbite (2.7 s), Windfury on the main hand only. wowsims has Enhancement
---     swing the main hand alone, so the run swung the off hand too (a one-line change, scratch only): +5.7 DPS at
---     0.196 = 29 (3,000 iterations: within about +-1.5 DPS).
 --   dungeon (each variant's weapons): SimGear's dungeon mix, packs of 4, 5 and 7 level-62 humanoids for 19 s each,
 --     solo (no buffs, debuffs or consumables), 24,000 iterations a pack, the Default build's rotation: two-hander
---     +2.0 DPS at 0.162 = 12; dual wield +1.9 at 0.167 = 11. The same runs measured Totem of Rage at +2.3 DPS
+--     +2.0 DPS at 0.162 = 12. The same runs measured Totem of Rage at +2.3 DPS
 --     (14 AP), so in a dungeon Rage is the better totem.
-ns.EffectOverrides[272432] = { ap = { ENHANCEMENT = 33, ENHANCEMENT_DW = 29, ENHANCEMENT_DUNGEON = 12,
-  ENHANCEMENT_DW_DUNGEON = 11 } }
+ns.EffectOverrides[272432] = { ap = { ENHANCEMENT = 33, ENHANCEMENT_DUNGEON = 12 } }
 -- Totem of Urgency: +4% crit on Lesser Healing Wave: 4% x 0.5 x 30% = 0.6% more healing, 2.4 per second = 6
 -- healing power. Never a Pre-raid target (data/Excluded.lua: a raid reagent), but valued for a player's own pick.
 ns.EffectOverrides[279249] = { specStats = { RESTORATION = { HealingPower = 6 } } }
