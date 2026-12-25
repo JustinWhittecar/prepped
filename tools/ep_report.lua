@@ -8,7 +8,7 @@
 --                     enchants (Worth.lua) only after. Without it neither side has them
 --   --kept            report the specs EP.KEEP and Worth.KEEP hold back too
 -- Four views a spec, each also with the enchants and consumables a bare character is told to get: default filters, every filter on, every raid ticked, and an AoE setup (weights only: no AoE sims).
--- PREPPED_TEST_DATA=backup reads Prepped's snapshot, as CI does. Fails on missing, unreadable or half-read EP.
+-- Fails on missing, unreadable or half-read EP.
 local L = dofile("tools/ep_lib.lua")
 
 local opt, a = { ep = {} }, 1

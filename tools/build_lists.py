@@ -15,15 +15,15 @@ SimGear's own sources use.
               such an item, are started by one, or follow such a quest. Raid-only = looted on a raid
               map and not looted elsewhere, sold, given as a quest reward or found in a container.
               Also reputation rewards of factions only raids give (RAID_FACTIONS).
-  profession: items SimGear lists as crafted that bind on pickup (bonding = 1) or need a
+  profession: crafted items (tools/crafted-reagents.txt) that bind on pickup (bonding = 1) or need a
               profession skill to use (RequiredSkill, e.g. engineering goggles), plus any gear that
               needs a profession skill to use however it is got (Glimmering Mithril Insignia, a
               quest reward that needs Blacksmithing 225).
 
-Usage (repo root): python3 -I tools/build_lists.py <ClassicDB .sql.gz> <crafted file>
-  crafted file: output of `luajit tools/simgear_crafted.lua` (item ID, then its reagent IDs)
+Usage (repo root): python3 -I tools/build_lists.py <ClassicDB .sql.gz>
+It also reads tools/crafted-reagents.txt (item ID, then its reagent IDs).
 """
-import gzip, re, sys
+import gzip, os, re, sys
 
 COMMIT = "ec4f596146"
 
@@ -154,7 +154,7 @@ def raid_gated_rewards(lines, qcol, raid_only, rnames):
             if item > 0: out.setdefault(item, why)
     return out
 
-def main(dump, crafted_file):
+def main(dump):
     with gzip.open(dump, "rt", encoding="utf-8", errors="replace") as f:
         lines = f.read().split("\n")
     icol = {c: k for k, c in enumerate(columns(lines, "item_template"))}
@@ -229,7 +229,8 @@ def main(dump, crafted_file):
             for r in tuples(line):
                 if int(r[vcol["entry"]]) in faire: darkmoon.add(int(r[vcol["item"]]))
     reagents = {}
-    for line in open(crafted_file):
+    for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "crafted-reagents.txt")):
+        if line.startswith("#"): continue
         ids = [int(x) for x in line.split()]
         if ids: reagents[ids[0]] = ids[1:]
     crafted = set(reagents)
