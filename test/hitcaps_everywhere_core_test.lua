@@ -1,7 +1,7 @@
 -- Capped hit wherever Prepped scores gear by weights (owner 2026-12-12, prepped-sim#48): Prep %'s gear points and gear
 -- to-dos, the slot panel's rows, the tooltip's line (weights and the sim's weight estimates) and the weights pick menu.
--- Through tools/smoke.lua's stubs, real SimGear Warrior data and Prepped's FURY run with Fury's exported cap added (as in
--- hitcaps_core_test.lua), a dual-wielding Fury. Custom weights (SimGear's, weights only) unless the sim's are named.
+-- Through tools/smoke.lua's stubs, real SimGear Warrior data and a frozen FURY run (test/fixtures/FURY.lua) with
+-- Fury's exported cap added (as in hitcaps_core_test.lua), a dual-wielding Fury. Custom weights (SimGear's, weights only) unless the sim's are named.
 local T = dofile("test/lib.lua")
 local realPrint, getenv = print, os.getenv
 print = function() end
@@ -11,6 +11,7 @@ local ok, err = pcall(dofile, "tools/smoke.lua")
 print, os.getenv = realPrint, getenv
 assert(ok, err)
 local ns = _G.PREPPED_NS
+assert(loadfile("test/fixtures/FURY.lua"))("Prepped", ns) -- a frozen run: a rerun's picks don't move these tests
 T.simgearWeights(ns)
 local Core, IT, SPEC = ns.Core, ns.ItemTooltip, "FURY"
 local FURY_HIT = { pool = "melee", base = 0, caps = { 8, 27 }, past = { 0.3373 }, twoHand = { caps = { 8 }, past = {} } }

@@ -146,7 +146,8 @@ for i, order in ipairs({ { elixir(13452), elixir(9187) }, { elixir(9187), elixir
   T.eq("equal consumables, order " .. i .. ": owned wins the tie", row and row.item and row.item.id, 13452)
 end
 
--- Real data: Rogue waist, through Core (tools/smoke.lua's stubs).
+-- Real data: Rogue waist, through Core (tools/smoke.lua's stubs). Weights only, and no other belts: which belt a sim run
+-- ranks best is its own business, the tie between these two is ours.
 local function load(class)
   local realPrint = print
   print = function() end
@@ -162,6 +163,11 @@ local Core = rns.Core
 local d = Core.data()
 T.eq("Darkmantle Belt in the Rogue data", d.items[BELT] and d.items[BELT].slot, "INVTYPE_WAIST")
 T.eq("Darkmantle Waist in the Rogue data", d.items[WAIST] and d.items[WAIST].slot, "INVTYPE_WAIST")
+for id, it in pairs(d.items) do
+  if it.slot == "INVTYPE_WAIST" and id ~= BELT and id ~= WAIST then d.items[id] = nil end
+end
+for _, spec in ipairs({ "ASSASSINATION", "COMBAT", "SUBTLETY" }) do rns.SimRankings[spec] = nil end
+Core.changed(true)
 for _, spec in ipairs({ "ASSASSINATION", "COMBAT", "SUBTLETY" }) do
   local r = Core.bisReport(spec, { BELT, WAIST })
   local pb, pw = r.items[BELT] and r.items[BELT].points, r.items[WAIST] and r.items[WAIST].points

@@ -1,7 +1,7 @@
 -- Hit caps in the addon (prepped-sim#48): a run's hit cap reaches Bis.pick and the sim's weight estimates, and the raid
 -- case's own rows (prepped-sim#51) are read in the raid case. Through tools/smoke.lua's stubs, real SimGear Warrior
--- data and Prepped's FURY run, with the cap prepped-sim exports for Fury added to it (upstream v1.0.37: melee hit
--- soft cap at 8 and 27, 0.3373 of the pre-cap value between, a hard cap at 8 with a two-hander; no hit without gear).
+-- data and a frozen FURY run (test/fixtures/FURY.lua), with the cap prepped-sim exports for Fury added to it
+-- (upstream v1.0.37: melee hit soft cap at 8 and 27, 0.3373 of the pre-cap value between, a hard cap at 8 with a two-hander; no hit without gear).
 local T = dofile("test/lib.lua")
 local realPrint = print
 print = function() end
@@ -10,6 +10,7 @@ local ok, err = pcall(dofile, "tools/smoke.lua")
 print = realPrint
 assert(ok, err)
 local ns = _G.PREPPED_NS
+assert(loadfile("test/fixtures/FURY.lua"))("Prepped", ns) -- a frozen run: a rerun's picks don't move these tests
 T.simgearWeights(ns)
 local Core, SPEC = ns.Core, "FURY"
 local FURY_HIT = { pool = "melee", base = 0, caps = { 8, 27 }, past = { 0.3373 }, twoHand = { caps = { 8 }, past = {} } }
