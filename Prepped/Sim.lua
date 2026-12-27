@@ -179,6 +179,7 @@ Sim.METRICS = {
       if run.tps and run.floor and run.tps < run.floor then
         s = s .. "; best set below the threat floor (" .. whole(run.tps) .. " TPS)"
       end
+      if run.tauntHit then s = s .. ". Each 1% hit counts as 1% less damage taken, for taunts" end
       return s
     end,
   },

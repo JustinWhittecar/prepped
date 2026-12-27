@@ -196,6 +196,7 @@ function Core.data()
     for id in pairs(ns.Lists.profession or {}) do prof[id] = true end
     for id in pairs(ns.Sources.bopCrafts(data.items)) do prof[id] = true end
     data.repTagged, data.profTagged = tagged, prof
+    Core.countTauntHit(token)
   else
     dataProblem = loadWhy or why
   end
@@ -488,6 +489,7 @@ local function weightSet(spec, choice, pkey)
   local ep = not held and (ns.Sim.ep(run) or ns.Sim.ep(single)) or nil
   local cap = ns.HitCaps.of(single)
   local epWeights, epInfo = ns.EP.points(ep, raw.weights, cap)
+  if epWeights and ns.TauntHit.SPECS[spec] then ns.TauntHit.weigh(epWeights, single, epInfo.scale) end
   local base = epWeights or raw.weights or {}
   if epWeights then
     ws.weights = epWeights
@@ -660,6 +662,26 @@ end
 
 local bisCache = {}
 
+-- Hit's worth for taunts (TauntHit.lua), counted once in each of the class's tank runs it covers.
+function Core.countTauntHit(token)
+  local d, setOf = Core.data(), {}
+  for setID, s in pairs((ns.Sim.itemSets(ns.ItemSets) or { sets = {} }).sets) do
+    for _, id in ipairs(s.items) do setOf[id] = setID end
+  end
+  local tagged = Core.taggedItems()
+  local function hidden(id, key)
+    local f = {}
+    for name in key:gmatch("[^+]+") do f[name] = true end
+    return ns.Bis.hiddenBy(id, d.items[id], f, tagged) ~= nil
+  end
+  for spec in pairs(ns.TauntHit.SPECS) do
+    for _, encounter in ipairs({ "single", "aoe" }) do
+      ns.TauntHit.apply(ns.Sim.run(ns.SimRankings, spec, "preraid", encounter, token), { items = d.items, hidden = hidden,
+        setOf = function(id) return setOf[id] or (d.items[id] and d.items[id].setID) end, unique = ns.UniqueEquipped })
+    end
+  end
+end
+
 -- After a harvest: rebuild the item list and every BiS from it.
 function Core.resetItems()
   data, dataProblem, unavailable = nil, nil, nil
@@ -713,13 +735,19 @@ local function hitOutfit(spec, ws, list)
   return ns.HitCaps.outfit(cap, ws, slots)
 end
 
+-- The lists behind the filters (Bis.hiddenBy's tagged).
+function Core.taggedItems()
+  local d = Core.data()
+  return { reputation = d.repTagged or ns.Lists.reputation, profession = d.profTagged or ns.Lists.profession,
+    darkmoon = ns.Lists.darkmoon, unavailable = unavailableItems() }
+end
+
 local function bisOpts(spec, set)
   local f = Core.filtersFor(set.pkey)
   return {
     hitCap = hitCapFor(spec),
     items = itemsFor(spec), weightSet = set.ws, filters = f,
-    tagged = { reputation = Core.data().repTagged or ns.Lists.reputation, profession = Core.data().profTagged or ns.Lists.profession, darkmoon = ns.Lists.darkmoon,
-      unavailable = unavailableItems() },
+    tagged = Core.taggedItems(),
     dualWield = ns.Spec.canDualWield(spec, classToken(), knows(674), LEVEL, LEVEL),
     mainDagger = mainDagger(spec),
     sets = setsFor(set),
