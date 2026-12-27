@@ -28,6 +28,7 @@ ignore:
   - docs
   - run_tests.sh
   - README.md
+  - CLAUDE.md
   - .pkgmeta
   - .gitignore
 
