@@ -4,7 +4,7 @@ All notable changes to Prepped. Versions follow the release tags (`v0.1.0-beta` 
 
 ## [Unreleased]
 
-## [0.18.20-beta] - 2026-12-25
+## [0.18.20-beta] - 2026-12-26
 
 ### Changed
 
